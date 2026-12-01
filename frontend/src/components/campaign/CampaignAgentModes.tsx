@@ -130,6 +130,7 @@ function ModesForm({ data, canEdit, onSaved, campaignId }: { data: Modes; canEdi
           <Btn
             variant="secondary"
             disabled={busy || !changed}
+            pending={busy}
             onClick={() => (newlyAuto.length > 0 ? setConfirmAuto(true) : void save())}
           >
             Enregistrer l’autonomie

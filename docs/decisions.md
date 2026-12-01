@@ -731,3 +731,21 @@ venait d'arriver : le compteur « à traiter » n'était relu qu'au changement d
 - Lien « Pourquoi ce choix ? » depuis l'étape « Choix de la suite » du journal, et lien vers « Décisions de
   l'agent » à la fin d'un traitement.
 - Aucun changement du serveur ni de l'API ; relecture périodique conservée (pas de canal poussé) à cette échelle.
+
+## D-55 — Bulle de l'agent et retours visuels
+
+**Contexte.** Après D-54, une action longue (régénérer un brouillon, lancer l'agent, importer, enregistrer) ne
+montrait qu'un bouton grisé ; une régénération annonçait « reviendra dans la file » alors que la nouvelle version était
+déjà prête ; l'état d'envoi d'un message validé ne bougeait qu'avec « Actualiser ».
+
+**Décision** (responsable du projet, 01/12/2026, après un inventaire des parcours).
+- **Bulle de l'agent** en bas à gauche, sur toutes les pages, seulement quand l'agent agit ; elle **remplace**
+  l'indicateur de la barre du haut de D-54. Trois points « l'agent écrit », « Terminé » quelques secondes, panneau
+  avec chaque conversation et son étape.
+- **Régénération visible** : brouillon estompé et étape en direct pendant la réécriture ; la nouvelle version s'ouvre
+  dans la file, marquée et surlignée ; si l'agent passe la main, le message le dit.
+- **Indicateur dans les boutons** (`Btn pending`) pour les actions principales qui attendent le serveur.
+- **Envoi suivi** : dans « Traités », relecture toutes les 3 s tant que l'envoi n'est pas fini, coche à « Envoyée ».
+- **Surlignage** d'un élément arrivé dans « À traiter » ou d'une conversation nouvelle ou mise à jour.
+- Règle 9 élargie en conséquence (une seconde au plus, rien de décoratif, tout coupé quand l'utilisateur demande
+  moins de mouvement). À suivre : tâches de fond (relève, envoi, relances) dans la bulle, côté serveur.

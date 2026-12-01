@@ -46,6 +46,9 @@ function Todo() {
   const { guard, dialog: discardDialog } = useDiscardGuard(() => dirty.current);
   // Après une décision, le focus va au titre de l'élément suivant, ou à celui de la file quand elle est vide.
   const [focusId, setFocusId] = useState<string | null>(null);
+  /** Régénération : conversation dont la nouvelle version doit s'ouvrir, puis l'élément à surligner (règle 9). */
+  const [reopen, setReopen] = useState<{ conversation: string; previous: string; next: string | null; data: unknown } | null>(null);
+  const [freshId, setFreshId] = useState<string | null>(null);
   const queueTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusId !== QUEUE || selectedId) return;
@@ -92,6 +95,19 @@ function Todo() {
     { ...TODO_KEYS.next, label: "Élément suivant de la file", run: () => step(1), disabled: !queue.length },
     { ...TODO_KEYS.previous, label: "Élément précédent de la file", run: () => step(-1), disabled: !queue.length },
   ]);
+  // Nouvelle version prête : dès que la file relue la contient, elle s'ouvre (au lieu de l'élément suivant).
+  useEffect(() => {
+    // Attendre une liste relue après la régénération (pas celle d'avant, qui contient encore l'ancienne version).
+    if (!reopen || list.loading || list.data === reopen.data) return;
+    const fresh = (list.data?.items ?? []).find((i) => i.conversation_id === reopen.conversation && i.id !== reopen.previous && i.draft);
+    setReopen(null);
+    // Sans nouvelle version (l'agent a passé la main) : l'élément suivant, comme après une autre décision.
+    const target = fresh?.id ?? reopen.next;
+    if (fresh) setFreshId(fresh.id);
+    setFocusId(target ?? QUEUE);
+    router.replace(`/todo${qs({ kind, page: pageParam, id: target ?? undefined })}`, { scroll: false });
+  }, [reopen, list.loading, list.data, kind, pageParam, router]);
+
   const counts = all.data?.counts ?? {};
   const total = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
   const refresh = () => {
@@ -209,6 +225,7 @@ function Todo() {
               autoFocus={focusId === selected.id}
               onDirtyChange={onDirtyChange}
               guard={guard}
+              fresh={freshId === selected.id}
               onDone={(result) => {
                 // La décision est enregistrée : Toast, puis l'élément suivant de la file s'ouvre pour enchaîner.
                 const rest = items.filter((i) => i.id !== selected.id);
@@ -222,6 +239,12 @@ function Todo() {
                     : undefined,
                 });
                 dirty.current = false;
+                if (result.reopen) {
+                  // Régénération : la nouvelle version de cette conversation s'ouvrira dès la file relue.
+                  setReopen({ conversation: result.reopen, previous: selected.id, next: next?.id ?? null, data: list.data });
+                  refresh();
+                  return;
+                }
                 setFocusId(next?.id ?? QUEUE);
                 router.replace(`/todo${qs({ kind, page: pageParam, id: next?.id })}`, { scroll: false });
                 refresh();

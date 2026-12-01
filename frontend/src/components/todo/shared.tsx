@@ -26,14 +26,19 @@ export const TODO_KEYS = {
   edit: { key: "m" },
   approve: { key: "Enter", mod: true },
 } as const;
-/** Résultat d'une décision, annoncé par un Toast : `treatedId` ajoute « Voir la décision ». */
-export type DecisionResult = { title: string; description: string; treatedId?: string };
+/**
+ * Résultat d'une décision, annoncé par un Toast : `treatedId` ajoute « Voir la décision ». `reopen` (régénération) :
+ * la file rouvre le nouveau brouillon de cette conversation au lieu de passer à l'élément suivant.
+ */
+export type DecisionResult = { title: string; description: string; treatedId?: string; reopen?: string };
 /** Ce que reçoit chaque panneau de décision : la fin du traitement, le signal « saisie modifiée » et la garde. */
 export type PanelProps = {
   item: TodoItem;
   onDone: (result: DecisionResult) => void;
   onDirtyChange: (dirty: boolean) => void;
   guard: (action: () => void) => void;
+  /** Élément qui vient d'arriver (nouvelle version d'un brouillon) : surligné brièvement (règle 9). */
+  fresh?: boolean;
 };
 
 /** Signale à la page qu'une saisie du panneau n'est pas enregistrée (et plus rien quand le panneau disparaît). */

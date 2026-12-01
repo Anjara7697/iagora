@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, TextArea, ToggleButton } from "@heroui/react";
+import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, Spinner, TextArea, ToggleButton } from "@heroui/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Children, cloneElement, isValidElement, useCallback, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
@@ -22,18 +22,40 @@ export function Btn({
   disabled,
   isDisabled,
   keyShortcuts,
+  pending,
+  children,
   ...rest
-}: Omit<ButtonProps, "onClick"> & { onClick?: () => void; disabled?: boolean; keyShortcuts?: string }) {
+}: Omit<ButtonProps, "onClick" | "children"> & {
+  onClick?: () => void;
+  disabled?: boolean;
+  keyShortcuts?: string;
+  /**
+   * Action en cours (règle 9) : indicateur dans le bouton, libellé conservé, bouton inactif (`data-busy`). Pas
+   * d'`isPending` React Aria : son annonce vocale ajoute un élément que l'audit axe refuse ; la fin de l'action est
+   * annoncée par son Toast ou son état.
+   */
+  pending?: boolean;
+  children?: ReactNode;
+}) {
   const keysRef = useKeyShortcuts(keyShortcuts);
   return (
     <Button
       ref={keysRef}
       variant={variant}
       type={type}
-      isDisabled={isDisabled ?? disabled}
+      isDisabled={(isDisabled ?? disabled) || pending}
+      data-busy={pending || undefined}
       onPress={onClick || onPress ? (e) => { onPress?.(e); onClick?.(); } : undefined}
       {...rest}
-    />
+    >
+      {/* Décoratif : masqué aux lecteurs d'écran (le Spinner HeroUI a le rôle « status »). */}
+      {pending && (
+        <span aria-hidden="true" className="inline-flex">
+          <Spinner size="sm" color="current" />
+        </span>
+      )}
+      {children}
+    </Button>
   );
 }
 

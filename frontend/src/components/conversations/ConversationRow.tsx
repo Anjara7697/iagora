@@ -15,8 +15,11 @@ export function ConversationRow({
   selected,
   onSelect,
   activity,
+  fresh = false,
 }: {
   c: ConversationSummary;
+  /** Arrivée ou mise à jour depuis la lecture précédente : surlignée une fois (règle 9). */
+  fresh?: boolean;
   selected: boolean;
   onSelect: () => void;
   /** L'agent travaille ou attend pour cette conversation (journal en direct). */
@@ -24,7 +27,7 @@ export function ConversationRow({
 }) {
   const name = rowName(c);
   return (
-    <li>
+    <li className={fresh ? "flash-new rounded-lg" : undefined}>
       <RowButton selected={selected} onClick={onSelect}>
         <Avatar size="sm" variant="soft" color="accent" aria-hidden="true">
           <Avatar.Fallback>{initials(name)}</Avatar.Fallback>

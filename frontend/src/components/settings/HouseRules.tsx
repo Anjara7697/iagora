@@ -197,7 +197,7 @@ export function HouseRulesSection({ hidden, onDirty }: { hidden: boolean; onDirt
 
             <div className="flex flex-col gap-2 border-t border-separator pt-4">
               <ActionsBar>
-                <Btn variant="primary" onClick={() => void save()} disabled={busy || !dirty}>
+                <Btn variant="primary" onClick={() => void save()} disabled={busy || !dirty} pending={busy}>
                   Enregistrer les consignes
                 </Btn>
                 {dirty && saved && (

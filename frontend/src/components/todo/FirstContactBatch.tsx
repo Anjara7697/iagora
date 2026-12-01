@@ -56,7 +56,7 @@ export function FirstContactBatch({
 
   return (
     <>
-      <Btn variant="secondary" className="w-full" isDisabled={busy} onClick={() => guard(() => setConfirming(true))}>
+      <Btn variant="secondary" className="w-full" pending={busy} onClick={() => guard(() => setConfirming(true))}>
         <CheckCheck className="size-4" aria-hidden="true" />
         Valider les {n} premier{plural} contact{plural} affiché{plural}
       </Btn>

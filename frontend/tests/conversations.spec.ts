@@ -832,12 +832,20 @@ test("journal en direct : étapes de l'agent dans la conversation et pastille da
   await expect(card).toContainText("Choix de la suite · poursuivre l'échange");
   // Le pourquoi de la décision est à un clic, dans la fiche du prospect.
   await expect(card.getByRole("link", { name: "Pourquoi ce choix ?" })).toHaveAttribute("href", "/prospects/1?tab=decisions");
-  // Barre du haut, sur tous les écrans : l'agent travaille, avec un lien vers la page Agent.
-  await expect(page.getByRole("link", { name: "L’agent travaille sur 1 conversation" })).toHaveAttribute("href", "/agent");
+  // Bulle de l'agent, sur tous les écrans : ce qu'il fait, puis, ouverte, chaque conversation et la page Agent.
+  const bubble = page.getByRole("button", { name: "L’agent rédige… · activité de l’agent" });
+  await expect(bubble).toBeVisible();
   await auditA11y(page, "conversations-journal");
+  await bubble.click();
+  const panel = page.getByRole("dialog", { name: "Activité de l’agent" });
+  await expect(panel).toContainText("L’agent travaille sur 1 conversation");
+  await expect(panel).toContainText("Recherche dans la base et rédaction de la réponse");
+  await expect(panel.getByRole("link", { name: "Marie Dupont" })).toHaveAttribute("href", "/conversations?id=c1");
+  await expect(panel.getByRole("link", { name: "Tout voir sur la page Agent" })).toHaveAttribute("href", "/agent");
+  await auditA11y(page, "bulle de l'agent ouverte");
 });
 
-test("fin d'un traitement : l'indicateur disparaît et un message annonce le nouvel élément à traiter", { tag: ["@mobile"] }, async ({ page }) => {
+test("fin d'un traitement : la bulle dit « Terminé » et un message annonce le nouvel élément à traiter", { tag: ["@mobile"] }, async ({ page }) => {
   await mockApi(page);
   let finished = false;
   let todoTotal = 1;
@@ -855,16 +863,17 @@ test("fin d'un traitement : l'indicateur disparaît et un message annonce le nou
     route.fulfill({ json: { items: [], total: todoTotal, limit: 1, offset: 0, counts: {} } }),
   );
   await open(page);
-  const indicator = page.getByRole("link", { name: "L’agent travaille sur 1 conversation" });
-  await expect(indicator).toBeVisible();
+  const working = page.getByRole("button", { name: "L’agent rédige… · activité de l’agent" });
+  await expect(working).toBeVisible();
   await expect(page.getByRole("link", { name: "1 à traiter" })).toBeVisible();
-  // Mobile compris : la barre du haut ne déborde pas.
+  // Mobile compris : la bulle ne fait pas déborder la page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await auditA11y(page, "barre du haut, agent au travail");
+  await auditA11y(page, "bulle de l'agent au travail");
   // L'agent termine : le brouillon arrive dans la file.
   todoTotal = 2;
   finished = true;
-  await expect(indicator).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Terminé · Marie Dupont · activité de l’agent" })).toBeVisible({ timeout: 10_000 });
+  await expect(working).toBeHidden();
   await expect(page.getByText("Un nouvel élément à traiter")).toBeVisible();
   await expect(page.getByRole("link", { name: "2 à traiter" })).toBeVisible();
   await auditA11y(page, "nouvel élément à traiter");
