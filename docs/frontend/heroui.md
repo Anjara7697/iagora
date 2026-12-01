@@ -280,6 +280,59 @@ un écran connu de la console, jamais une adresse externe).
     documents se charge par `useApi` (`Skeleton`, puis « Réessayer » en cas d'échec) ; retirer un document passe
     par un `ConfirmDialog`, puis un Toast (audit strict dans `tests/campaigns.spec.ts`).
 
+**Écrans de l'agent ajoutés en novembre 2026** (D-48, D-50, D-51, D-53 ; brouillon régénéré)
+
+37. **Même forme que les écrans existants** : chacun de ces écrans suit les règles 11 à 15 (Toast de succès,
+    `ErrorText` ou `Alert` danger, `Skeleton`, `EmptyPanel` avec l'action suivante) et la règle 14 pour toute action à
+    conséquence.
+    - *Réponses proposées* (Base de connaissances, onglet `?tab=suggestions`, `knowledge/SuggestionList.tsx`) :
+      une carte par question sans réponse, avec la réponse écrite par le conseiller ; l'administrateur corrige,
+      range et valide ou refuse, les autres rôles lisent. Le nombre en attente est une pastille sur l'onglet.
+    - *Consignes maison* (Paramètres, `settings/HouseRules.tsx`) : les règles absolues de l'agent sont rappelées en
+      lecture au-dessus des champs, pour dire qu'aucune consigne ne les lève ; compteur de caractères sous chaque
+      champ ; enregistrement à part de la barre commune (comme le bandeau, règle 31), Toast avec le numéro de
+      version ; les versions précédentes dans leur propre zone, d'où une version se reprend.
+    - *Autonomie de l'agent* (campagne, `campaign/CampaignAgentModes.tsx`) : un choix par type de message (premiers
+      contacts, réponses, relances), « Réglage général (…) » par défaut. Passer un type en **Automatique, sans
+      validation** passe par un `ConfirmDialog` qui dit que les messages partiront sans relecture.
+    - *Relances prévues* (`followups/FollowUps.tsx`) : la prochaine relance s'affiche sur la conversation et la
+      fiche, avec l'heure réelle de départ ; **Décaler** (menu) et **Annuler** (`ConfirmDialog`).
+    - *Régénérer un brouillon* (`todo/DraftPanel.tsx`) : `ConfirmDialog` avec une consigne facultative et des
+      consignes rapides (puces) ; la nouvelle version rappelle la consigne utilisée. Une consigne ne lève jamais une
+      règle de l'agent, ce que l'écran dit.
+
+**Information en direct** (`components/agent/useAgentActivity.ts`, `shell/AgentWorking.tsx`)
+
+38. **Relire sans surcharger** : une donnée qui change sans action de l'utilisateur est relue par `usePolling`, vite
+    (2 à 3 s) seulement pendant un traitement de l'agent, lentement sinon (15 à 30 s), et jamais quand l'onglet est
+    masqué. Un changement important est annoncé poliment (`aria-live="polite"` ou Toast), jamais par un
+    `alert`. Un affichage en direct ne montre que des libellés fixes et des nombres : jamais le texte du modèle
+    ni le contenu d'un message (la trace complète reste dans « Décisions de l'agent »). Une durée qui avance
+    (« depuis 8 s ») est calculée dans le navigateur entre deux relectures, sans requête de plus.
+
+**Vocabulaire**
+
+39. **Les mêmes mots partout** (console, emails, documentation destinée aux utilisateurs) :
+    - **l’agent** pour le système qui lit, rédige et décide, jamais « l'assistant », « le bot » ni « le robot » ;
+      **Agent IA** seulement comme auteur d'un message dans un fil (« Agent IA · validé par un conseiller ») ; la
+      **mention IA** pour la phrase ajoutée sous les emails.
+    - **conseiller** pour la personne qui valide (jamais « commercial » ni « opérateur »), **prospect** pour la
+      personne contactée, **brouillon** pour un message de l'agent pas encore validé, **transfert** quand l'agent
+      passe la main, **relance** pour un message à un prospect resté sans réponse.
+    - Modes : **Assisté** (« À valider par un conseiller »), **Automatique** (« sans validation »), **Arrêté**.
+    - Typographie : apostrophe courbe (’) dans tout texte visible ou lu (libellés, `aria-label`, titres) ; l'apostrophe
+      droite reste réservée au code et aux commentaires.
+
+**Données fictives**
+
+40. **Toujours marquées** : une personne, un document ou un échange fictif (adresse `@demo.example.com`, document
+    `is_demo`) porte la pastille **Fictif** (`DemoBadge`, `DemoChip`, famille « marque » de la règle 10) partout où
+    il apparaît : listes et tableaux (prospects, conversations, file « À traiter », rendez-vous, documents), en-tête
+    de fiche, et aussi dans les résumés (Aujourd'hui, « En cours maintenant » de la page Agent, tableau de bord).
+    Le Simulateur et l'Évaluation, outils de test, l'annoncent en plus en `Alert` ou en puce dans la barre du haut
+    (règle 34). Une capture ou une vidéo de démonstration ne montre que des données fictives ou celles de la
+    personne qui la tourne.
+
 **Vérification** : chaque nouvel état a son test Playwright et son audit axe (WCAG 2.2 A et AA, aucune violation grave ou critique ; sur les écrans des captures de référence, aucune violation modérée ni écart aux bonnes pratiques axe), et
 le parcours est capturé avant / après.
 
