@@ -279,6 +279,14 @@ function respond(path: string, query: URLSearchParams): unknown {
       return { mode: "assisted" };
     case "/agent/activity":
       return [];
+    case "/settings/llm-prices":
+      return { prices: { "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 } }, updated_by: 1, updated_at: "2026-11-13T10:00:00Z" };
+    case "/analytics/llm-usage":
+      return {
+        days: 90, runs: 40, replies: 30, calls: 80, failed: 1, without_tokens: 0, input_tokens: 120000, output_tokens: 9000,
+        cost: 0.0156, cost_per_reply: 0.00052, per_day: [],
+        models: [{ model: "gemini-3.5-flash-lite", calls: 80, failed: 1, input_tokens: 120000, output_tokens: 9000, without_tokens: 0, priced: true, cost: 0.0156 }],
+      };
     case "/agent/background":
       return {
         email: { enabled: true, phase: null, last_run_at: "2026-11-13T11:59:00Z", next_run_at: "2026-11-13T12:00:00Z", failed: false },

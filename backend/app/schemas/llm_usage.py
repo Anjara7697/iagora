@@ -4,8 +4,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.services.llm_pricing import MAX_MODELS
-
 
 class LlmModelUsage(BaseModel):
     model: str
@@ -52,6 +50,9 @@ class LlmPrice(BaseModel):
 
     input: float = Field(0, ge=0, le=1000)
     output: float = Field(0, ge=0, le=1000)
+
+
+MAX_MODELS = 20  # même limite que services/llm_pricing
 
 
 class LlmPricesWrite(BaseModel):
