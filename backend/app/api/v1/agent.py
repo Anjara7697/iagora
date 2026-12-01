@@ -117,15 +117,20 @@ async def current_activity(
 
 
 @router.get("/agent/background", response_model=BackgroundActivity)
-async def background(settings: SettingsDep, db: MongoDb) -> BackgroundActivity:
+async def background(
+    settings: SettingsDep, db: MongoDb, session: DbSession, scope: CurrentScope
+) -> BackgroundActivity:
     """Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures
     et nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur)."""
+    # Un conseiller ne compte que ses prospects (SEC-006) ; la boîte de l'école reste commune.
+    visible = await scope_service.prospect_ids(session, scope)
     mailbox = await email_config.effective_settings(db, settings)
     data = await background_activity.snapshot(
         db,
         poll_seconds=mailbox.email_poll_seconds,
         email_enabled=mailbox.email_enabled and has_credentials(mailbox),
         email_state=await email_sync.get_state(db),
-        outbox=await email_sync.outbox_counts(db),
+        outbox=await email_sync.outbox_counts(db, scope_service.mongo_match(visible)),
+        visible=visible,
     )
     return BackgroundActivity.model_validate(data)

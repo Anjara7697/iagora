@@ -696,10 +696,11 @@ async def get_state(db: Any) -> dict[str, Any]:
     }
 
 
-async def outbox_counts(db: Any) -> dict[str, int]:
+async def outbox_counts(db: Any, match: dict[str, Any] | None = None) -> dict[str, int]:
+    """Messages de l'agent par état d'envoi ; `match` restreint aux prospects visibles (D-56)."""
     rows = db[conversations.COLLECTION].aggregate(
         [
-            {"$match": {"channel": CHANNEL}},
+            {"$match": {"channel": CHANNEL, **(match or {})}},
             {"$unwind": "$messages"},
             {"$match": {"messages.metadata.delivery": {"$exists": True}}},
             {"$group": {"_id": "$messages.metadata.delivery", "n": {"$sum": 1}}},

@@ -762,7 +762,10 @@ savait ni quand la boîte avait été relevée, ni qu'un envoi était en cours.
   interrompu n'est plus montré en cours après 5 minutes.
 - `GET /agent/background`, pour tous les rôles : phase de la boîte (réception, envoi), dernier et prochain passage,
   échec du dernier passage (sans détail), messages validés en attente ou en cours d'envoi, relances en cours.
-  **Nombres de toute l'équipe**, sans nom, destinataire ni contenu : le cloisonnement par campagne (SEC-006) ne
-  s'applique donc pas à ces totaux ; le détail d'un échec reste dans Intégrations (administrateur).
+  Nombres seulement, sans nom, destinataire ni contenu. **Périmètre** (responsable du projet : « le conseiller ne
+  verra que les siens ») : les messages en attente et les relances en cours d'un conseiller ne comptent que ses
+  prospects (SEC-006) ; l'administrateur et l'observateur voient toute l'équipe, comme ailleurs. La boîte email,
+  celle de l'école, reste commune (relève, prochain passage, échec sans détail) ; le détail d'un échec reste dans
+  Intégrations (administrateur).
 - Bulle : visible pendant un envoi, des relances ou après un échec de la boîte ; section « Tâches de fond » dans
   le panneau. Pas de migration (MongoDB).

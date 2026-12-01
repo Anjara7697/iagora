@@ -261,7 +261,7 @@ async def run_due_follow_ups(
     paused = await agent_settings.campaigns_paused_for(db, agent_settings.MessageKind.FOLLOW_UP)
     async with session_factory() as session:
         query = (
-            select(FollowUp.id)
+            select(FollowUp.id, FollowUp.prospect_id)
             .join(Prospect, Prospect.id == FollowUp.prospect_id)
             .where(or_(Prospect.email.is_(None), ~Prospect.email.ilike("%@demo.example.com")))
             .where(FollowUp.status == FollowUpStatus.SCHEDULED, FollowUp.scheduled_at <= now)
@@ -279,11 +279,12 @@ async def run_due_follow_ups(
                     )
                 )
             )
-        due = list(await session.scalars(query.order_by(FollowUp.scheduled_at).limit(BATCH)))
+        rows = (await session.execute(query.order_by(FollowUp.scheduled_at).limit(BATCH))).all()
+    due = [row[0] for row in rows]
     if not due:
         return summary
-    # Relances en cours, visibles dans la bulle de l'agent (D-56).
-    await background_activity.follow_ups_started(db, len(due))
+    # Relances en cours, visibles dans la bulle de l'agent (D-56), par périmètre de conseiller.
+    await background_activity.follow_ups_started(db, [row[1] for row in rows])
     try:
         await _execute_due(
             due,

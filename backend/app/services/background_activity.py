@@ -54,12 +54,22 @@ async def email_phase(db: Any, phase: EmailPhase | None) -> None:
     await _set(db, EMAIL, fields)
 
 
-async def follow_ups_started(db: Any, count: int) -> None:
-    await _set(db, FOLLOW_UPS, {"running": count, "started_at": _now()})
+async def follow_ups_started(db: Any, prospect_ids: list[int]) -> None:
+    """Relances en cours ; les prospects concernés (identifiants seulement) servent au périmètre
+    de chaque conseiller : chacun ne voit que les relances de ses campagnes."""
+    await _set(
+        db,
+        FOLLOW_UPS,
+        {"running": len(prospect_ids), "prospect_ids": prospect_ids, "started_at": _now()},
+    )
 
 
 async def follow_ups_finished(db: Any, executed: int) -> None:
-    await _set(db, FOLLOW_UPS, {"running": 0, "finished_at": _now(), "last_executed": executed})
+    await _set(
+        db,
+        FOLLOW_UPS,
+        {"running": 0, "prospect_ids": [], "finished_at": _now(), "last_executed": executed},
+    )
 
 
 def _fresh(doc: dict[str, Any], now: datetime) -> bool:
@@ -74,16 +84,23 @@ async def snapshot(
     email_enabled: bool,
     email_state: dict[str, Any],
     outbox: dict[str, int],
+    visible: list[int] | None = None,
 ) -> dict[str, Any]:
-    """Ce que montre la bulle : la boîte (phase, dernier passage, prochain, échec), les messages
-    validés en attente d'envoi, les relances en cours. Nombres de toute l'équipe, sans nom."""
+    """Ce que montre la bulle : la boîte (phase, dernier passage, prochain, échec), commune à
+    l'équipe ; les messages validés en attente d'envoi (`outbox`, déjà restreint par l'appelant)
+    et les relances en cours, limitées aux prospects `visible` (None : administrateur, tout)."""
     now = _now()
     docs = {d["_id"]: d async for d in db[BACKGROUND_ACTIVITY].find({})}
     email = docs.get(EMAIL, {})
     follow = docs.get(FOLLOW_UPS, {})
     last_run = _aware(email_state.get("last_run_at"))
     active = _fresh(email, now) and email.get("phase") in ("receiving", "sending")
-    running = int(follow.get("running") or 0) if _fresh(follow, now) else 0
+    running = 0
+    if _fresh(follow, now):
+        ids = follow.get("prospect_ids") or []
+        running = (
+            int(follow.get("running") or 0) if visible is None else len(set(ids) & set(visible))
+        )
     return {
         "email": {
             "enabled": email_enabled,

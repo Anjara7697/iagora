@@ -118,7 +118,9 @@ async def test_the_next_pass_follows_the_last_one_and_a_failure_is_a_flag_only(m
     assert data["outbox"] == {"waiting": 2, "sending": 1}
 
 
-async def test_api_background_is_readable_by_every_role_without_names(make_client, mongo_db):
+async def test_api_background_counts_only_what_each_role_may_see(make_client, mongo_db):
+    """Administrateur et observateur : toute l'équipe, comme ailleurs. Conseiller : seulement ses
+    prospects (SEC-006) ; ici aucun, donc zéro. Jamais de nom ni de contenu."""
     await mongo_db[conversations.COLLECTION].insert_one(
         {
             "_id": "c-bg",
@@ -130,12 +132,21 @@ async def test_api_background_is_readable_by_every_role_without_names(make_clien
             ],
         }
     )
-    await background_activity.follow_ups_started(mongo_db, 2)
-    for role in (UserRole.ADMIN, UserRole.ADVISOR, UserRole.VIEWER):
-        client = await make_client(role)
-        response = await client.get(f"{API}/agent/background")
-        assert response.status_code == 200, role
-        body = response.json()
-        assert body["outbox"] == {"waiting": 1, "sending": 1}
-        assert body["follow_ups"]["running"] == 2
-        assert "Bonjour" not in response.text and "prospect" not in response.text
+    await background_activity.follow_ups_started(mongo_db, [1, 2])
+    for role in (UserRole.ADMIN, UserRole.VIEWER):
+        everything = (await (await make_client(role)).get(f"{API}/agent/background")).json()
+        assert everything["outbox"] == {"waiting": 1, "sending": 1}, role
+        assert everything["follow_ups"]["running"] == 2, role
+    response = await (await make_client(UserRole.ADVISOR)).get(f"{API}/agent/background")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["outbox"] == {"waiting": 0, "sending": 0} and body["follow_ups"]["running"] == 0
+    assert "Bonjour" not in response.text and "prospect" not in response.text
+
+
+async def test_running_follow_ups_are_limited_to_visible_prospects(mongo_db):
+    await background_activity.follow_ups_started(mongo_db, [1, 2, 3])
+    data = await background_activity.snapshot(
+        mongo_db, poll_seconds=60, email_enabled=True, email_state={}, outbox={}, visible=[2, 9]
+    )
+    assert data["follow_ups"]["running"] == 1
