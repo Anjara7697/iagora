@@ -14,6 +14,15 @@ const BUSY: AgentActivityState[] = ["queued", "running", "retrying", "waiting", 
 /** L'agent travaille ou attend pour cette conversation. */
 export const isBusy = (a: StateOnly | null | undefined) => !!a && BUSY.includes(a.state);
 
+const WORKING: AgentActivityState[] = ["queued", "running", "retrying"];
+/**
+ * L'agent est en train de traiter cette conversation, ou va le faire de lui-même (regroupement des emails) : ce qui
+ * s'affiche dans la barre du haut. Une attente qui demande un conseiller (mode manuel, campagne à attribuer) n'en est
+ * pas : elle reste sur la page Agent.
+ */
+export const isWorking = (a: StateOnly | null | undefined) =>
+  !!a && (WORKING.includes(a.state) || (a.state === "waiting" && a.waiting_reason === "grouping"));
+
 /** Relecture rapide seulement quand quelque chose va bouger bientôt (pas en mode manuel ni sans campagne). */
 export function pollDelay(a: StateOnly | null | undefined): number {
   if (!a || !isBusy(a)) return IDLE_POLL_MS;

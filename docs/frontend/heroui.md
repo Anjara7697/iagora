@@ -115,7 +115,10 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 **Retours et états**
 
 11. **Succès** : toute écriture réussie (créer, enregistrer, activer, retirer, supprimer…) est confirmée par
-    un Toast HeroUI court.
+    un Toast HeroUI court. **Événement venu du serveur** (seul cas d'un Toast sans action de l'utilisateur) :
+    l'arrivée d'éléments dans « À traiter » (`lib/useNewWorkToast.ts`), un seul Toast par relecture qui dit combien,
+    avec « Ouvrir À traiter » ; rien au premier chargement ni quand le nombre baisse. Un autre événement de ce genre
+    se décide avec le responsable du projet (D-54).
 12. **Erreurs** : une seule apparence, l'`Alert` HeroUI danger (`ErrorState` pour un chargement, avec
     « Réessayer » ; `ErrorText` pour une action). Le message dit ce qui a échoué avant le détail du serveur.
     Une valeur à corriger s'affiche sous son champ (`Field` avec `error` : message relié par `aria-describedby`,
@@ -135,8 +138,10 @@ une session expirée renvoie à `/login?next=…`, qui ramène à la page en cou
 un écran connu de la console, jamais une adresse externe).
 
 16. **Barre du haut** : à gauche, la recherche unique (la palette `CommandPalette`, Ctrl K / ⌘ K : prospects,
-    pages, actions) ; à droite, « N à traiter » et le menu du compte. Pas de second champ de recherche dans un
-    écran pour les mêmes données.
+    pages, actions) ; à droite, « L’agent travaille sur N conversations » quand l'agent traite quelque chose
+    (`shell/AgentWorking.tsx`, lien vers la page Agent, masqué sinon ; sur mobile « L’agent N », la phrase complète
+    restant lue), « N à traiter » et le menu du compte. Pas de second champ de recherche dans un écran pour les
+    mêmes données (D-54).
 17. **Menu du compte** (`shell/AccountMenu.tsx`, `Popover` HeroUI car il contient des contrôles) : identité,
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé

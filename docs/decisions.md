@@ -715,3 +715,19 @@ comptés dans Pilotage, sans moyen d'en faire une règle.
   affiche les motifs de refus des 30 derniers jours pour aider à écrire les consignes.
 - Stockage : document `house_rules` de la collection Mongo `settings` (pas de migration) ; API
   `GET/PUT /settings/house-rules` et `GET /settings/house-rules/history`.
+
+## D-54 — L'activité de l'agent visible sur tous les écrans
+
+**Contexte.** Le journal en direct de l'agent n'était visible que dans une conversation ouverte, la liste des
+conversations et la page Agent. Ailleurs, le conseiller ne savait pas que l'agent travaillait, ni qu'un brouillon
+venait d'arriver : le compteur « à traiter » n'était relu qu'au changement d'écran.
+
+**Décision** (responsable du projet, 01/12/2026 : « fais les trois dans une PR »).
+- Barre du haut : indicateur « L’agent travaille sur N conversations » (traitement en cours, en file, nouvel essai,
+  regroupement des emails), lien vers la page Agent ; masqué quand rien n'est en cours. Il s'appuie sur
+  `GET /agent/activity` existant (périmètre de l'utilisateur), relu toutes les 3 s pendant un traitement, 15 s sinon.
+- Message dans la console quand la file « À traiter » grandit, avec un bouton vers la file. Le compteur est relu à la
+  fin d'un traitement (une conversation qui sort de la liste) et toutes les 30 s, onglet visible seulement.
+- Lien « Pourquoi ce choix ? » depuis l'étape « Choix de la suite » du journal, et lien vers « Décisions de
+  l'agent » à la fin d'un traitement.
+- Aucun changement du serveur ni de l'API ; relecture périodique conservée (pas de canal poussé) à cette échelle.

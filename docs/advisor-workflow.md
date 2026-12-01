@@ -72,3 +72,19 @@ limite existante de 500 conversations examinées. La pagination parcourt cette
 fenêtre ; les liens directs vers une tâche en attente ciblent sa conversation et
 ne dépendent pas de cette fenêtre. Une file de volume supérieur demandera une
 requête agrégée et des compteurs exhaustifs avant exploitation à cette échelle.
+
+## Suivre l'agent en temps réel
+
+- **Barre du haut, sur tous les écrans** : « L’agent travaille sur N conversations » quand l'agent traite un message
+  ou va le faire (emails regroupés, nouvel essai). Le lien ouvre la page Agent, section « En cours maintenant ».
+  Une attente qui demande un conseiller (mode manuel, campagne à attribuer) n'y figure pas : elle reste sur la
+  page Agent. Rien ne s'affiche quand l'agent ne traite rien.
+- **Nouvel élément à traiter** : quand la file « À traiter » grandit (brouillon prêt, transfert, incident), un
+  message discret le dit, quel que soit l'écran, avec **Ouvrir À traiter**. Le compteur est relu à la fin de
+  chaque traitement de l'agent et toutes les 30 s (onglet visible seulement) ; rien n'est annoncé au premier
+  chargement ni quand le nombre baisse.
+- **Conversation ouverte** : l'encadré « Activité de l’agent en direct » montre les étapes (relu toutes les 2 s
+  pendant un traitement). L'étape « Choix de la suite » donne l'action retenue et un lien **Pourquoi ce choix ?**
+  vers la fiche du prospect, onglet « Décisions de l'agent », où se trouvent la justification et la trace.
+- Le journal ne contient que des libellés fixes et des nombres : jamais le texte du modèle ni le contenu d'un
+  message (voir `services/agent_activity.py`).

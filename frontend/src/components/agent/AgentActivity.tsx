@@ -28,6 +28,10 @@ function useNow(active: boolean) {
 
 const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
 
+/** Étape où les règles choisissent l'action : son pourquoi détaillé est dans « Décisions de l'agent ». */
+const DECISION_STEP = "decide_next_action";
+const decisionsHref = (prospectId: number) => `/prospects/${prospectId}?tab=decisions`;
+
 export function AgentActivityCard({ activity, className }: { activity: AgentActivity; className?: string }) {
   const live = activity.state !== "done" && activity.state !== "failed";
   const now = useNow(live);
@@ -74,6 +78,12 @@ export function AgentActivityCard({ activity, className }: { activity: AgentActi
                   <span className={done ? "text-foreground" : "font-semibold text-foreground"}>{s.label}</span>
                   {s.detail && <span className="text-muted"> · {s.detail}</span>}
                   <span className="sr-only">{done ? " (fait)" : " (en cours)"}</span>
+                  {done && s.node === DECISION_STEP && (
+                    <>
+                      {" · "}
+                      <TextLink href={decisionsHref(activity.prospect_id)}>Pourquoi ce choix ?</TextLink>
+                    </>
+                  )}
                 </span>
                 <span className="shrink-0 type-caption tabular-nums text-muted">
                   {shortDuration(Math.max(0, end - ms(s.started_at)))}
@@ -85,7 +95,8 @@ export function AgentActivityCard({ activity, className }: { activity: AgentActi
       )}
       {(activity.state === "done" || activity.state === "failed") && (
         <p className="type-caption text-muted">
-          La décision complète et sa justification restent dans la fiche du prospect, onglet « Décisions de l’agent ».
+          La décision complète et sa justification restent dans la fiche du prospect :{" "}
+          <TextLink href={decisionsHref(activity.prospect_id)}>Décisions de l’agent</TextLink>.
         </p>
       )}
     </Box>
