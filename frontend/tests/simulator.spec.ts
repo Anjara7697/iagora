@@ -7,6 +7,7 @@ type Msg = {
   content: string;
   created_at: string;
   metadata: Record<string, unknown>;
+  attachments?: string[];
 };
 
 const run = (over: Record<string, unknown> = {}) => ({
@@ -143,6 +144,7 @@ async function mockApi(
       const m = messages[messages.length - 1];
       (m.metadata.draft as { status: string }).status = "approved";
       m.metadata.delivery = "simulated";
+      m.attachments = ["Brochure du programme (démonstration)"]; // D-42 : le prospect en voit le nom
       body = {};
     } else if (path === "/prospects" && request.method() === "POST") {
       posts.push({ path, body: request.postDataJSON() });
@@ -237,18 +239,18 @@ test("message type, décision, brouillon et approbation", async ({ page }) => {
   await page.getByRole("button", { name: "Envoyer" }).click();
 
   const decision = page.getByRole("complementary", {
-    name: "Décision de l'agent",
+    name: "Décision de l’agent",
   });
-  await expect(decision.getByText("Poursuivre l'échange")).toBeVisible();
+  await expect(decision.getByText("Poursuivre l’échange")).toBeVisible();
   await expect(decision.getByText("Programme eBIHAR / Durée")).toBeVisible();
   await expect(decision.getByText("90 %")).toBeVisible();
   await expect(
-    page.getByText("Brouillon de l'agent en attente de validation"),
+    page.getByText("Brouillon de l’agent en attente de validation"),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Approuver" }).click();
   await expect(
-    page.getByText("Brouillon de l'agent en attente de validation"),
+    page.getByText("Brouillon de l’agent en attente de validation"),
   ).toHaveCount(0);
   expect(posts.some((p) => p.path.endsWith("/approve"))).toBe(true);
   expect(posts[0]).toEqual({
@@ -301,7 +303,7 @@ test("arrêt d'urgence : avertissement", async ({ page }) => {
   // Attendre la fin de la connexion (jeton enregistré, redirection) avant de naviguer.
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await page.goto("/simulator");
-  await expect(page.getByText("Arrêt d'urgence actif")).toBeVisible();
+  await expect(page.getByText("Arrêt d’urgence actif")).toBeVisible();
   // Règle 13 : l'état durable propose l'action qui le résout.
   await expect(page.getByRole("link", { name: "Ouvrir la page Agent" })).toHaveAttribute("href", "/agent");
 });
@@ -314,9 +316,9 @@ test("déclenchement automatique : la décision de l'agent est reprise sans erre
   await page.getByLabel("Message du prospect").fill("Bonjour");
   await page.getByRole("button", { name: "Envoyer" }).click();
   const decision = page.getByRole("complementary", {
-    name: "Décision de l'agent",
+    name: "Décision de l’agent",
   });
-  await expect(decision.getByText("Poursuivre l'échange")).toBeVisible();
+  await expect(decision.getByText("Poursuivre l’échange")).toBeVisible();
   await expect(page.getByText("Aucun message du prospect")).toHaveCount(0);
   await expect(
     page.getByText("Le programme dure 18 mois.").first(),
@@ -387,7 +389,7 @@ test("parcours guidé : le prospect ne voit la réponse qu’après validation",
     .click();
   await page.getByRole("button", { name: /Étape 1/ }).click();
   await page.getByRole("button", { name: "Envoyer au vrai agent" }).click();
-  const operator = page.getByRole("region", { name: "Échange opérateur" });
+  const operator = page.getByRole("region", { name: "Échange et brouillons" });
   const mailbox = page.getByRole("region", { name: "Boîte du prospect" });
   await expect(
     operator.getByText("Le programme dure 18 mois.", { exact: true }),
@@ -397,6 +399,7 @@ test("parcours guidé : le prospect ne voit la réponse qu’après validation",
     .getByRole("button", { name: "Valider et livrer dans la boîte fictive" })
     .click();
   await expect(mailbox.getByText(/Le programme dure 18 mois/)).toBeVisible();
+  await expect(mailbox.getByText("Pièce jointe : Brochure du programme (démonstration)")).toBeVisible();
   await expect(
     operator.getByText("Reçu dans la boîte fictive", { exact: true }),
   ).toBeVisible();
@@ -498,4 +501,22 @@ test("menu : le Simulateur a son entrée, surlignée sur sa page", async ({ page
   await page.goto("/settings");
   await expect(nav.getByRole("link", { name: "Paramètres" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Simulateur" })).not.toHaveAttribute("aria-current", "page");
+});
+
+test("l'agent écrit : bulle animée dans le fil pendant qu'il rédige sa réponse (règle 9)", async ({ page }) => {
+  await mockApi(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/agent/runs", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await start(page);
+  await page.getByRole("button", { name: "Durée", exact: true }).click();
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "L’agent écrit" })).toBeVisible();
+  await auditA11y(page, "simulateur : l'agent écrit");
+  release();
+  await expect(page.getByText("Brouillon de l’agent en attente de validation")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "L’agent écrit" })).toHaveCount(0);
 });

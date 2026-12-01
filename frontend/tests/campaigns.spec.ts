@@ -69,11 +69,20 @@ type Calls = {
 
 async function mockApi(
   page: Page,
-  opts: { role?: string; removeConflict?: boolean; status?: string } = {},
+  opts: { role?: string; removeConflict?: boolean; status?: string; autoAllowed?: boolean } = {},
 ) {
   const calls: Calls = { requests: [], queries: [] };
   let current = campaign(opts.status ? { status: opts.status } : {});
   let prepared = false;
+  let agentModes: Record<string, unknown> = {
+    campaign_id: 1,
+    overrides: { first_contact: null, reply: null, follow_up: null },
+    effective: { first_contact: "assisted", reply: "assisted", follow_up: "assisted" },
+    global_mode: "assisted",
+    auto_allowed: opts.autoAllowed ?? true,
+    updated_by: null,
+    updated_at: null,
+  };
   let files: { id: string; label: string; usage: string; filename: string; content_type: string; size: number; created_at: string }[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -211,7 +220,19 @@ async function mockApi(
     } else if (path === "/todo")
       body = { items: [], total: 0, limit: 1, offset: 0, counts: {} };
     else if (path === "/agent/mode") body = { mode: "assisted" };
-    else if (path === "/campaigns/1/first-contacts") {
+    else if (path === "/campaigns/1/agent-modes") {
+      if (method === "PUT") {
+        const sent = request.postDataJSON() as Record<string, string | null>;
+        calls.requests.push({ method, path, body: sent });
+        agentModes = {
+          ...agentModes,
+          overrides: sent,
+          effective: Object.fromEntries(Object.entries(sent).map(([k, v]) => [k, v ?? "assisted"])),
+          updated_at: "2026-11-25T12:00:00Z",
+        };
+      }
+      body = agentModes;
+    } else if (path === "/campaigns/1/first-contacts") {
       if (method === "POST") {
         calls.requests.push({ method, path, body: null });
         prepared = true;
@@ -317,6 +338,29 @@ test("Mes campagnes : filtre du responsable envoyé avec le statut", async ({
       ),
     )
     .toBe(true);
+});
+
+test("trier la liste par nom puis par statut : tri envoyé à l'API et gardé dans l'adresse", async ({ page }) => {
+  const calls = await mockApi(page);
+  await login(page);
+  const name = page.getByRole("columnheader", { name: "Campagne" });
+  const status = page.getByRole("columnheader", { name: "Statut" });
+  await expect(name).toHaveAttribute("aria-sort", "none");
+  await name.click();
+  await expect(name).toHaveAttribute("aria-sort", "ascending");
+  await expect(page).toHaveURL(/[?&]sort=name(&|$)/);
+  await expect.poll(() => calls.queries.some((q) => q.includes("sort=name"))).toBe(true);
+  await name.click();
+  await expect(name).toHaveAttribute("aria-sort", "descending");
+  await expect(page).toHaveURL(/[?&]sort=-name(&|$)/);
+  await status.click();
+  await expect(status).toHaveAttribute("aria-sort", "ascending");
+  await expect.poll(() => calls.queries.some((q) => q.includes("sort=status"))).toBe(true);
+  // Les colonnes de chiffres ne sont pas triables (pas de tri côté serveur pour elles).
+  await expect(page.getByRole("columnheader", { name: "Leads" })).not.toHaveAttribute("aria-sort");
+  // Le tri survit au rechargement.
+  await page.reload();
+  await expect(status).toHaveAttribute("aria-sort", "ascending");
 });
 
 async function login(page: Page, then = "/campaigns") {
@@ -462,7 +506,7 @@ test("fiche : entonnoir, niveaux, sources avec effectifs et lien vers les prospe
   await expect(funnel.getByText("Rendez-vous")).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Niveaux d'intérêt" })
+      .getByRole("region", { name: "Niveaux d’intérêt" })
       .getByText("Très chaud"),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Sources" }).click();
@@ -770,7 +814,7 @@ test("fiche : un onglet s'ouvre par lien direct, une valeur inconnue revient à 
   await login(page, "/campaigns/1?tab=settings");
   await expect(page.getByRole("tab", { name: "Réglages" })).toHaveAttribute("aria-selected", "true");
   await page.goto("/campaigns/1?tab=inconnu&from=https%3A%2F%2Fexemple.test");
-  await expect(page.getByRole("tab", { name: "Vue d'ensemble" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Vue d’ensemble" })).toHaveAttribute("aria-selected", "true");
   // Une URL de retour étrangère n'est jamais suivie.
   await expect(page.getByRole("main").getByRole("link", { name: "Campagnes", exact: true })).toHaveAttribute("href", "/campaigns");
 });
@@ -781,10 +825,18 @@ test("réglages : objet du premier email et liens validés pour l'agent", async 
   const panel = page.getByRole("region", { name: "Pour l’agent" });
   await panel.getByLabel("Objet du premier email").fill("{prénom}, votre projet et le Master eBIHAR");
   await panel.getByRole("button", { name: "Ajouter un lien" }).click();
-  await panel.getByLabel("Nom du lien 1").fill("Inscription");
   await panel.getByLabel("Adresse (https://)").fill("http://datum.example");
-  await expect(panel.getByText("Chaque lien a besoin d’un nom et d’une adresse complète en https://.")).toBeVisible();
+  // Chaque erreur s'affiche sous son champ, reliée par aria-describedby (FORM-01).
+  const name = panel.getByLabel("Nom du lien 1");
+  const url = panel.getByLabel("Adresse (https://)");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription("Donnez un nom à ce lien.");
+  await expect(url).toHaveAttribute("aria-invalid", "true");
+  await expect(url).toHaveAccessibleDescription("Adresse complète en https:// attendue.");
   await expect(panel.getByRole("button", { name: "Enregistrer pour l’agent" })).toBeDisabled();
+  await auditA11y(page, "réglages : liens à corriger", [], { strict: true });
+  await name.fill("Inscription");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await panel.getByLabel("Adresse (https://)").fill("https://www.datumacademy.com/fr/masters/eBIHAR");
   await panel.getByLabel("Quand le proposer").fill("quand le prospect veut s’inscrire");
   await panel.getByRole("button", { name: "Enregistrer pour l’agent" }).click();
@@ -798,13 +850,87 @@ test("réglages : objet du premier email et liens validés pour l'agent", async 
     });
 });
 
+test("réglages : fiche de la campagne pour l'agent (D-52)", { tag: ["@mobile"] }, async ({ page }) => {
+  const calls = await mockApi(page);
+  await login(page, "/campaigns/1?tab=settings");
+  const panel = page.getByRole("region", { name: "Fiche de la campagne" });
+  const save = panel.getByRole("button", { name: "Enregistrer la fiche" });
+  await expect(save).toBeDisabled();
+  await panel.getByLabel("Offre et message clé").fill("Rentrée de janvier en alternance : frais de dossier offerts");
+  await panel.getByLabel("Dates importantes").fill("Date limite de candidature : 15 décembre\nRentrée : 12 janvier");
+  await panel.getByLabel("À ne pas dire").fill("Ne pas parler de la rentrée de septembre.");
+  await auditA11y(page, "réglages : fiche de la campagne", [], { strict: true });
+  await save.click();
+  await expect
+    .poll(() => calls.requests.find((r) => r.method === "PATCH" && "brief" in (r.body as object))?.body)
+    .toEqual({
+      brief: {
+        offer: "Rentrée de janvier en alternance : frais de dossier offerts",
+        key_dates: "Date limite de candidature : 15 décembre\nRentrée : 12 janvier",
+        conditions: "",
+        avoid: "Ne pas parler de la rentrée de septembre.",
+      },
+    });
+});
+
+test("réglages : autonomie de l'agent par type de message (D-51)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await login(page, "/campaigns/1?tab=settings");
+  const panel = page.getByRole("region", { name: "Autonomie de l’agent" });
+  await expect(panel.getByText("Appliqué : Validation requise")).toHaveCount(3);
+  const save = panel.getByRole("button", { name: "Enregistrer l’autonomie" });
+  await expect(save).toBeDisabled();
+  await panel.getByRole("button", { name: /Relances : autonomie de l’agent/ }).click();
+  await page.getByRole("option", { name: "Automatique, sans validation" }).click();
+  await panel.getByRole("button", { name: /Réponses : autonomie de l’agent/ }).click();
+  await page.getByRole("option", { name: "Arrêté sur cette campagne" }).click();
+  // Passer en automatique : confirmation qui dit l'effet ; Annuler n'enregistre rien (règles 14 et 37).
+  await save.click();
+  const confirm = page.getByRole("alertdialog", { name: "Envoyer sans validation ?" });
+  await expect(confirm).toContainText("Relances : les messages de l’agent partiront sans relecture");
+  await confirm.getByRole("button", { name: "Annuler" }).click();
+  await expect(confirm).toBeHidden();
+  expect(calls.requests.some((r) => r.method === "PUT" && r.path === "/campaigns/1/agent-modes")).toBe(false);
+  await save.click();
+  await page.getByRole("alertdialog", { name: "Envoyer sans validation ?" }).getByRole("button", { name: "Passer en automatique" }).click();
+  await expect
+    .poll(() => calls.requests.find((r) => r.method === "PUT" && r.path === "/campaigns/1/agent-modes")?.body)
+    .toEqual({ first_contact: null, reply: "manual", follow_up: "auto" });
+  await expect(panel.getByText("Appliqué : Arrêté")).toBeVisible();
+  await expect(panel.getByText("Appliqué : Automatique")).toBeVisible();
+  await auditA11y(page, "réglages : autonomie de l'agent", [], { strict: true });
+});
+
+test("réglages : le mode automatique n'est pas proposé en production", async ({ page }) => {
+  await mockApi(page, { autoAllowed: false });
+  await login(page, "/campaigns/1?tab=settings");
+  const panel = page.getByRole("region", { name: "Autonomie de l’agent" });
+  await expect(panel.getByText(/pas disponible en production/)).toBeVisible();
+  await panel.getByRole("button", { name: /Relances : autonomie de l’agent/ }).click();
+  await expect(page.getByRole("option", { name: "Arrêté sur cette campagne" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Automatique, sans validation" })).toHaveCount(0);
+});
+
+test("réglages : un seul bouton principal et audit strict de l'onglet", async ({ page }) => {
+  await mockApi(page);
+  await login(page, "/campaigns/1?tab=settings");
+  await expect(page.getByRole("region", { name: "Pour l’agent" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Documents à joindre" }).getByText("Aucun document.")).toBeVisible();
+  // Chaque bloc s'enregistre seul : ses boutons sont secondaires, le bouton principal reste celui de l'en-tête.
+  for (const name of ["Enregistrer la fiche", "Enregistrer les programmes", "Enregistrer l’autonomie", "Enregistrer pour l’agent", "Ajouter le document", "Enregistrer le responsable"])
+    await expect(page.getByRole("button", { name })).not.toHaveClass(/button--primary/);
+  expect(await page.locator(".button--primary:visible").count()).toBeLessThanOrEqual(1);
+  await auditA11y(page, "fiche : onglet Réglages", [], { strict: true });
+});
+
 test("réglages : documents que l'agent peut joindre, ajoutés puis retirés", async ({ page }) => {
   const calls = await mockApi(page);
   await login(page, "/campaigns/1?tab=settings");
   const panel = page.getByRole("region", { name: "Documents à joindre" });
   await expect(panel.getByText("Aucun document.")).toBeVisible();
   await panel.getByLabel("Fichier").setInputFiles({ name: "image.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
-  await expect(panel.getByText("Format refusé : PDF, PNG ou JPEG seulement.")).toBeVisible();
+  await expect(panel.getByLabel("Fichier")).toHaveAttribute("aria-invalid", "true");
+  await expect(panel.getByLabel("Fichier")).toHaveAccessibleDescription(/^Format refusé : PDF, PNG ou JPEG seulement\./);
   await expect(panel.getByRole("button", { name: "Ajouter le document" })).toBeDisabled();
   await panel.getByLabel("Fichier").setInputFiles({ name: "brochure.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
   await expect(panel.getByLabel("Nom pour l’agent")).toHaveValue("brochure");
@@ -817,6 +943,14 @@ test("réglages : documents que l'agent peut joindre, ajoutés puis retirés", a
   await expect(panel.getByText("Brochure du programme")).toBeVisible();
   await expect(panel.getByText("brochure.pdf · 1,2 Mo · à joindre : quand le prospect demande le programme")).toBeVisible();
   await panel.getByRole("button", { name: "Retirer Brochure du programme" }).click();
+  // Retrait confirmé d'abord : Annuler ne retire rien.
+  const confirm = page.getByRole("alertdialog", { name: "Retirer « Brochure du programme » ?" });
+  await confirm.getByRole("button", { name: "Annuler" }).click();
+  await expect(panel.getByText("Brochure du programme")).toBeVisible();
+  expect(calls.requests.some((r) => r.method === "DELETE")).toBe(false);
+  await panel.getByRole("button", { name: "Retirer Brochure du programme" }).click();
+  await confirm.getByRole("button", { name: "Retirer" }).click();
+  await expect(page.getByText("Document retiré")).toBeVisible();
   await expect(panel.getByText("Aucun document.")).toBeVisible();
   await expect.poll(() => calls.requests.some((r) => r.method === "DELETE" && r.path === "/campaigns/1/files/f1")).toBe(true);
 });
@@ -1102,7 +1236,9 @@ test("prospects de la campagne : importer une liste et préparer les premiers co
   await expect(page.getByText("2 premiers contacts en préparation")).toBeVisible();
   expect(calls.requests.filter((r) => r.path === "/campaigns/1/first-contacts")).toHaveLength(1);
   await expect(card.getByText("Personne à aborder pour l’instant.")).toBeVisible();
-  await expect(card.getByText("2 en préparation", { exact: false })).toBeVisible();
+  // La préparation en cours se lit dans la carte, avec sa progression (règle 35, D-57).
+  await expect(card.getByRole("status").filter({ hasText: "L’agent rédige les premiers contacts · 0 / 2" })).toBeVisible();
+  await expect(card.getByRole("progressbar", { name: "Premiers contacts préparés" })).toBeVisible();
 });
 
 test("campagne en brouillon : les premiers contacts attendent son activation", async ({ page }) => {

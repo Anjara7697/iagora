@@ -2,6 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
+import { Label } from "@heroui/react";
 import { Btn, Field, TextInput } from "@/components/ds/controls";
 import { Panel } from "@/components/ds/layout";
 import { isHttpsUrl } from "@/lib/links";
@@ -34,8 +35,13 @@ export default function CampaignAgentResources({
 
   const update = (index: number, patch: Partial<Resource>) =>
     setResources((list) => list.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  const filled = resources.filter((r) => r.label.trim() || r.url.trim() || r.usage.trim());
-  const invalid = filled.some((r) => !r.label.trim() || !isHttpsUrl(r.url));
+  const isFilled = (r: Resource) => !!(r.label.trim() || r.url.trim() || r.usage.trim());
+  const filled = resources.filter(isFilled);
+  // Erreurs affichées sous le champ concerné (FORM-01) ; une ligne laissée vide est ignorée.
+  const labelError = (r: Resource) => (isFilled(r) && !r.label.trim() ? "Donnez un nom à ce lien." : undefined);
+  const urlError = (r: Resource) =>
+    isFilled(r) && !isHttpsUrl(r.url) ? (r.url.trim() ? "Adresse complète en https:// attendue." : "Saisissez l’adresse du lien.") : undefined;
+  const invalid = filled.some((r) => labelError(r) || urlError(r));
   const changed = subject.trim() !== initialSubject.trim() || JSON.stringify(filled) !== JSON.stringify(initialResources);
 
   if (!canEdit) {
@@ -75,16 +81,16 @@ export default function CampaignAgentResources({
             Les seuls liens que l’agent peut proposer, quand ils répondent au besoin du prospect. Tout autre lien est bloqué.
           </p>
           {resources.map((r, index) => (
-            <div key={index} className="grid grid-cols-1 items-end gap-3 rounded-lg border border-separator p-3 md:grid-cols-[1fr_1.4fr_1.4fr_auto]">
-              <Field label={`Nom du lien ${index + 1}`}>
+            // Alignés en haut : un message d'erreur sous un champ ne décale plus les champs voisins.
+            <div key={index} className="grid grid-cols-1 items-start gap-3 rounded-lg border border-separator p-3 md:grid-cols-[1fr_1.4fr_1.4fr_auto]">
+              <Field label={`Nom du lien ${index + 1}`} error={labelError(r)}>
                 <TextInput value={r.label} maxLength={120} onChange={(e) => update(index, { label: e.target.value })} placeholder="ex. Inscription" />
               </Field>
-              <Field label="Adresse (https://)">
+              <Field label="Adresse (https://)" error={urlError(r)}>
                 <TextInput
                   value={r.url}
                   maxLength={500}
                   inputMode="url"
-                  aria-invalid={r.url.trim() !== "" && !isHttpsUrl(r.url)}
                   onChange={(e) => update(index, { url: e.target.value })}
                   placeholder="https://…"
                 />
@@ -92,12 +98,23 @@ export default function CampaignAgentResources({
               <Field label="Quand le proposer">
                 <TextInput value={r.usage} maxLength={300} onChange={(e) => update(index, { usage: e.target.value })} placeholder="ex. quand le prospect veut s’inscrire" />
               </Field>
-              <Btn variant="tertiary" isIconOnly aria-label={`Retirer le lien ${index + 1}`} onClick={() => setResources((list) => list.filter((_, i) => i !== index))}>
-                <X className="size-4" aria-hidden="true" />
-              </Btn>
+              <div className="flex flex-col gap-1.5">
+                {/* Libellé invisible : place le bouton à la hauteur des champs, sur écran large. */}
+                <Label aria-hidden="true" className="invisible hidden md:block">
+                  &nbsp;
+                </Label>
+                <Btn
+                  variant="tertiary"
+                  isIconOnly
+                  className="md:my-px"
+                  aria-label={`Retirer le lien ${index + 1}`}
+                  onClick={() => setResources((list) => list.filter((_, i) => i !== index))}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Btn>
+              </div>
             </div>
           ))}
-          {invalid && <p className="type-body-sm text-danger">Chaque lien a besoin d’un nom et d’une adresse complète en https://.</p>}
           <Btn
             variant="secondary"
             className="w-fit"
@@ -110,9 +127,9 @@ export default function CampaignAgentResources({
         </fieldset>
 
         <Btn
-          variant="primary"
-          className="w-fit rounded-lg"
-          disabled={busy || invalid || !changed}
+          variant="secondary"
+          className="w-fit"
+          disabled={busy || invalid || !changed} pending={busy}
           onClick={() =>
             onPatch({
               email_subject: subject.trim() || null,

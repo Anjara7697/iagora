@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, TextArea, ToggleButton } from "@heroui/react";
+import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, Spinner, TextArea, ToggleButton } from "@heroui/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Children, cloneElement, isValidElement, useCallback, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
@@ -22,18 +22,40 @@ export function Btn({
   disabled,
   isDisabled,
   keyShortcuts,
+  pending,
+  children,
   ...rest
-}: Omit<ButtonProps, "onClick"> & { onClick?: () => void; disabled?: boolean; keyShortcuts?: string }) {
+}: Omit<ButtonProps, "onClick" | "children"> & {
+  onClick?: () => void;
+  disabled?: boolean;
+  keyShortcuts?: string;
+  /**
+   * Action en cours (règle 9) : indicateur dans le bouton, libellé conservé, bouton inactif (`data-busy`). Pas
+   * d'`isPending` React Aria : son annonce vocale ajoute un élément que l'audit axe refuse ; la fin de l'action est
+   * annoncée par son Toast ou son état.
+   */
+  pending?: boolean;
+  children?: ReactNode;
+}) {
   const keysRef = useKeyShortcuts(keyShortcuts);
   return (
     <Button
       ref={keysRef}
       variant={variant}
       type={type}
-      isDisabled={isDisabled ?? disabled}
+      isDisabled={(isDisabled ?? disabled) || pending}
+      data-busy={pending || undefined}
       onPress={onClick || onPress ? (e) => { onPress?.(e); onClick?.(); } : undefined}
       {...rest}
-    />
+    >
+      {/* Décoratif : masqué aux lecteurs d'écran (le Spinner HeroUI a le rôle « status »). */}
+      {pending && (
+        <span aria-hidden="true" className="inline-flex">
+          <Spinner size="sm" color="current" />
+        </span>
+      )}
+      {children}
+    </Button>
   );
 }
 
@@ -120,6 +142,35 @@ export function TextLink(props: ComponentProps<typeof HeroLink>) {
 /** Arrondi « lg » des onglets HeroUI : conteneur, onglet et indicateur (cadre blanc de l'onglet choisi). */
 export const TAB_RADIUS = { container: "rounded-lg", tab: "rounded-lg", indicator: "rounded-lg" } as const;
 
+/** Flèches de défilement des onglets HeroUI : leurs libellés sont écrits en anglais dans la bibliothèque. */
+const TAB_SCROLL_LABELS: Record<string, string> = {
+  "Scroll tabs left": "Onglets précédents",
+  "Scroll tabs right": "Onglets suivants",
+  "Scroll tabs up": "Onglets précédents",
+  "Scroll tabs down": "Onglets suivants",
+};
+
+/**
+ * Conteneur d'une liste d'onglets : `Tabs.ListContainer` HeroUI, avec les flèches de défilement nommées en français
+ * (rendu personnalisé `render`, seul moyen de changer ces libellés). À utiliser à la place de `Tabs.ListContainer`.
+ */
+export function TabListContainer(props: { className?: string; children?: ReactNode }) {
+  return (
+    <Tabs.ListContainer
+      {...props}
+      render={({ children, ...rest }) => (
+        <div {...rest}>
+          {Children.map(children, (child) => {
+            if (!isValidElement<{ "aria-label"?: string }>(child)) return child;
+            const french = TAB_SCROLL_LABELS[child.props["aria-label"] ?? ""];
+            return french ? cloneElement(child, { "aria-label": french }) : child;
+          })}
+        </div>
+      )}
+    />
+  );
+}
+
 /**
  * Choix exclusif sur une ligne : `Tabs` HeroUI (panneaux vides et masqués : le contenu est géré par l'écran). Accepte les propriétés de `Tabs`
  * (variant, orientation…) ; `label` nomme la liste, `onChange` reçoit la valeur choisie.
@@ -138,7 +189,7 @@ export function Segmented<T extends string>({
 }) {
   return (
     <Tabs selectedKey={value} onSelectionChange={(key) => onChange(String(key) as T)} {...rest}>
-      <Tabs.ListContainer className={TAB_RADIUS.container}>
+      <TabListContainer className={TAB_RADIUS.container}>
         <Tabs.List aria-label={label}>
           {options.map((o) => (
             <Tabs.Tab key={o.value} id={o.value} className={TAB_RADIUS.tab}>
@@ -147,7 +198,7 @@ export function Segmented<T extends string>({
             </Tabs.Tab>
           ))}
         </Tabs.List>
-      </Tabs.ListContainer>
+      </TabListContainer>
       {options.map((o) => (
         <Tabs.Panel key={o.value} id={o.value} className="hidden">
           <></>
@@ -214,18 +265,23 @@ export function FilterChipGroup<T extends string>({
 export function Field({
   label,
   hint,
+  error,
   children,
   className,
 }: {
   label: ReactNode;
   hint?: ReactNode;
+  /** Valeur à corriger : message sous le champ (relié par `aria-describedby`), champ en `aria-invalid` (FORM-01). */
+  error?: ReactNode;
   children: ReactElement<{ id?: string; "aria-describedby"?: string }>;
   className?: string;
 }) {
   const auto = useId();
   const id = children.props.id ?? auto;
   const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
   const labelId = `${id}-label`;
+  const describedBy = [errorId, hintId ?? children.props["aria-describedby"]].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
       <Label id={labelId} htmlFor={id}>
@@ -233,9 +289,15 @@ export function Field({
       </Label>
       {cloneElement(children, {
         id,
-        "aria-describedby": hintId ?? children.props["aria-describedby"],
+        "aria-describedby": describedBy,
+        ...(error ? { "aria-invalid": true } : {}),
         ...(children.type === SelectBox ? { "aria-labelledby": labelId } : {}),
-      } as Record<string, string | undefined>)}
+      } as Record<string, string | boolean | undefined>)}
+      {error && (
+        <p id={errorId} className="type-caption text-danger">
+          {error}
+        </p>
+      )}
       {hint && (
         <Description id={hintId}>{hint}</Description>
       )}
@@ -521,6 +583,7 @@ export function FileInput({
   buttonLabel = "Choisir un fichier",
   "aria-describedby": describedBy,
   "aria-label": ariaLabel,
+  "aria-invalid": invalid,
 }: {
   id?: string;
   accept?: string;
@@ -531,10 +594,17 @@ export function FileInput({
   "aria-describedby"?: string;
   /** Nom accessible du champ quand aucune étiquette `<label for>` ne le désigne. */
   "aria-label"?: string;
+  /** Fichier refusé (posé par `Field` quand il reçoit `error`) : bordure en couleur de danger. */
+  "aria-invalid"?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-dashed border-border bg-surface-secondary px-3 py-2.5">
+    <div
+      className={cx(
+        "flex min-w-0 items-center gap-3 rounded-lg border border-dashed bg-surface-secondary px-3 py-2.5",
+        invalid ? "border-danger" : "border-border",
+      )}
+    >
       <input
         ref={input}
         id={id}
@@ -542,6 +612,7 @@ export function FileInput({
         accept={accept}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         tabIndex={-1}
         className="sr-only"
         onChange={(e) => onChange(e.target.files?.[0])}

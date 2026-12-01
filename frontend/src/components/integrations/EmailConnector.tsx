@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmailSettings } from "@/components/integrations/EmailSettings";
 import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
-import { Btn, ErrorText, Notice, TAB_RADIUS } from "@/components/ds/controls";
+import { Btn, ErrorText, Notice, TAB_RADIUS, TabListContainer } from "@/components/ds/controls";
 import { cx } from "@/components/ds/layout";
 import { ActionsBar, InfoRow, StatePill, Stats } from "@/components/ds/settings";
 import { api, failure } from "@/lib/api";
@@ -37,9 +37,11 @@ export function EmailConnector({
   const [check, setCheck] = useState<EmailCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<"check" | "sync" | null>(null);
 
   async function run(action: "check" | "sync") {
     setBusy(true);
+    setRunning(action);
     setError(null);
     if (action === "check") setCheck(null);
     try {
@@ -64,6 +66,7 @@ export function EmailConnector({
       setError(failure(action === "check" ? "Test de la boîte impossible" : "Passage impossible", err));
     } finally {
       setBusy(false);
+      setRunning(null);
     }
   }
 
@@ -100,7 +103,7 @@ export function EmailConnector({
         </Notice>
       )}
       <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as EmailTab)}>
-        <Tabs.ListContainer className={TAB_RADIUS.container}>
+        <TabListContainer className={TAB_RADIUS.container}>
           <Tabs.List aria-label="Messagerie">
             {(
               [
@@ -114,7 +117,7 @@ export function EmailConnector({
               </Tabs.Tab>
             ))}
           </Tabs.List>
-        </Tabs.ListContainer>
+        </TabListContainer>
         <Tabs.Panel id="overview" className="pt-4" shouldForceMount hidden={tab !== "overview"}>
       <section aria-label="Messagerie" className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 rounded-lg bg-surface-secondary px-4 py-4">
@@ -138,14 +141,14 @@ export function EmailConnector({
           </ul>
         </div>
         <ActionsBar>
-          <Btn variant="outline" disabled={busy || !s.configured} onClick={() => run("check")}>
+          <Btn variant="outline" disabled={busy || !s.configured} pending={running === "check"} onClick={() => run("check")}>
             <ShieldCheck className="size-4" aria-hidden="true" />
             Tester la boîte enregistrée
           </Btn>
           {s.send_enabled ? (
             <ConfirmDialog
               trigger={
-                <Btn variant="outline" disabled={busy || !s.configured}>
+                <Btn variant="outline" disabled={busy || !s.configured} pending={running === "sync"}>
                   <RefreshCw className="size-4" aria-hidden="true" />
                   Lancer un passage maintenant
                 </Btn>
@@ -157,7 +160,7 @@ export function EmailConnector({
               onConfirm={() => void run("sync")}
             />
           ) : (
-            <Btn variant="outline" disabled={busy || !s.configured} onClick={() => run("sync")}>
+            <Btn variant="outline" disabled={busy || !s.configured} pending={running === "sync"} onClick={() => run("sync")}>
               <RefreshCw className="size-4" aria-hidden="true" />
               Lancer un passage maintenant
             </Btn>

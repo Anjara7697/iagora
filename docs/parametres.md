@@ -21,3 +21,15 @@ Restent côté serveur : le modèle d'**embeddings** de la base de connaissances
 réglages de déploiement.
 
 Voir aussi : `docs/email.md` (boîte email), `docs/calendar.md` (agenda et Zoom), Équipe (comptes).
+
+## Coût du modèle (D-58)
+
+**Paramètres → Coût du modèle** (administrateur) : pour chaque modèle utilisé par l'agent, le prix en euros d'un
+million de jetons en entrée et en sortie. Les modèles appelés sur les 90 derniers jours sont proposés d'office ; un
+autre (modèle de secours) s'ajoute par son nom exact. Aucun tarif n'est écrit dans le code : reprendre celui du
+contrat ou de la page du fournisseur, 0 pour une offre gratuite. Enregistrement à part (`PUT /settings/llm-prices`).
+
+Ces prix servent au **coût estimé** d'**Analyses** (section « Consommation du modèle », même période que la page) et
+de la page **Agent** (30 jours) : jetons renvoyés par le fournisseur pour chaque appel de l'agent (analyse du message
+et rédaction, nouvel essai et modèle de secours compris) × prix. Prospects fictifs exclus ; la recherche documentaire
+(embeddings) et les outils d'évaluation ne sont pas comptés. Un modèle utilisé sans prix laisse le total « — ».

@@ -95,7 +95,7 @@ export default function LoginPage() {
               </h1>
               <p className="type-body text-muted">Connectez-vous avec votre compte professionnel.</p>
             </div>
-            <Field label="Email ou nom d'utilisateur">
+            <Field label="Email ou nom d’utilisateur">
               <TextInput
                 name="username"
                 autoComplete="username"

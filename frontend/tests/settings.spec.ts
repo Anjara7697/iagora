@@ -16,6 +16,9 @@ const current = {
   agent_nurture_max_score: 24,
   agent_min_confidence: 0.5,
   agent_extra_terms: "",
+  advisor_alerts_enabled: true,
+  advisor_alerts_digest_hour: 8,
+  console_url: "",
   email_footer: "Répondez STOP.",
   email_ai_notice: "Ce message a été rédigé par un assistant virtuel (IA).",
   email_ai_notice_reviewed:
@@ -50,9 +53,17 @@ async function mockApi(
   page: Page,
   calls: unknown[],
   role = "ADMIN",
-  opts: { source?: string; failLoad?: () => boolean; llmFails?: boolean } = {},
+  opts: { source?: string; failLoad?: () => boolean; llmFails?: boolean; bannerFails?: boolean } = {},
 ) {
   let banner = false;
+  let llmPrices: Record<string, unknown> = { prices: {}, updated_by: null, updated_at: null };
+  let houseRules = {
+    style: "Phrases courtes.\nParler de « parcours » plutôt que de « cursus ».",
+    banned: ["n’hésitez pas"],
+    version: 2,
+    updated_by: 1,
+    updated_at: "2026-11-24T10:00:00Z",
+  };
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
@@ -86,12 +97,54 @@ async function mockApi(
         await route.fulfill({ status: 204, body: "" });
         return;
       }
+      if (request.method() === "DELETE") {
+        calls.push({ banner: "DELETE" });
+        banner = false;
+        await route.fulfill({ status: 204, body: "" });
+        return;
+      }
+      if (opts.bannerFails) {
+        await route.fulfill({ status: 503, json: { detail: "Base indisponible" } });
+        return;
+      }
       if (banner) {
         await route.fulfill({ status: 200, contentType: "image/png", body: PNG });
         return;
       }
       code = 404;
-    } else if (path === "/settings/email/preview") {
+    } else if (path === "/settings/house-rules" && request.method() === "PUT") {
+      const sent = request.postDataJSON();
+      calls.push({ houseRules: sent });
+      houseRules = { ...sent, version: houseRules.version + 1, updated_by: 1, updated_at: "2026-11-25T14:00:00Z" };
+      body = houseRules;
+    } else if (path === "/settings/house-rules") body = houseRules;
+    else if (path === "/settings/llm-prices" && request.method() === "PUT") {
+      const sent = request.postDataJSON();
+      calls.push({ llmPrices: sent });
+      llmPrices = { ...sent, updated_by: 1, updated_at: "2026-12-01T10:00:00Z" };
+      body = llmPrices;
+    } else if (path === "/settings/llm-prices") body = llmPrices;
+    else if (path === "/analytics/llm-usage")
+      body = {
+        days: 90, runs: 40, replies: 30, calls: 80, failed: 1, without_tokens: 0, input_tokens: 120000, output_tokens: 9000,
+        cost: null, cost_per_reply: null, per_day: [],
+        models: [
+          { model: "gemini-3.5-flash-lite", calls: 79, failed: 1, input_tokens: 120000, output_tokens: 9000, without_tokens: 0, priced: false, cost: null },
+        ],
+      };
+    else if (path === "/settings/house-rules/history")
+      body = [
+        houseRules,
+        { style: "Ton chaleureux.", banned: [], version: 1, updated_by: 1, updated_at: "2026-11-20T09:00:00Z" },
+      ];
+    else if (path === "/analytics")
+      body = {
+        reject_reasons: [
+          { reason: "Trop long", count: 4 },
+          { reason: "Trop familier, pas notre ton", count: 2 },
+        ],
+      };
+    else if (path === "/settings/email/preview") {
       calls.push({ preview: request.postDataJSON() });
       body = { html: "<p>Exemple IAGORA</p>", text: "Exemple" };
     } else if (path === "/todo")
@@ -485,6 +538,24 @@ test("les seuils de décision de l’agent se règlent dans Agent et relances", 
   await auditA11y(page, "paramètres (seuils de l’agent)");
 });
 
+test("les alertes des conseillers se règlent dans Agent et relances", async ({ page }) => {
+  const calls: unknown[] = [];
+  await mockApi(page, calls);
+  await login(page);
+  await page.goto("/settings?section=agent");
+  const agent = page.getByRole("region", { name: "Agent et relances" });
+  await agent.getByLabel("Heure du récapitulatif (fuseau de l’agenda)").fill("9");
+  await agent.getByLabel("Adresse de la console").fill("https://console.datum.fr");
+  await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
+  await expect(page.getByText("Paramètres enregistrés", { exact: true })).toBeVisible();
+  const put = calls.find((c) => (c as { put?: unknown }).put) as { put: Record<string, unknown> };
+  expect(put.put).toMatchObject({
+    advisor_alerts_enabled: true,
+    advisor_alerts_digest_hour: 9,
+    console_url: "https://console.datum.fr",
+  });
+});
+
 test("valeur hors bornes ou vide : signalée sous le champ, enregistrement bloqué jusqu'à correction", async ({ page }) => {
   const calls: unknown[] = [];
   await mockApi(page, calls);
@@ -541,10 +612,96 @@ test("bandeau chargé : envoyé à l'API puis affiché, au format et au poids v�
   await expect(emails.getByText(/Aucun bandeau chargé/)).toBeVisible();
   const input = emails.locator('input[type="file"]');
   await input.setInputFiles({ name: "bandeau.gif", mimeType: "image/gif", buffer: PNG });
-  await expect(emails.getByText("Format refusé : PNG ou JPEG seulement.")).toBeVisible();
+  // Alerte reliée au champ, sans aria-invalid : le bandeau s'envoie à part et ne bloque pas « Enregistrer les paramètres ».
+  await expect(emails.getByRole("alert")).toHaveText("Format refusé : PNG ou JPEG seulement.");
+  await expect(input).toHaveAccessibleDescription("Format refusé : PNG ou JPEG seulement.");
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
   expect(calls).toEqual([]);
   await input.setInputFiles({ name: "bandeau.png", mimeType: "image/png", buffer: PNG });
   await expect(emails.getByRole("img", { name: "Bandeau actuel des emails" })).toBeVisible();
   expect(calls).toEqual([{ banner: expect.stringContaining("multipart/form-data") }]);
-  await expect(emails.getByRole("button", { name: "Retirer le bandeau" })).toBeVisible();
+  await expect(page.getByText("Bandeau enregistré")).toBeVisible();
+  await auditA11y(page, "paramètres : bandeau chargé", [".email-preview"], { strict: true });
+
+  // Retrait confirmé d'abord : Annuler ne retire rien.
+  await emails.getByRole("button", { name: "Retirer le bandeau" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Retirer le bandeau ?" });
+  await auditA11y(page, "paramètres : confirmation du retrait du bandeau", [], { strict: true });
+  await confirm.getByRole("button", { name: "Annuler" }).click();
+  await expect(emails.getByRole("img", { name: "Bandeau actuel des emails" })).toBeVisible();
+  expect(calls).toHaveLength(1);
+  await emails.getByRole("button", { name: "Retirer le bandeau" }).click();
+  await confirm.getByRole("button", { name: "Retirer" }).click();
+  await expect(page.getByText("Bandeau retiré")).toBeVisible();
+  await expect(emails.getByText(/Aucun bandeau chargé/)).toBeVisible();
+  expect(calls).toEqual([{ banner: expect.stringContaining("multipart/form-data") }, { banner: "DELETE" }]);
+});
+
+test("bandeau chargé : un échec de lecture est dit, pas confondu avec l'absence de bandeau", async ({ page }) => {
+  await mockApi(page, [], "ADMIN", { bannerFails: true });
+  await login(page);
+  await page.goto("/settings?section=emails");
+  const emails = page.getByRole("region", { name: "Emails", exact: true });
+  await expect(emails.getByRole("alert").filter({ hasText: "Bandeau indisponible" })).toContainText("Base indisponible");
+});
+
+
+test("les consignes maison s'écrivent, s'enregistrent à part et une version se reprend", async ({ page }) => {
+  const calls: unknown[] = [];
+  await mockApi(page, calls);
+  await login(page);
+  await page.goto("/settings");
+  await goSection(page, "Consignes maison");
+  const card = page.getByRole("region", { name: "Consignes maison" });
+  await expect(card.getByText("Les règles de sécurité de l’agent passent toujours avant ces consignes")).toBeVisible();
+  await expect(card.getByLabel("Ton et règles de style")).toHaveValue(/Phrases courtes/);
+  // La barre des autres paramètres est masquée : ces consignes ont leur propre bouton.
+  await expect(page.getByRole("button", { name: "Enregistrer les paramètres" })).toBeHidden();
+  await expect(card.getByRole("button", { name: "Enregistrer les consignes" })).toBeDisabled();
+
+  const phrase = card.getByRole("textbox", { name: "Expressions interdites" });
+  await phrase.fill("N’HÉSITEZ pas");
+  await expect(card.getByText("Cette expression est déjà dans la liste.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Ajouter l’expression" })).toBeDisabled();
+  await phrase.fill("  à   très vite ");
+  await phrase.press("Enter");
+  await expect(card.getByRole("list", { name: "Liste des expressions interdites" }).getByRole("listitem")).toHaveCount(2);
+  await card.getByRole("button", { name: "Retirer « n’hésitez pas »" }).click();
+  await expect(card.getByText("Modifications non enregistrées")).toBeVisible();
+  await card.getByRole("button", { name: "Enregistrer les consignes" }).click();
+  await expect(page.getByText("Consignes maison enregistrées (version 3)")).toBeVisible();
+  expect(calls).toContainEqual({
+    houseRules: { style: "Phrases courtes.\nParler de « parcours » plutôt que de « cursus ».", banned: ["à très vite"] },
+  });
+
+  await expect(page.getByRole("region", { name: "Motifs de refus" }).getByText("Trop long")).toBeVisible();
+  const versions = page.getByRole("region", { name: "Versions précédentes" });
+  await versions.getByRole("button", { name: "Reprendre" }).click();
+  await expect(card.getByLabel("Ton et règles de style")).toHaveValue("Ton chaleureux.");
+  await auditA11y(page, "paramètres (consignes maison)");
+});
+
+test("coût du modèle : le modèle utilisé est proposé, ses prix s'enregistrent à part (D-58)", async ({ page }) => {
+  const calls: unknown[] = [];
+  await mockApi(page, calls);
+  await login(page);
+  await page.goto("/settings");
+  await goSection(page, "Coût du modèle");
+  const card = page.getByRole("region", { name: "Coût du modèle" });
+  await expect(card).toContainText("gemini-3.5-flash-lite");
+  // La barre commune « Enregistrer les paramètres » n'est pas celle de cette section.
+  await expect(page.getByRole("button", { name: "Enregistrer les paramètres" })).toBeHidden();
+  const save = card.getByRole("button", { name: "Enregistrer les prix" });
+  await expect(save).toBeDisabled();
+  await card.getByLabel("Entrée (€ / M jetons)").fill("0.1");
+  await card.getByLabel("Sortie (€ / M jetons)").fill("0.4");
+  await card.getByLabel("Ajouter un modèle").fill("modele-de-secours");
+  await card.getByRole("button", { name: "Ajouter" }).click();
+  await expect(card).toContainText("modele-de-secours");
+  await auditA11y(page, "paramètres : coût du modèle");
+  await save.click();
+  await expect(page.getByText("Prix du modèle enregistrés")).toBeVisible();
+  expect(calls).toContainEqual({
+    llmPrices: { prices: { "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 }, "modele-de-secours": { input: 0, output: 0 } } },
+  });
 });

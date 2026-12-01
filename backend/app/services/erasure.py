@@ -23,6 +23,7 @@ from app.core import phones
 from app.models import (
     Appointment,
     CampaignProspect,
+    DuplicateCandidate,
     ErasureRecord,
     FollowUp,
     Interaction,
@@ -33,6 +34,7 @@ from app.models.enums import (
     AppointmentStatus,
     ConsentStatus,
     ConversionStage,
+    DuplicateStatus,
     FollowUpStatus,
 )
 from app.schemas.erasure import ErasureReport, ExternalEvent
@@ -40,10 +42,17 @@ from app.services.errors import NotFoundError
 
 REASONS = ("request", "retention", "other")
 _SALT = "iagora-suppression-v1:"
-MONGO_COLLECTIONS = ("conversations", "agent_runs", "agent_events")
+MONGO_COLLECTIONS = (
+    "conversations",
+    "agent_runs",
+    "agent_events",
+    "agent_activity",
+    "advisor_alerts",
+)
 # Ces événements servent de marqueur d'idempotence (un rejeu ne recrée rien) : on ne les supprime
 # pas, on coupe seulement leur lien avec la fiche effacée.
 UNLINK_COLLECTIONS = ("meta_lead_events",)
+KB_SUGGESTIONS = "kb_suggestions"
 
 
 def fingerprint(value: str | None, *, phone: bool = False) -> str | None:
@@ -89,6 +98,15 @@ async def _delete_mongo(db: Any, prospect_id: int) -> int:
         await db[name].update_many(
             {"prospect_id": prospect_id}, {"$unset": {"prospect_id": "", "interaction_id": ""}}
         )
+    # Réponses proposées pour la base (D-50) : celles qui n'y sont pas entrées disparaissent ; une
+    # réponse validée reste dans la FAQ, sans lien ni question d'origine du prospect.
+    await db[KB_SUGGESTIONS].delete_many(
+        {"prospect_id": prospect_id, "status": {"$ne": "approved"}}
+    )
+    await db[KB_SUGGESTIONS].update_many(
+        {"prospect_id": prospect_id},
+        {"$unset": {"prospect_id": "", "conversation_id": "", "prospect_question": ""}},
+    )
     return conversations
 
 
@@ -141,6 +159,16 @@ async def erase_prospect(
         )
     )
     conversations = await _delete_mongo(db, prospect_id)
+    # Ses doublons encore à trancher n'ont plus d'objet (l'historique des fusions reste).
+    await session.execute(
+        delete(DuplicateCandidate).where(
+            DuplicateCandidate.status == DuplicateStatus.PENDING,
+            or_(
+                DuplicateCandidate.prospect_id == prospect_id,
+                DuplicateCandidate.other_prospect_id == prospect_id,
+            ),
+        )
+    )
     await session.execute(delete(Prospect).where(Prospect.id == prospect_id))
     await session.commit()
     session.expunge_all()

@@ -133,6 +133,16 @@ export type ConversationSummary = {
 
 export type TraceEntry = Schemas["TraceRead"];
 
+/** Journal en direct de l'agent : libellés fixes et nombres seulement (aucun texte du modèle). */
+export type AgentActivity = Schemas["LiveActivity"];
+export type AgentActivityItem = Schemas["LiveActivityItem"];
+/** Tâches de fond pour la bulle de l'agent (D-56) : nombres seulement. */
+export type BackgroundActivity = Schemas["BackgroundActivity"];
+/** Consommation et coût du modèle (D-58). */
+export type LlmUsage = Schemas["LlmUsage"];
+export type LlmPrices = Schemas["LlmPricesRead"];
+export type AgentActivityState = AgentActivity["state"];
+
 export type AgentRun = {
   run_id: string;
   prospect_id: number;
@@ -149,6 +159,8 @@ export type AgentRun = {
   llm: { provider?: string; model?: string };
   trace: TraceEntry[];
   started_at: string;
+  /** Consigne du conseiller qui a demandé cette version (« Régénérer »). */
+  instruction?: string | null;
 };
 
 export type History = {
@@ -202,6 +214,8 @@ export type TodoItem = {
     footer?: string | null;
     /** Documents de la campagne joints par l'agent (D-42). */
     attachments?: DraftAttachment[];
+    /** Consigne du conseiller suivie pour cette version (« Régénérer »). */
+    instruction?: string | null;
   } | null;
   handoff: HandoffSheet | null;
   recommendation: {
@@ -229,6 +243,11 @@ export type KnowledgeDocumentDetail = KnowledgeDocument & {
 };
 
 export type SearchHit = Schemas["SearchHit"];
+
+/** Réponse proposée pour la base après une question sans réponse (D-50). */
+export type KbSuggestion = Schemas["KbSuggestionRead"];
+export type KbSuggestionPage = Schemas["KbSuggestionPage"];
+export type KbSuggestionPrefill = Schemas["KbSuggestionPrefill"];
 export type SearchResult = Schemas["SearchResult"];
 
 export type EmailStatus = {
@@ -248,6 +267,7 @@ export type EmailStatus = {
 export type EmailCheck = Schemas["EmailCheck"];
 
 export type DashboardSummary = Schemas["DashboardSummary"];
+export type PlannedFollowUp = Schemas["PlannedFollowUp"];
 
 export type TreatedItem = {
   id: string;
@@ -370,3 +390,11 @@ export type DashboardOverview = Schemas["DashboardOverview"];
 
 /** Analyses (Pilotage) : `GET /analytics?days=7|30|90`. Une valeur null signifie « pas de donnée ». */
 export type Analytics = Schemas["Analytics"];
+
+/** Doublon suspect : deux fiches qui semblent décrire la même personne, à trancher (fusion ou « distinctes »). */
+export type DuplicatePair = Schemas["DuplicatePair"];
+
+export type AgentMessageKind = "first_contact" | "reply" | "follow_up";
+
+export type CampaignAgentModes = Schemas["CampaignAgentModesRead"];
+export type HouseRules = Schemas["HouseRulesRead"];

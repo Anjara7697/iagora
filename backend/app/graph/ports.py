@@ -148,6 +148,9 @@ class ProspectContext:
     # Documents de la campagne (D-42) que l'agent peut joindre à un email : id, label, usage,
     # filename, campaign_id.
     campaign_files: list[dict[str, Any]] = field(default_factory=list)
+    # Fiche de la campagne (D-52) : offer, key_dates, conditions, avoid ; vide après la date de
+    # fin de la campagne.
+    campaign_brief: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -182,6 +185,8 @@ class HandoffSheet:
     qualification: dict[str, Any]
     pending_question: str | None
     recommended_action: str
+    # Programme du prospect : la réponse proposée rejoint sa FAQ (D-50).
+    target_code: str | None = None
 
 
 # --- Ports d'accès ---
@@ -270,6 +275,41 @@ class PolicyTuning:
     extra_terms: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class HouseRules:
+    """Consignes maison de l'école (D-53), écrites par un administrateur dans Paramètres : ton,
+    règles de style et formules (`style`), expressions à ne jamais écrire (`banned`, vérifiées par
+    le code après la rédaction). Elles passent après les règles absolues de l'agent et
+    n'apportent aucun fait. `version` : numéro de la version, enregistré dans chaque trace."""
+
+    style: str = ""
+    banned: tuple[str, ...] = ()
+    version: int = 0
+
+
+# --- Suivi en direct ---
+
+
+class StepReporter(Protocol):
+    """Signale le début et la fin de chaque étape du graphe (journal en direct de la console).
+
+    Une implémentation ne doit jamais faire échouer l'exécution de l'agent."""
+
+    async def step_started(self, node: str) -> None: ...
+
+    async def step_finished(self, node: str, update: dict[str, Any]) -> None: ...
+
+
+class SilentReporter:
+    """Aucun suivi (recette hors ligne, tests)."""
+
+    async def step_started(self, node: str) -> None:
+        return None
+
+    async def step_finished(self, node: str, update: dict[str, Any]) -> None:
+        return None
+
+
 @dataclass
 class Deps:
     llm: LanguageModel
@@ -278,3 +318,5 @@ class Deps:
     calendar: Calendar
     knowledge: KnowledgeBase
     tuning: PolicyTuning = field(default_factory=PolicyTuning)
+    house_rules: HouseRules = field(default_factory=HouseRules)
+    reporter: StepReporter = field(default_factory=SilentReporter)

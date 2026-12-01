@@ -237,7 +237,7 @@ test("suivi : affectation administrative, étape justifiée et historique actual
   await expect(
     follow.getByText("Nadia", { exact: true }).first(),
   ).toBeVisible();
-  const confirmation = follow.getByRole("form", { name: "Confirmation de l'inscription du parcours 11" });
+  const confirmation = follow.getByRole("form", { name: "Confirmation de l’inscription du parcours 11" });
   await expect(
     confirmation.getByRole("button", { name: "Confirmer l’inscription" }),
   ).toBeDisabled();
@@ -445,7 +445,7 @@ test("connexion, pipeline multirattachement, table, fiche et déconnexion", asyn
     page.getByText("Historique du parcours 2", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Lancer l'agent" }),
+    page.getByRole("button", { name: "Lancer l’agent" }),
   ).toBeEnabled();
   // Jeton laissé par une version précédente de la console : effacé au chargement (AUDIT-SEC-004).
   await page.evaluate(() => localStorage.setItem("iagora.token", "ancien-jeton"));
@@ -513,7 +513,7 @@ test("observateur : consultation seule sur la fiche", async ({ page }) => {
   await login(page);
   await page.goto("/prospects/1?tab=conversation");
   await expect(page.getByText(/accès observateur permet de consulter/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Lancer l'agent" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Lancer l’agent" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Autres actions" })).toHaveCount(0);
   await expect(page.getByText("Observateur", { exact: true })).toBeVisible();
 });
@@ -610,7 +610,7 @@ test("désinscription : sortie du pipeline et lancement bloqué", async ({
   ).toHaveCount(1);
   await page.goto("/prospects/1");
   await expect(
-    page.getByRole("button", { name: "Lancer l'agent" }),
+    page.getByRole("button", { name: "Lancer l’agent" }),
   ).toBeDisabled();
 });
 
@@ -1098,20 +1098,20 @@ test("fiche : onglet dans l'adresse, retour conservé après actualisation", asy
   await login(page);
   const from = "/prospects?view=table";
   await page.goto(`/prospects/1?from=${encodeURIComponent(from)}`);
-  await expect(page.getByRole("tab", { name: "Vue d'ensemble" })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Décisions de l'agent" }).click();
+  await expect(page.getByRole("tab", { name: "Vue d’ensemble" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Décisions de l’agent" }).click();
   await expect(page).toHaveURL(/tab=decisions/);
   await expect(page).toHaveURL(new RegExp(`from=${encodeURIComponent(from).replace(/[?]/g, "\\?")}`));
   await expect(page.getByText("L’agent n’a pas encore traité ce prospect.")).toBeVisible();
   await auditA11y(page, "fiche prospect, onglet Décisions");
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Décisions de l'agent" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Décisions de l’agent" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("link", { name: "Retour aux résultats" })).toHaveAttribute(
     "href",
     "/prospects?view=table",
   );
   await page.goto("/prospects/1?tab=inconnu");
-  await expect(page.getByRole("tab", { name: "Vue d'ensemble" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Vue d’ensemble" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("fiche : l'agent n'est lancé qu'après confirmation", async ({ page }) => {
@@ -1123,11 +1123,11 @@ test("fiche : l'agent n'est lancé qu'après confirmation", async ({ page }) => 
   });
   await login(page);
   await page.goto("/prospects/1");
-  await page.getByRole("button", { name: "Lancer l'agent" }).click();
+  await page.getByRole("button", { name: "Lancer l’agent" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Lancer l’agent ?" });
   await dialog.getByRole("button", { name: "Annuler" }).click();
   expect(posts).toHaveLength(0);
-  await page.getByRole("button", { name: "Lancer l'agent" }).click();
+  await page.getByRole("button", { name: "Lancer l’agent" }).click();
   await dialog.getByRole("button", { name: "Lancer l’agent" }).click();
   await expect(page.getByText("Décision de l’agent enregistrée.")).toBeVisible();
   expect(posts).toEqual([{ conversation_id: "conversation-1" }]);
@@ -1137,7 +1137,7 @@ test("fiche : lancement impossible, raison lisible", async ({ page }) => {
   await mockApi(page, "ADMIN", { ...prospect, campaigns: [] });
   await login(page);
   await page.goto("/prospects/1");
-  const launch = page.getByRole("button", { name: "Lancer l'agent" });
+  const launch = page.getByRole("button", { name: "Lancer l’agent" });
   await expect(launch).toBeDisabled();
   await launch.focus();
   await expect(page.getByRole("tooltip")).toContainText("Attribuez d’abord une campagne");
@@ -1273,4 +1273,33 @@ test("« N sur M » : le total sans filtre est lu une fois", async ({ page }) =>
   await expect(page.getByRole("status").filter({ hasText: / sur / })).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(totals).toBe(1);
+});
+
+test("trier le tableau par nom ou date de création : tri envoyé à l'API, gardé au retour de la fiche", async ({ page }) => {
+  await mockApi(page);
+  const sorts: (string | null)[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/prospects" && url.searchParams.get("limit") !== "1") sorts.push(url.searchParams.get("sort"));
+  });
+  await login(page);
+  // Le pipeline n'a pas de colonnes : le tri n'y est pas envoyé.
+  expect(sorts.every((s) => s === null)).toBe(true);
+  await page.getByRole("tab", { name: "Table", exact: true }).click();
+  const name = page.getByRole("columnheader", { name: "Prospect" });
+  const created = page.getByRole("columnheader", { name: "Créé le" });
+  await created.click();
+  await expect(created).toHaveAttribute("aria-sort", "ascending");
+  await created.click();
+  await expect(created).toHaveAttribute("aria-sort", "descending");
+  await expect(page).toHaveURL(/[?&]sort=-created_at(&|$)/);
+  await expect.poll(() => sorts.at(-1)).toBe("-created_at");
+  await name.click();
+  await expect(name).toHaveAttribute("aria-sort", "ascending");
+  await expect.poll(() => sorts.at(-1)).toBe("name");
+  await expect(page.getByRole("columnheader", { name: "Consentement" })).not.toHaveAttribute("aria-sort");
+  // Aller sur une fiche puis revenir : le tri est conservé.
+  await page.getByRole("link", { name: "Alice Martin", exact: true }).click();
+  await page.getByRole("link", { name: "Retour aux résultats", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Prospect" })).toHaveAttribute("aria-sort", "ascending");
 });

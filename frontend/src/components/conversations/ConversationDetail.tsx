@@ -29,6 +29,9 @@ import type { Conversation, ConversationSummary, Prospect, TodoItem } from "@/li
 import { Box } from "@/components/ds/card";
 import { rowName, STATUS_TONE } from "@/components/conversations/shared";
 import { ConversationContext } from "@/components/conversations/ConversationContext";
+import { AgentActivityCard } from "@/components/agent/AgentActivity";
+import { NextFollowUp } from "@/components/followups/FollowUps";
+import { useAgentActivity } from "@/components/agent/useAgentActivity";
 
 /** Changements d'état qui demandent confirmation : leur effet est dit avant d'agir. */
 type Confirmable = "give_back" | "agent" | "close" | "clear";
@@ -88,6 +91,12 @@ export function ConversationDetail({
   const [confirm, setConfirm] = useState<Confirmable | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
 
+  // Journal en direct : à la fin d'un traitement, la conversation est relue (le brouillon apparaît).
+  const activity = useAgentActivity(summary.id, () => {
+    conversation.reload();
+    notifyWorkQueueChanged();
+    onChanged();
+  });
   const conv = conversation.data;
   const p = prospect.data;
   const readOnly = user?.role === "VIEWER";
@@ -116,7 +125,7 @@ export function ConversationDetail({
       prospect.reload();
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Échec de l'opération");
+      setError(err instanceof ApiError ? err.message : "Échec de l’opération");
     } finally {
       setPending(null);
     }
@@ -210,7 +219,7 @@ export function ConversationDetail({
           {!readOnly && conv && conv.status === "handed_off" && (
             <Btn size="sm" variant="secondary" disabled={busy || syncing} onClick={() => setConfirm("give_back")}>
               <Bot className="size-4" aria-hidden="true" />
-              Rendre la main à l&apos;agent
+              Rendre la main à l’agent
             </Btn>
           )}
           {!readOnly && conv && conv.status === "closed" && (
@@ -264,7 +273,7 @@ export function ConversationDetail({
         <Alert status="danger" role="status" {...reveal(1)}>
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Ce prospect s&apos;est désinscrit : aucun message ne peut lui être envoyé.</Alert.Title>
+            <Alert.Title>Ce prospect s’est désinscrit : aucun message ne peut lui être envoyé.</Alert.Title>
           </Alert.Content>
         </Alert>
       )}
@@ -308,6 +317,12 @@ export function ConversationDetail({
           </Notice>
         </section>
       )}
+      {/* Relue quand le fil ou l'état change : une réponse ou un transfert annule la relance. */}
+      <NextFollowUp
+        prospectId={summary.prospect_id}
+        readOnly={readOnly}
+        revision={`${conv?.messages.length ?? 0}:${conv?.status ?? ""}`}
+      />
       <ConversationContext summary={summary} conv={conv} prospect={p} />
       {conv && (
         <Box as="section" className={`gap-4 p-5 ${reveal(3).className}`} style={reveal(3).style} aria-label="Fil de la conversation">
@@ -324,6 +339,7 @@ export function ConversationDetail({
           />
         </Box>
       )}
+      {activity.data && <AgentActivityCard activity={activity.data} className={reveal(4).className} />}
       {pendingDraft && draftId && (
         <>
           <Loading loading={draftItem.loading && !draftItem.data} error={draftItem.error} onRetry={draftItem.reload} />
@@ -379,7 +395,7 @@ export function ConversationDetail({
           <div className="flex flex-wrap items-center gap-3">
             <Btn
               variant="primary"
-              disabled={busy || syncing || !p || optedOut || !text.trim()}
+              disabled={busy || syncing || !p || optedOut || !text.trim()} pending={pending === "send"}
               onClick={send}
             >
               <Send className="size-4" aria-hidden="true" />

@@ -23,7 +23,7 @@ function Funnel({ stats }: { stats: CampaignStats }) {
   }));
   return (
     <Panel title="Entonnoir" label="Entonnoir">
-      {stats.prospects === 0 ? <EmptyText>Aucun prospect pour l&apos;instant.</EmptyText> : <BarList rows={rows} labelWidth={130} />}
+      {stats.prospects === 0 ? <EmptyText>Aucun prospect pour l’instant.</EmptyText> : <BarList rows={rows} labelWidth={130} />}
     </Panel>
   );
 }
@@ -31,7 +31,7 @@ function Funnel({ stats }: { stats: CampaignStats }) {
 function Levels({ stats }: { stats: CampaignStats }) {
   const order = ["very_hot", "hot", "warm", "cold", "none"];
   return (
-    <Panel title="Niveaux d'intérêt" label="Niveaux d'intérêt">
+    <Panel title="Niveaux d’intérêt" label="Niveaux d’intérêt">
       <BarList
         labelWidth={130}
         rows={order.map((k) => ({

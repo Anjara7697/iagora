@@ -408,6 +408,35 @@ async def test_an_unanswered_question_is_held_for_the_next_message(client, env):
     assert "Ta question précédente est restée sans réponse" in system
 
 
+async def test_a_short_follow_up_question_is_searched_with_the_prospects_context(client, env):
+    """« et le prix ? » seul ne ramène rien : la recherche reçoit aussi le message précédent."""
+    first = "Quelle est la durée du master eBIHAR ?"
+    pid, mid, cid = await lead(client, first)
+    await say(client, cid, "Le master dure deux ans.", role="agent")
+    await say(client, cid, "et le prix ?")
+    env.kb.passages = [
+        Passage(source="faq-ebihar", text="La durée du master eBIHAR est de deux ans.")
+    ]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = "Le master eBIHAR dure deux ans."
+    await run(client, cid)
+    assert env.kb.queries[-1] == f"{first} et le prix ?"
+
+
+async def test_a_long_question_is_searched_alone(client, env):
+    question = "Quelles sont les conditions d'admission au master eBIHAR ?"
+    pid, mid, cid = await lead(client, "Bonjour")
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    env.kb.passages = [
+        Passage(source="faq-ebihar", text="Conditions d'admission du master eBIHAR.")
+    ]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = "Les conditions d'admission sont décrites."
+    await run(client, cid)
+    assert env.kb.queries[-1] == question
+
+
 # --- NF-10 : jamais d'information inventée ---
 
 
@@ -695,6 +724,59 @@ async def test_campaign_subject_and_links_reach_the_agent_and_invented_links_are
     assert out["handoff_reason"] == "reponse_non_verifiable"  # lien inventé : jamais envoyé
     retry = [system for system, _ in env.llm.generate_calls if "ATTENTION" in system]
     assert retry and "datum-promo.example/offre" in retry[-1]  # le nouvel essai l'interdit
+
+
+async def test_the_campaign_brief_reaches_the_agent_and_answers_until_the_campaign_ends(
+    client, env
+):
+    """D-52 : la date limite de la fiche répond à la question (sans transfert) et justifie la date
+    citée ; une fois la campagne terminée, la fiche n'est plus donnée à l'agent."""
+    question = "Jusqu'à quand puis-je candidater ?"
+    pid, mid, cid = await lead(client, question)
+    campaign_id = (await client.get(f"{API}/prospects/{pid}")).json()["campaigns"][0]["campaign_id"]
+    brief = {"key_dates": "Date limite de candidature : 15 décembre", "avoid": "Pas de septembre"}
+    await client.patch(f"{API}/campaigns/{campaign_id}", json={"brief": brief})
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = "Vous pouvez candidater jusqu'au 15 décembre."
+    out = (await run(client, cid)).json()
+    assert out.get("handoff_reason") is None
+    assert out["reply"] == "Vous pouvez candidater jusqu'au 15 décembre."
+    system = env.llm.generate_calls[0][0]
+    assert "- Dates importantes : Date limite de candidature : 15 décembre" in system
+    assert "Pas de septembre" in system
+
+    pid, mid, cid = await lead(client, question)
+    campaign_id = (await client.get(f"{API}/prospects/{pid}")).json()["campaigns"][0]["campaign_id"]
+    await client.patch(
+        f"{API}/campaigns/{campaign_id}",
+        json={
+            "brief": brief,
+            "start_date": "2020-01-01T00:00:00Z",
+            "end_date": "2020-02-01T00:00:00Z",
+        },
+    )
+    calls = len(env.llm.generate_calls)
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"  # campagne terminée : plus de fiche
+    assert all("Fiche de la campagne" not in c[0] for c in env.llm.generate_calls[calls:])
+
+
+async def test_a_question_the_campaign_brief_does_not_cover_is_still_handed_off(client, env):
+    """Audit I3 : une fiche remplie ne lève le transfert que pour les questions qui en relèvent ;
+    une question hors sujet sans extrait part au conseiller sans passer par la rédaction."""
+    question = "Proposez-vous un logement étudiant sur place ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Merci d'avance", role="agent")
+    await say(client, cid, question)
+    campaign_id = (await client.get(f"{API}/prospects/{pid}")).json()["campaigns"][0]["campaign_id"]
+    brief = {"offer": "Frais de dossier offerts", "key_dates": "Date limite : 15 décembre"}
+    await client.patch(f"{API}/campaigns/{campaign_id}", json={"brief": brief})
+    env.llm.qualification = Qualification(intent="question")
+    calls = len(env.llm.generate_calls)
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    # le code transfère sans faire rédiger de réponse (seul le résumé du transfert est demandé)
+    assert all("Fiche de la campagne" not in c[0] for c in env.llm.generate_calls[calls:])
 
 
 async def test_the_agent_attaches_a_campaign_document_and_never_announces_a_missing_one(
@@ -1013,3 +1095,49 @@ async def test_only_a_fictitious_prospect_may_use_fictitious_documents(
     pid, mid, cid = await lead(client, "Combien de temps dure le programme ?", email=email)
     await run(client, cid)
     assert env.kb.include_demo_calls and set(env.kb.include_demo_calls) == {expected}
+
+
+async def test_house_rules_guide_the_agent_and_banned_phrases_never_leave(client, env, mongo_db):
+    """D-53 : les consignes maison sont données à l'agent après ses règles absolues ; une
+    expression interdite provoque un nouvel essai, puis un transfert si elle revient."""
+    saved = await client.put(
+        f"{API}/settings/house-rules",
+        json={
+            "style": "- Phrases courtes.\nTerminer par « Belle journée »",
+            "banned": ["n'hésitez pas", "Super"],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    pid, mid, cid = await lead(client, "Bonjour, je regardais votre site.")
+    env.llm.qualification = Qualification(intent="interested")
+    replies = iter(["N’hésitez pas à me dire ce qui vous attire.", "Qu'est-ce qui vous attire ?"])
+    env.llm.reply = lambda system, messages: next(replies)
+    out = (await run(client, cid)).json()
+    assert out["reply"] == "Qu'est-ce qui vous attire ?"  # le nouvel essai est accepté
+    first, retry = (c[0] for c in env.llm.generate_calls)
+    assert first.index("Règles absolues") < first.index("Consignes maison")
+    assert "- Phrases courtes.\n- Terminer par « Belle journée »" in first
+    assert "« n'hésitez pas », « Super »" in first
+    assert "employait « n'hésitez pas »" in retry
+    run_doc = await mongo_db["agent_runs"].find_one({"conversation_id": cid})
+    assert run_doc["house_rules_version"] == 1
+
+    pid, mid, cid = await lead(client, "Bonjour, je regardais votre site.")
+    env.llm.qualification = Qualification(intent="interested")
+    env.llm.reply = "Super, qu'est-ce qui vous attire ?"
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "reponse_non_verifiable"
+    assert out["reply"] is None or "Super" not in out["reply"]
+
+
+async def test_house_rules_are_never_a_source_of_facts(client, env):
+    """D-53 : un prix écrit dans les consignes maison ne justifie pas un prix dans la réponse."""
+    await client.put(
+        f"{API}/settings/house-rules",
+        json={"style": "Rappeler que la formation coûte 5000 €", "banned": []},
+    )
+    pid, mid, cid = await lead(client, "Bonjour, je regardais votre site.")
+    env.llm.qualification = Qualification(intent="interested")
+    env.llm.reply = "La formation coûte 5000 €."
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "reponse_non_verifiable"

@@ -10,6 +10,10 @@ reverse proxy de l'hôte les joint. Les bases ne sont jamais publiées.
 > se construisent, les migrations passent et l'API est joignable en HTTPS derrière Caddy. **Pas encore
 > fait** : l'environnement de production, la planification des sauvegardes hors serveur et la recette
 > des connecteurs réels (Google Agenda, Zoom, boîte définitive).
+>
+> **Serveur de l'école (25 novembre 2026)** : déploiement commencé dans `/srv/datum-admin/platforms/commercial`
+> (code cloné, `deploy/.env` refait), puis **mis en pause**. Rien n'y est en service. Pour reprendre, suivre ce
+> document à partir du §2 en adaptant le dossier.
 
 ## 1. Deux environnements
 
@@ -35,6 +39,13 @@ actif ou avec un `CORS_ORIGINS` contenant `*`/localhost, et la simulation est re
 - Au moins ~1,5 Go de mémoire disponible par environnement (limites réglables dans `deploy/.env`).
 
 ## 3. Installation (une fois par environnement)
+
+> **Serveur partagé, sans `sudo`.** Si le compte de déploiement n'est pas administrateur, l'administrateur du serveur
+> prépare trois choses, une seule fois : le droit d'utiliser Docker (`sudo usermod -aG docker <compte>`, puis se
+> reconnecter), un dossier d'installation dont le compte est propriétaire (`sudo mkdir -p <dossier> && sudo chown
+> <compte>: <dossier>`) et le bloc Caddy (§ 4). Le compte cloner ensuite dans ce dossier **sans** les deux premières
+> lignes ci-dessous. Garder `BACKUP_DIR` (`deploy/.env`) **hors** du dépôt, dans un dossier dont le compte est
+> propriétaire : un nouveau `git clone` ne doit pas emporter les sauvegardes.
 
 ```bash
 sudo mkdir -p /srv/iagora-dev && sudo chown "$USER" /srv/iagora-dev
@@ -226,9 +237,13 @@ deploy/restore.sh /var/backups/iagora/postgres-AAAAMMJJ-HHMMSS.dump /var/backups
 
      Avant cette commande, les anciens identifiants restent lisibles (ancienne clé dérivée du secret JWT) ;
      après, le secret JWT peut changer sans les perdre.
-- Retour arrière du **code** : `git checkout <commit précédent> && deploy/deploy.sh <branche>` (le script
-  affiche l'ancien commit). Une migration appliquée n'est pas défaite automatiquement : en cas de
-  migration problématique, restaurer la sauvegarde faite juste avant (`deploy/restore.sh`).
+- Retour arrière du **code** : `deploy/deploy.sh <branche> <commit précédent>` (le script affiche l'ancien
+  commit à la fin d'une mise à jour qui échoue, sous la forme `Retour arrière : deploy/deploy.sh main abc1234`).
+  Le dépôt se place alors sur ce commit et reconstruit les images. L'ancienne commande
+  `git checkout <commit> && deploy/deploy.sh <branche>` ne marchait pas : le script revenait aussitôt à la
+  dernière version de la branche. La mise à jour suivante (`deploy/deploy.sh <branche>`) repart de la branche.
+  Une migration appliquée n'est pas défaite automatiquement : en cas de migration problématique, restaurer la
+  sauvegarde faite juste avant (`deploy/restore.sh`).
 
 ## 7 bis. Repartir d'une instance d'essai vide (`dev`, décision D-30)
 
@@ -259,6 +274,11 @@ lus dans la boîte ne sont pas relus.
 - Les mots de passe des bases sont en hexadécimal pour éviter tout échappement dans les URL de connexion.
 - `EMAIL_ENABLED` et `EMAIL_SEND_ENABLED` restent à `false` jusqu'à la recette sur boîte de test
   (`docs/email.md`), puis ouverture progressive avec `EMAIL_SANDBOX_RECIPIENTS`.
+- `EMAIL_REPLY_GROUPING_SECONDS` (120 par défaut) : l'agent attend ce délai après le dernier email d'un même
+  prospect avant de répondre, en une seule fois. 0 = réponse immédiate. À garder pour une démonstration en
+  direct en sachant que la réponse arrive environ deux minutes après l'email (`docs/email.md`).
+- Coût du modèle : les prix par million de jetons se saisissent dans Paramètres → Coût du modèle après la mise
+  en service ; sans prix, Analyses montre les jetons et « prix non renseigné » (D-58).
 - La CI valide la construction des deux images et la syntaxe du compose ; elle ne déploie rien.
 - Vérifié sur `dev` : construction des images, migrations, démarrage, HTTPS derrière Caddy, déploiement
   automatique par GitHub Actions. Non vérifié : quotas Gemini en usage réel, restauration d'une sauvegarde

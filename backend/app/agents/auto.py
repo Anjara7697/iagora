@@ -3,6 +3,8 @@
 - `reply_to_message` : tâche de fond lancée dès qu'un message du prospect est enregistré ; l'agent
   prépare sa réponse (brouillon en mode assisté, rien en mode manuel). Un verrou par conversation
   évite deux réponses simultanées : le second passage voit que l'agent a déjà répondu et s'arrête.
+- `follow_up_loop` exécute aussi les rappels de rendez-vous (`services/appointment_reminders`) et
+  les alertes des conseillers (`services/advisor_alerts`).
 - `run_due_follow_ups` : relance les prospects restés silencieux. Garde-fous : jours ouvrés de 8 h
   à 19 h (heure de Paris), arrêt en mode manuel, jamais vers un prospect désinscrit ou qui a
   répondu, au plus `follow_up_max_per_silence` relances sans réponse. Une relance est « réclamée »
@@ -24,10 +26,13 @@ from app.config import Settings
 from app.graph.ports import Calendar, KnowledgeBase, LanguageModel
 from app.integrations.email.base import EmailClient
 from app.integrations.email.factory import create_email_client
-from app.models import FollowUp, Prospect
+from app.models import CampaignProspect, CampaignSource, FollowUp, Prospect
 from app.models.enums import FollowUpStatus
 from app.services import (
+    advisor_alerts,
     agent_settings,
+    appointment_reminders,
+    background_activity,
     commercial_context,
     conversations,
     drafts,
@@ -251,17 +256,66 @@ async def run_due_follow_ups(
         summary.skipped = "hors de la fenêtre d'envoi"
         return summary
 
+    # Campagnes dont les relances sont arrêtées (D-51) : leurs relances restent programmées et
+    # repartent quand la campagne reprend ; elles ne bloquent pas celles des autres campagnes.
+    paused = await agent_settings.campaigns_paused_for(db, agent_settings.MessageKind.FOLLOW_UP)
     async with session_factory() as session:
-        due = list(
-            await session.scalars(
-                select(FollowUp.id)
-                .join(Prospect, Prospect.id == FollowUp.prospect_id)
-                .where(or_(Prospect.email.is_(None), ~Prospect.email.ilike("%@demo.example.com")))
-                .where(FollowUp.status == FollowUpStatus.SCHEDULED, FollowUp.scheduled_at <= now)
-                .order_by(FollowUp.scheduled_at)
-                .limit(BATCH)
-            )
+        query = (
+            select(FollowUp.id, FollowUp.prospect_id)
+            .join(Prospect, Prospect.id == FollowUp.prospect_id)
+            .where(or_(Prospect.email.is_(None), ~Prospect.email.ilike("%@demo.example.com")))
+            .where(FollowUp.status == FollowUpStatus.SCHEDULED, FollowUp.scheduled_at <= now)
         )
+        if paused:
+            query = (
+                query.outerjoin(
+                    CampaignProspect, CampaignProspect.id == FollowUp.campaign_prospect_id
+                )
+                .outerjoin(CampaignSource, CampaignSource.id == CampaignProspect.campaign_source_id)
+                .where(
+                    or_(
+                        CampaignSource.campaign_id.is_(None),
+                        CampaignSource.campaign_id.not_in(paused),
+                    )
+                )
+            )
+        rows = (await session.execute(query.order_by(FollowUp.scheduled_at).limit(BATCH))).all()
+    due = [row[0] for row in rows]
+    if not due:
+        return summary
+    # Relances en cours, visibles dans la bulle de l'agent (D-56), par périmètre de conseiller.
+    await background_activity.follow_ups_started(db, [row[1] for row in rows])
+    try:
+        await _execute_due(
+            due,
+            summary,
+            session_factory,
+            db,
+            llm=llm,
+            calendar=calendar,
+            knowledge=knowledge,
+            settings=settings,
+            now=now,
+        )
+    finally:
+        await background_activity.follow_ups_finished(db, summary.executed)
+    if summary.executed or summary.cancelled:
+        logger.info("Relances : %d exécutée(s), %d annulée(s)", summary.executed, summary.cancelled)
+    return summary
+
+
+async def _execute_due(
+    due: list[int],
+    summary: FollowUpSummary,
+    session_factory: SessionFactory,
+    db: Any,
+    *,
+    llm: LanguageModel,
+    calendar: Calendar,
+    knowledge: KnowledgeBase,
+    settings: Settings,
+    now: datetime,
+) -> None:
     for follow_up_id in due:
         async with session_factory() as session:
             if not await _claim(session, follow_up_id, now):
@@ -325,9 +379,6 @@ async def run_due_follow_ups(
                     summary.notes.append(f"relance {follow_up_id} : abandonnée après erreurs")
                 continue
             summary.executed += 1
-    if summary.executed or summary.cancelled:
-        logger.info("Relances : %d exécutée(s), %d annulée(s)", summary.executed, summary.cancelled)
-    return summary
 
 
 async def follow_up_loop(settings: Settings) -> None:
@@ -336,7 +387,7 @@ async def follow_up_loop(settings: Settings) -> None:
     from app.api.dependencies import get_calendar, get_knowledge_base, get_language_model
     from app.database.clients import get_mongo_db
     from app.database.session import get_sessionmaker
-    from app.services import runtime_settings
+    from app.services import email_config, runtime_settings
 
     while True:
         try:
@@ -354,6 +405,18 @@ async def follow_up_loop(settings: Settings) -> None:
                 calendar=get_calendar(),
                 knowledge=get_knowledge_base(current),
                 settings=current,
+            )
+            # Même bail et même cadence : la veille d'un rendez-vous, le rappel du prospect (D-47).
+            await appointment_reminders.run_due_reminders(
+                lambda: get_sessionmaker()(), get_mongo_db(), settings=current
+            )
+            # Puis les alertes des conseillers (escalades, prospects chauds) par email (D-49).
+            mailbox = await email_config.effective_settings(get_mongo_db(), current)
+            await advisor_alerts.run_alerts(
+                lambda: get_sessionmaker()(),
+                get_mongo_db(),
+                create_email_client(mailbox),
+                settings=mailbox,
             )
         except asyncio.CancelledError:
             raise

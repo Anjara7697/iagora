@@ -226,10 +226,22 @@ class WorkflowNodes:
         q = state.get("qualification")
 
         query = text if text.strip() else (ctx.campaign_name or "")
+        if text.strip() and q is not None and q.intent == "question":
+            # Question de suivi courte (« et le prix ? ») : complétée par le contexte du prospect.
+            query = policy.retrieval_query(text, ctx.history)
         # Les documents fictifs ne servent qu'aux prospects fictifs, quel que soit l'environnement.
         passages: list[Passage] = await self.deps.knowledge.search(
             query, state.get("target_code"), include_demo=ctx.is_demo
         )
+        instruction = state.get("instruction") or None
+        if instruction:
+            # « Parle du financement » : les extraits sur ce sujet rejoignent ceux de la question,
+            # seule source de faits (la consigne n'en apporte aucun).
+            seen = {p.text for p in passages}
+            extra_passages = await self.deps.knowledge.search(
+                instruction, state.get("target_code"), include_demo=ctx.is_demo
+            )
+            passages += [p for p in extra_passages if p.text not in seen][:2]
         asks_catalogue = q is not None and q.asks_catalogue
         # « Je parle à un robot ? » se répond sans document (D-32) : pas de transfert.
         about_agent = policy.asks_about_agent(text)
@@ -237,6 +249,9 @@ class WorkflowNodes:
             q is not None
             and q.intent == "question"
             and not passages
+            # D-52 : la fiche de la campagne peut répondre (date limite, offre), seulement si la
+            # question porte sur ce qu'elle dit ; toute autre question reste transférée (audit I3).
+            and not prompts.brief_covers(text, ctx.campaign_brief)
             and not asks_catalogue
             and not about_agent
         ):
@@ -256,6 +271,8 @@ class WorkflowNodes:
             then_meeting=decision.answer_first,
             # D-34 : une question restée sans réponse n'est pas reposée au message suivant.
             hold_question=policy.question_unanswered(ctx.history, q, text),
+            instruction=instruction,
+            house_rules=self.deps.house_rules,
         )
         messages = prompts.to_chat(ctx.history) or [
             ChatMessage(
@@ -264,6 +281,7 @@ class WorkflowNodes:
         ]
         sources = [p.text for p in passages]
         sources += [ctx.campaign_name or "", ctx.source_name or "", prompts.CATALOGUE]
+        sources += prompts.brief_sources(ctx.campaign_brief)
         # D-39 : seuls les liens des ressources de la campagne et des sources peuvent partir.
         allowed_links = sources + [str(r.get("url", "")) for r in ctx.campaign_resources]
         conversation = [m.content for m in ctx.history]
@@ -272,34 +290,35 @@ class WorkflowNodes:
         files = ctx.campaign_files if prompts.is_email(ctx.channel) else []
 
         claims: list[str] = []
+        banned: list[str] = []
         attached: list[dict[str, Any]] = []
+        extra = self.deps.tuning.extra_terms
+        forbidden = self.deps.house_rules.banned
+
+        def check(reply: str, attached: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+            if prompts.defers_to_advisor(reply):
+                return [], []
+            return (
+                policy.ungrounded_claims(
+                    reply, sources, conversation=conversation, extra_terms=extra
+                )
+                + policy.unlisted_links(reply, allowed_links)
+                + policy.attachment_claims(reply, attached)
+            ), policy.banned_phrases(reply, forbidden)
+
         try:
             attached, reply = prompts.split_attachments(
                 await self.deps.llm.generate(system, messages), files
             )
-            extra = self.deps.tuning.extra_terms
-            if not prompts.defers_to_advisor(reply):
-                claims = (
-                    policy.ungrounded_claims(
-                        reply, sources, conversation=conversation, extra_terms=extra
-                    )
-                    + policy.unlisted_links(reply, allowed_links)
-                    + policy.attachment_claims(reply, attached)
+            claims, banned = check(reply, attached)
+            if claims or banned:  # un seul nouvel essai, plus strict
+                note = (prompts.strict_retry_note(claims) if claims else "") + (
+                    prompts.banned_retry_note(banned) if banned else ""
                 )
-            if claims:  # un seul nouvel essai, plus strict
                 attached, reply = prompts.split_attachments(
-                    await self.deps.llm.generate(
-                        system + prompts.strict_retry_note(claims), messages
-                    ),
-                    files,
+                    await self.deps.llm.generate(system + note, messages), files
                 )
-                claims = (
-                    policy.ungrounded_claims(
-                        reply, sources, conversation=conversation, extra_terms=extra
-                    )
-                    + policy.unlisted_links(reply, allowed_links)
-                    + policy.attachment_claims(reply, attached)
-                )
+                claims, banned = check(reply, attached)
         except LLMError as exc:
             logger.warning("Rédaction impossible (%s) : %s", type(exc).__name__, exc)
             return {
@@ -349,6 +368,17 @@ class WorkflowNodes:
                     f"réponse rejetée (infos non sourcées : {claims or 'vide'})",
                 ),
             }
+        if banned:
+            # D-53 : une expression interdite par les consignes maison ne part jamais, même
+            # après un nouvel essai : le conseiller reprend la main.
+            return {
+                "needs_human": True,
+                "handoff_reason": "reponse_non_verifiable",
+                "trace": _t(
+                    "generate_response",
+                    f"réponse rejetée (expressions interdites : {', '.join(banned)})",
+                ),
+            }
         return {
             "reply_text": reply,
             "reply_metadata": {
@@ -357,12 +387,14 @@ class WorkflowNodes:
                 "confidence": q.confidence if q is not None else None,
                 **({"subject": subject} if subject else {}),
                 **({"attachments": [_attachment(f) for f in attached]} if attached else {}),
+                **({"instruction": instruction} if instruction else {}),
             },
             "needs_human": False,
             "trace": _t(
                 "generate_response",
                 f"réponse générée ({len(reply.split())} mots, {len(passages)} extrait(s)"
                 + (f", joint : {', '.join(f['label'] for f in attached)}" if attached else "")
+                + (", consigne du conseiller suivie" if instruction else "")
                 + ")",
             ),
         }
@@ -485,6 +517,8 @@ class WorkflowNodes:
             metadata["with_answer"] = True
             metadata["answer_chars"] = len(answer)
             metadata["sources"] = state.get("reply_metadata", {}).get("sources", [])
+            if instruction := state.get("reply_metadata", {}).get("instruction"):
+                metadata["instruction"] = instruction
         return {
             "reply_text": text,
             "reply_metadata": metadata,
@@ -571,6 +605,7 @@ class WorkflowNodes:
             if q is not None and q.intent in ("question", "needs_advisor")
             else None,
             recommended_action=RECOMMENDED_ACTIONS.get(reason, "Reprendre la conversation"),
+            target_code=ctx.target_code,
         )
         await self.deps.gateway.save_handoff(ctx.conversation_id, sheet)
         update: Update = {

@@ -201,7 +201,7 @@ export default function CampaignForm({
             Continuer
           </Btn>
         ) : (
-          <Btn variant="primary" type="submit" disabled={busy || !valid}>
+          <Btn variant="primary" type="submit" disabled={busy || !valid} pending={busy}>
             {busy ? "Enregistrement…" : submitLabel}
           </Btn>
         )}

@@ -237,7 +237,7 @@ test("liste, sélection, fiche de transfert et réponse du conseiller", async ({
 
   await expect(page.getByText("Réponse enregistrée", { exact: true })).toBeVisible();
   // Rendre la main : confirmation qui dit l'effet, puis « Prendre la main » redevient l'action principale.
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   const giveBack = page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" });
   await expect(giveBack).toContainText("L’agent reprend cette conversation");
   await giveBack.getByRole("button", { name: "Rendre la main" }).click();
@@ -333,7 +333,7 @@ test("prospect désinscrit : réponse impossible", async ({ page }) => {
   await mockApi(page, { consent: "opted_out" });
   await open(page);
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
-  await expect(page.getByText("s'est désinscrit")).toBeVisible();
+  await expect(page.getByText("s’est désinscrit")).toBeVisible();
   await expect(page.getByLabel("Votre réponse")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Rédiger une réponse" })).toHaveCount(0);
 });
@@ -456,7 +456,7 @@ test("enregistrement : texte conservé après échec et confirmation sans annonc
   failed = false;
   await send.click();
   await expect(page.getByRole("button", { name: "Enregistrement…", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "L'agent réfléchit…" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "L’agent réfléchit…" })).toHaveCount(0);
   await expect.poll(() => !!release).toBe(true);
   release!();
   await expect(reply).toHaveValue("");
@@ -491,7 +491,7 @@ test("rendre la main depuis En attente conserve la conversation sélectionnée e
   await expect.poll(() => new URLSearchParams(calls.listQueries.at(-1)).get("status")).toBe("handed_off");
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
   const detail = page.getByRole("region", { name: "Conversation avec Marie Dupont" });
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
   await expect(page.getByText("Aucune conversation ne correspond à ces filtres.")).toBeVisible();
   await expect(detail).toBeVisible();
@@ -586,16 +586,16 @@ test("en-tête : prendre la main, relancer l'agent et clôturer avec confirmatio
   await open(page);
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
   const detail = page.getByRole("region", { name: "Conversation avec Marie Dupont" });
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Annuler" }).click();
   expect(calls.posts).toHaveLength(0);
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
 
   // Prendre la main : immédiat, confirmé par un Toast.
   await detail.getByRole("button", { name: "Prendre la main" }).click();
   await expect(page.getByText("Conversation confiée au conseiller", { exact: true })).toBeVisible();
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
   await expect(detail.getByRole("button", { name: "Prendre la main" })).toBeVisible();
 
@@ -711,7 +711,7 @@ test("brouillon en attente : décider sur place, modification protégée au chan
   await open(page);
   const list = page.getByRole("complementary", { name: "Liste des conversations" });
   await list.getByRole("button", { name: /Marie Dupont/ }).click();
-  const draft = page.getByRole("region", { name: "Brouillon de l'agent" });
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
   await expect(draft.getByRole("button", { name: "Valider la réponse", exact: true })).toBeEnabled();
   // Déjà dans la conversation : pas de lien vers elle-même.
   await expect(draft.getByRole("link", { name: "Voir l’échange complet →" })).toHaveCount(0);
@@ -801,4 +801,129 @@ test("mobile : la première conversation apparaît dans le premier écran", asyn
   await page.getByRole("button", { name: /^Filtres/ }).click();
   await expect(page.getByRole("dialog", { name: "Filtres" })).toBeInViewport();
   await auditA11y(page, "conversations, filtres ouverts");
+});
+
+test("journal en direct : étapes de l'agent dans la conversation et pastille dans la liste", async ({ page }) => {
+  await mockApi(page);
+  const startedAt = new Date(Date.now() - 6000).toISOString();
+  const running = {
+    conversation_id: "c1",
+    prospect_id: 1,
+    state: "running",
+    started_at: startedAt,
+    updated_at: new Date().toISOString(),
+    steps: [
+      { node: "load_prospect", label: "Lecture de la fiche du prospect", status: "done", started_at: startedAt, finished_at: startedAt },
+      { node: "decide_next_action", label: "Choix de la suite", status: "done", detail: "poursuivre l'échange", started_at: startedAt, finished_at: startedAt },
+      { node: "generate_response", label: "Recherche dans la base et rédaction de la réponse", status: "running", started_at: startedAt },
+    ],
+  };
+  await page.route("**/api/v1/conversations/c1/agent-activity", (route) => route.fulfill({ json: running }));
+  await page.route("**/api/v1/agent/activity", (route) =>
+    route.fulfill({ json: [{ ...running, prospect: { id: 1, first_name: "Marie", last_name: "Dupont", email: null } }] }),
+  );
+  await open(page);
+  const list = page.getByRole("complementary", { name: "Liste des conversations" });
+  await expect(list.getByText("L’agent rédige…")).toBeVisible();
+  await list.getByRole("button", { name: /Marie Dupont/ }).click();
+  const card = page.getByRole("region", { name: "Activité de l’agent en direct" });
+  await expect(card).toContainText("L’agent travaille : recherche dans la base et rédaction de la réponse");
+  await expect(card.getByRole("list", { name: "Étapes" }).getByRole("listitem")).toHaveCount(3);
+  await expect(card).toContainText("Choix de la suite · poursuivre l'échange");
+  // Le pourquoi de la décision est à un clic, dans la fiche du prospect.
+  await expect(card.getByRole("link", { name: "Pourquoi ce choix ?" })).toHaveAttribute("href", "/prospects/1?tab=decisions");
+  // Bulle de l'agent, sur tous les écrans : ce qu'il fait, puis, ouverte, chaque conversation et la page Agent.
+  const bubble = page.getByRole("button", { name: "L’agent rédige… · activité de l’agent" });
+  await expect(bubble).toBeVisible();
+  await auditA11y(page, "conversations-journal");
+  await bubble.click();
+  const panel = page.getByRole("dialog", { name: "Activité de l’agent" });
+  await expect(panel).toContainText("L’agent travaille sur 1 conversation");
+  await expect(panel).toContainText("Recherche dans la base et rédaction de la réponse");
+  await expect(panel.getByRole("link", { name: "Marie Dupont" })).toHaveAttribute("href", "/conversations?id=c1");
+  await expect(panel.getByRole("link", { name: "Tout voir sur la page Agent" })).toHaveAttribute("href", "/agent");
+  await auditA11y(page, "bulle de l'agent ouverte");
+});
+
+test("fin d'un traitement : la bulle dit « Terminé » et un message annonce le nouvel élément à traiter", { tag: ["@mobile"] }, async ({ page }) => {
+  await mockApi(page);
+  let finished = false;
+  let todoTotal = 1;
+  const running = {
+    conversation_id: "c1",
+    prospect_id: 1,
+    state: "running",
+    started_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    steps: [],
+    prospect: { id: 1, first_name: "Marie", last_name: "Dupont", email: null },
+  };
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: finished ? [] : [running] }));
+  await page.route(/\/api\/v1\/todo\?/, (route) =>
+    route.fulfill({ json: { items: [], total: todoTotal, limit: 1, offset: 0, counts: {} } }),
+  );
+  await open(page);
+  const working = page.getByRole("button", { name: "L’agent rédige… · activité de l’agent" });
+  await expect(working).toBeVisible();
+  await expect(page.getByRole("link", { name: "1 à traiter" })).toBeVisible();
+  // Mobile compris : la bulle ne fait pas déborder la page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await auditA11y(page, "bulle de l'agent au travail");
+  // L'agent termine : le brouillon arrive dans la file.
+  todoTotal = 2;
+  finished = true;
+  await expect(page.getByRole("button", { name: "Terminé · Marie Dupont · activité de l’agent" })).toBeVisible({ timeout: 10_000 });
+  await expect(working).toBeHidden();
+  await expect(page.getByText("Un nouvel élément à traiter")).toBeVisible();
+  await expect(page.getByRole("link", { name: "2 à traiter" })).toBeVisible();
+  await auditA11y(page, "nouvel élément à traiter");
+  await page.getByRole("button", { name: "Ouvrir À traiter" }).click();
+  await page.waitForURL("**/todo");
+});
+
+/** État des tâches de fond au repos, aux heures du moment (relevée il y a 40 s, prochaine dans 60 s). */
+const idle = () => ({
+  email: { enabled: true, phase: null, last_run_at: new Date(Date.now() - 40_000).toISOString(), next_run_at: new Date(Date.now() + 60_000).toISOString(), failed: false },
+  outbox: { waiting: 0, sending: 0 },
+  follow_ups: { running: 0, started_at: null },
+});
+
+test("tâches de fond : un envoi en cours fait apparaître la bulle, avec la relève et les messages en attente (D-56)", { tag: ["@mobile"] }, async ({ page }) => {
+  await mockApi(page);
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/agent/background", (route) =>
+    route.fulfill({ json: { ...idle(), outbox: { waiting: 3, sending: 2 }, follow_ups: { running: 1, started_at: new Date().toISOString() } } }),
+  );
+  await open(page);
+  const bubble = page.getByRole("button", { name: "Envoi de 2 messages… · activité de l’agent" });
+  await expect(bubble).toBeVisible();
+  await bubble.click();
+  const tasks = page.getByRole("dialog", { name: "Activité de l’agent" }).getByRole("region", { name: "Tâches de fond" });
+  await expect(tasks).toContainText(/Boîte relevée à l’instant|Boîte relevée il y a 1 min/);
+  await expect(tasks).toContainText("prochaine relève dans");
+  await expect(tasks).toContainText("2 messages en cours d’envoi");
+  await expect(tasks).toContainText("3 messages validés en attente d’envoi");
+  await expect(tasks).toContainText("1 relance en cours");
+  // Nombres seulement : aucun nom ni contenu dans les tâches de fond.
+  await expect(tasks).not.toContainText("Marie");
+  await auditA11y(page, "bulle : tâches de fond");
+});
+
+test("tâches de fond : rien en cours, la bulle reste cachée ; un échec de la boîte la montre en orange (D-56)", async ({ page }) => {
+  await mockApi(page, { role: "ADMIN" });
+  let failed = false;
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/agent/background", (route) =>
+    route.fulfill({ json: (() => { const state = idle(); return { ...state, email: { ...state.email, failed } }; })() }),
+  );
+  await open(page);
+  await expect(page.getByRole("button", { name: /activité de l’agent/ })).toHaveCount(0);
+  failed = true;
+  const bubble = page.getByRole("button", { name: "Boîte email : échec du dernier passage · activité de l’agent" });
+  await expect(bubble).toBeVisible({ timeout: 20_000 });
+  await bubble.click();
+  const tasks = page.getByRole("region", { name: "Tâches de fond" });
+  await expect(tasks).toContainText("échec au dernier passage");
+  // L'administrateur peut ouvrir le détail ; le détail lui-même n'apparaît jamais dans la bulle.
+  await expect(tasks.getByRole("link", { name: "Voir le détail" })).toHaveAttribute("href", "/integrations?c=email");
 });

@@ -1,11 +1,12 @@
 "use client";
 
 import { draftStatus } from "@/lib/messages";
-import { ArrowLeft, CalendarCheck, Check, Inbox, MessagesSquare, Play, RefreshCw, Route, Send, X } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Check, Inbox, MessagesSquare, Paperclip, Play, RefreshCw, Route, Send, X } from "lucide-react";
 import { toast } from "@heroui/react";
 import { useState } from "react";
 import SimulationNotice from "./SimulationNotice";
 import ConversationView from "@/components/conversations/ConversationView";
+import { AgentTyping } from "@/components/agent/AgentTyping";
 import RunView from "@/components/agent/TraceView";
 import { Btn, ErrorText, Field, Notice, Tag, TextBox, TextLink } from "@/components/ds/controls";
 import { PageHeader, Screen } from "@/components/ds/layout";
@@ -24,7 +25,7 @@ type Session = {
 };
 type Report = {
   guide: string[];
-  exchange: { messages: { id: string; role: string; content: string }[] };
+  exchange: { messages: { id: string; role: string; content: string; attachments?: string[] }[] };
   appointments: { id: number; start_at: string; meeting_url: string | null }[];
   limits: string[];
   model_validation: string;
@@ -42,6 +43,8 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
     id: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** L'agent rédige sa réponse : « L’agent écrit… » dans le fil (règle 9). */
+  const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Un message préparé et non envoyé n'est pas perdu en quittant le parcours (règle 14).
@@ -91,6 +94,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
         ? outbound
         : { content, id: crypto.randomUUID() };
     setOutbound(message);
+    setWriting(true);
     await guard("Envoi du message impossible", async () => {
       try {
         await api(`/simulation/${session.conversation_id}/messages`, {
@@ -100,6 +104,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
         setText("");
         setOutbound(null);
       } finally {
+        setWriting(false);
         await refresh(session);
       }
     });
@@ -199,7 +204,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
             </TextLink>
           </Box>
 
-          <Box as="section" className="gap-0 p-0" aria-label="Échange opérateur">
+          <Box as="section" className="gap-0 p-0" aria-label="Échange et brouillons">
             <div className="flex min-h-14 items-center gap-2 border-b border-separator px-5 py-3">
               <MessagesSquare className="size-4 text-muted" aria-hidden="true" />
               <h2 className="flex-1 type-title-sm font-semibold text-foreground">Échange et brouillons</h2>
@@ -211,6 +216,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
                 prospectName="Camille"
                 channel="email"
               />
+              {writing && session && <AgentTyping conversationId={session.conversation_id} />}
               {pending && (
                 <div className="flex flex-col gap-3 rounded-lg border border-dashed border-agent/50 bg-agent-soft/60 px-4 py-3 type-body text-foreground" role="status">
                   Brouillon invisible pour le prospect tant qu’il n’est pas
@@ -284,7 +290,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Btn
                   variant="primary"
-                  disabled={busy || stopped || !text.trim()}
+                  disabled={busy || stopped || !text.trim()} pending={writing}
                   onClick={() => void send()}
                 >
                   <Send className="size-4" aria-hidden="true" />
@@ -309,7 +315,13 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
                 <Btn
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => void guard("Actualisation du bilan impossible", () => refresh(session))}
+                  onClick={() =>
+                    void guard("Actualisation du bilan impossible", async () => {
+                      // Un brouillon validé dans « À traiter » rejoint la boîte fictive du prospect.
+                      await api(`/simulation/${session.conversation_id}/dispatch`, { method: "POST" });
+                      await refresh(session);
+                    })
+                  }
                 >
                   <RefreshCw className="size-4" aria-hidden="true" />
                   Actualiser le bilan
@@ -333,6 +345,12 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
                     {m.role === "prospect" ? "Camille" : "Message reçu"} :
                   </strong>{" "}
                   {m.content}
+                  {m.attachments?.map((name) => (
+                    <span key={name} className="mt-1 flex items-center gap-1.5 text-muted">
+                      <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
+                      {`Pièce jointe : ${name}`}
+                    </span>
+                  ))}
                 </p>
               ))}
             </Box>

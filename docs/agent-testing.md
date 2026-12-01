@@ -5,11 +5,12 @@ Cinq outils, du plus rapide au plus rigoureux. Ils ne s'exécutent **jamais en p
 
 | Outil | Commande | Usage |
 |---|---|---|
-| Jeu de données de démo | `python -m app.cli seed-demo` | Peupler la base (14 prospects à tous les stades, conversations, transfert, rendez-vous, relance, opt-out) pour le développement du tableau de bord et les démonstrations |
+| Jeu de données de démo | `python -m app.cli seed-demo` | Peupler la base (15 prospects à tous les stades dont une candidature déposée, conversations, transfert, rendez-vous, relance, opt-out) pour le développement du tableau de bord et les démonstrations |
 | Scénarios de recette | `python -m app.cli scenario` | Rejouer des cas complets et vérifier le comportement de l'agent ; produit un rapport |
 | Simulateur de conversation | `python -m app.cli chat` | Jouer le prospect à la main et voir la décision de l'agent à chaque message |
 | Évaluation quantitative | `python -m app.cli eval-agent` | Mesurer l'agent sur un jeu de cas annotés : intention, décision, transferts, réponses sourcées, chiffres inventés, latence |
 | Évaluation de conversations | `python -m app.cli eval-conversations` | Mesurer l'agent sur des conversations de plusieurs messages : contexte suivi, informations redemandées, ton tenu, parcours mené au bout |
+| Prospects simulés | `python -m app.cli eval-simulation` | Un second modèle joue le prospect face à l'agent, plusieurs passages par profil : mesurer ce que les conversations écrites d'avance ne montrent pas (variation, imprévu) |
 
 Avec Docker : `docker compose exec backend python -m app.cli <commande>`.
 
@@ -188,9 +189,40 @@ se comparent d'un passage à l'autre :
 - Informations redemandées, salutations et présentation comme IA sont repérées par des expressions courantes :
   un écart signalé se relit dans les échanges du rapport.
 
+## Prospects simulés (agent contre agent)
+
+```bash
+python -m app.cli eval-simulation                                      # hors ligne : le prospect rejoue son script
+python -m app.cli eval-simulation --live --passes 3 --pause 4 --report sim.md --json sim.json --cleanup
+python -m app.cli eval-simulation --live presse_rendez_vous sceptique_robot
+```
+
+`eval-conversations` rejoue des messages écrits d'avance : le prospect dit toujours la même chose. Ici, un **second
+modèle joue le prospect**, message après message, à partir d'un profil (`prospect_personas.json`) : objectif, façon
+d'écrire, ce qu'il sait de lui, nombre de messages au plus. Six profils : étudiant en M1 hésitant, professionnel en
+reconversion, curieux sans projet, pressé qui veut un rendez-vous, sceptique qui demande s'il parle à un robot,
+prospect qui pose des questions hors sujet.
+
+- **Mêmes mesures** que `eval-conversations` (redemandes, salutations répétées, présentation comme IA, plus d'une
+  question par message, parcours, durée), donc des chiffres comparables ; rapports Markdown et JSON identiques.
+- **Plusieurs passages** (`--passes`) : le modèle varie d'un essai à l'autre ; c'est cette variation qui est mesurée.
+- **Fin de conversation** : le prospect écrit `[FIN]` quand son objectif est atteint ou qu'il abandonne ; un transfert
+  ou une clôture par l'agent arrête aussi la conversation ; plafond de 12 messages quel que soit le profil.
+- **Garde-fous** : prospects fictifs (`evalsim.*@demo.example.com`), base de démonstration fictive, rien n'est envoyé,
+  refusé en production (comme tous les outils de recette). Le prospect simulé ne connaît pas la formation et n'a pas
+  le droit d'inventer un prix ou une durée ; l'agent reste seul juge de ses sources (NF-10).
+- **Hors ligne**, le prospect rejoue le `script` du profil et l'agent utilise le faux modèle : reproductible, sans
+  réseau (tests, CI). Avec `--live`, le même modèle joue l'agent et le prospect ; ses appels de prospect ne
+  comptent pas dans les mesures de l'agent.
+- `--cleanup` supprime les prospects `evalsim.*`.
+
+Depuis la page Évaluation, la suite **Prospects simulés** se lance comme les autres (voir plus bas) ; un rapport
+`--json` de `eval-simulation` s'importe aussi dans l'historique.
+
 ## Page Évaluation
 
-Les trois évaluations se lancent aussi depuis l'application (D-35), avec les mêmes fonctions et donc les mêmes
+Les quatre évaluations (cas un par un, conversations, prospects simulés, base de connaissances) se lancent aussi depuis
+l'application (D-35, D-45), avec les mêmes fonctions et donc les mêmes
 chiffres que la ligne de commande. Réservé aux administrateurs, refusé en production.
 
 Dans la console, **Évaluation** (menu Administration, sous Simulateur) :
@@ -198,6 +230,8 @@ Dans la console, **Évaluation** (menu Administration, sous Simulateur) :
 - **Historique** : tous les passages, lancés ou importés, filtrables par suite ; une ligne ouvre le passage.
 - **Lancer** : suite, nom et notes, faux ou vrai modèle, vraie recherche, pause, éléments joués, catégories, variante,
   prix, seuil essayé, nettoyage. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
+  Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
+  trois appels par message (lecture, rédaction, et le prospect simulé).
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.

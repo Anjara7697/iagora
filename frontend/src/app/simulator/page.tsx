@@ -9,6 +9,7 @@ import SimulationNotice from "@/components/simulator/SimulationNotice";
 import { canUseSimulator } from "@/lib/access";
 import GuidedSimulation from "@/components/simulator/GuidedSimulation";
 import ConversationView from "@/components/conversations/ConversationView";
+import { AgentTyping } from "@/components/agent/AgentTyping";
 import { Btn, ErrorText, Field, LinkButton, SelectBox, Notice, Tag, TextInput, TextLink } from "@/components/ds/controls";
 import { EmptyPanel, ErrorState, PageHeader, Screen, cx, initialsOf } from "@/components/ds/layout";
 import { reveal } from "@/components/ds/motion";
@@ -65,6 +66,8 @@ function Simulator() {
   const [shown, setShown] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  /** L'agent rédige sa réponse : « L’agent écrit… » dans le fil (règle 9). */
+  const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Un message préparé et non envoyé n'est pas perdu en quittant l'écran (règle 14).
   const { dialog: discardDialog } = useDiscardGuard(() => !guided && text.trim() !== "");
@@ -112,7 +115,7 @@ function Simulator() {
 
   const start = () =>
     guard("Création du prospect fictif impossible", async () => {
-      if (!campaign) throw new ApiError(0, "Créez d'abord une campagne.");
+      if (!campaign) throw new ApiError(0, "Créez d’abord une campagne.");
       const email = `sim.${Math.random().toString(36).slice(2, 10)}@demo.example.com`;
       const created = await api<{ prospect: Prospect }>("/prospects", {
         method: "POST",
@@ -142,6 +145,15 @@ function Simulator() {
     });
 
   async function runAgent(s: Session) {
+    setWriting(true);
+    try {
+      await runAgentNow(s);
+    } finally {
+      setWriting(false);
+    }
+  }
+
+  async function runAgentNow(s: Session) {
     let run: AgentRun;
     try {
       run = await api<AgentRun>("/agent/runs", {
@@ -273,7 +285,7 @@ function Simulator() {
       {mode.data?.mode === "assisted" && (
         <Notice tone="info">
           <span>
-            Mode assisté : la réponse de l&apos;agent est un <b className="font-semibold">brouillon</b> à valider (ici ou
+            Mode assisté : la réponse de l’agent est un <b className="font-semibold">brouillon</b> à valider (ici ou
             dans <TextLink href="/todo" className="type-body-sm">À traiter</TextLink>).
           </span>
         </Notice>
@@ -283,7 +295,7 @@ function Simulator() {
         <Notice tone="warning">
           <div className="flex flex-wrap items-center gap-3">
             <span className="min-w-[200px] flex-1">
-              Arrêt d&apos;urgence actif : l&apos;agent ne répondra pas tant que le mode assisté n&apos;est pas repris.
+              Arrêt d’urgence actif : l’agent ne répondra pas tant que le mode assisté n’est pas repris.
             </span>
             <LinkButton size="sm" variant="outline" href="/agent">
               Ouvrir la page Agent
@@ -440,7 +452,7 @@ function Simulator() {
                 <MessagesSquare className="size-5" />
               </span>
               <p className="type-body text-muted">
-                Créez un prospect fictif pour commencer l&apos;échange.
+                Créez un prospect fictif pour commencer l’échange.
               </p>
             </div>
           )}
@@ -448,9 +460,10 @@ function Simulator() {
             <>
               <div className="flex flex-1 flex-col gap-4 bg-background/60 px-5 py-5">
                 <ConversationView messages={messages} prospectName={session.name} channel="email" />
+                {writing && <AgentTyping conversationId={session.conversationId} />}
                 {draft && (
                   <div className="flex flex-col gap-3 rounded-lg border border-dashed border-agent/50 bg-agent-soft/60 px-4 py-3 type-body text-foreground" role="status">
-                    Brouillon de l&apos;agent en attente de validation.
+                    Brouillon de l’agent en attente de validation.
                     <div className="flex flex-wrap items-center gap-2">
                       <Btn
                         variant="primary"
@@ -500,6 +513,7 @@ function Simulator() {
                 <Btn
                   variant="primary"
                   disabled={busy || closed || !text.trim()}
+                  pending={writing}
                   onClick={send}
                 >
                   <Send className="size-4" aria-hidden="true" />
@@ -507,7 +521,7 @@ function Simulator() {
                 </Btn>
                 {messages.length === 0 && (
                   <Btn disabled={busy} onClick={firstContact}>
-                    Premier contact par l&apos;agent
+                    Premier contact par l’agent
                   </Btn>
                 )}
               </div>

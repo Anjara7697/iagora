@@ -206,6 +206,31 @@ async def test_campaign_resources_and_imposed_subject_are_saved_and_validated(cl
     assert cleared["email_subject"] is None and cleared["resources"] == []
 
 
+async def test_the_campaign_brief_is_saved_cleaned_and_cleared(client):
+    """D-52 : la fiche de campagne (offre, dates, conditions, à éviter), remplacée d'un bloc."""
+    cid = (await _create(client)).json()["id"]
+    assert (await client.get(f"/api/v1/campaigns/{cid}")).json()["brief"] == {
+        "offer": "",
+        "key_dates": "",
+        "conditions": "",
+        "avoid": "",
+    }
+    brief = {
+        "offer": "  Frais de dossier   offerts ",
+        "key_dates": "Date limite : 15 décembre\n\n  Rentrée : 12 janvier ",
+    }
+    body = (await client.patch(f"/api/v1/campaigns/{cid}", json={"brief": brief})).json()
+    assert body["brief"]["offer"] == "Frais de dossier offerts"
+    assert body["brief"]["key_dates"] == "Date limite : 15 décembre\nRentrée : 12 janvier"
+    assert body["brief"]["conditions"] == "" and body["brief"]["avoid"] == ""
+    kept = (await client.patch(f"/api/v1/campaigns/{cid}", json={"name": "Renommée"})).json()
+    assert kept["brief"]["offer"] == "Frais de dossier offerts"  # inchangée si absente
+    too_long = await client.patch(f"/api/v1/campaigns/{cid}", json={"brief": {"offer": "x" * 801}})
+    assert too_long.status_code == 422
+    cleared = (await client.patch(f"/api/v1/campaigns/{cid}", json={"brief": {}})).json()
+    assert set(cleared["brief"].values()) == {""}
+
+
 PDF = b"%PDF-1.7\n" + b"0" * 64
 
 
@@ -258,3 +283,23 @@ async def test_campaign_documents_are_uploaded_listed_downloaded_and_removed(mak
     assert (await admin.get(f"{url}/{saved['id']}")).status_code == 404
     assert (await admin.delete(f"{url}/{saved['id']}")).status_code == 404
     assert (await admin.get(f"/api/v1/campaigns/{cid + 999}/files")).status_code == 404
+
+
+async def test_list_sorts_by_name_or_status(client):
+    """Tri côté serveur (tableau des campagnes) : nom, ou statut dans l'ordre métier puis nom."""
+    ended = (await _create(client, name="Bachelor 2025", status="inactive")).json()["id"]
+    draft = (await _create(client, name="alternance 2027", status="draft")).json()["id"]
+    live_b = (await _create(client, name="Master 2026", status="active")).json()["id"]
+    live_a = (await _create(client, name="Licence 2026", status="active")).json()["id"]
+
+    async def ids(sort: str | None = None) -> list[int]:
+        params = {"sort": sort} if sort else {}
+        listing = (await client.get("/api/v1/campaigns", params=params)).json()
+        return [c["id"] for c in listing["items"]]
+
+    assert await ids("name") == [draft, ended, live_a, live_b]  # casse ignorée
+    assert await ids("-name") == [live_b, live_a, ended, draft]
+    assert await ids("status") == [live_a, live_b, draft, ended]  # active, brouillon, en pause
+    assert await ids("-status") == [ended, draft, live_a, live_b]
+    assert await ids() == [live_a, live_b, draft, ended]  # par défaut : les plus récentes d'abord
+    assert (await client.get("/api/v1/campaigns", params={"sort": "leads"})).status_code == 422

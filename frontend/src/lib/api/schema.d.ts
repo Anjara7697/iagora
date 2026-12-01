@@ -21,6 +21,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Activity
+         * @description Conversations où l'agent travaille ou attend, dans le périmètre de l'utilisateur.
+         */
+        get: operations["current_activity_api_v1_agent_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Background
+         * @description Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures
+         *     et nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur).
+         */
+        get: operations["background_api_v1_agent_background_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent/mode": {
         parameters: {
             query?: never;
@@ -97,6 +138,27 @@ export interface paths {
          *     de connaissances et conversion par étape (prospects fictifs exclus).
          */
         get: operations["get_analytics_api_v1_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/llm-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Llm Usage
+         * @description Consommation du modèle par l'agent (D-58) : appels, jetons, coût estimé avec les prix
+         *     saisis dans Paramètres. Administrateur ; prospects fictifs exclus.
+         */
+        get: operations["get_llm_usage_api_v1_analytics_llm_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -183,6 +245,30 @@ export interface paths {
         /** Me */
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Alerts
+         * @description Alertes par email hors de la console (escalades, prospects chauds) : actives par défaut.
+         */
+        get: operations["my_alerts_api_v1_auth_me_alerts_get"];
+        /**
+         * Set My Alerts
+         * @description Chacun coupe ou rétablit ses propres alertes.
+         */
+        put: operations["set_my_alerts_api_v1_auth_me_alerts_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -407,6 +493,32 @@ export interface paths {
         patch: operations["update_campaign_api_v1_campaigns__campaign_id__patch"];
         trace?: never;
     };
+    "/api/v1/campaigns/{campaign_id}/agent-modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Agent Modes
+         * @description Autonomie de l'agent sur la campagne, par type de message (D-51).
+         */
+        get: operations["get_agent_modes_api_v1_campaigns__campaign_id__agent_modes_get"];
+        /**
+         * Set Agent Modes
+         * @description Règle l'agent de la campagne pour les premiers contacts, les réponses et les relances :
+         *     `null` (réglage général), `assisted`, `auto` ou `manual` (arrêté sur cette campagne).
+         *     L'arrêt d'urgence général prime toujours ; `auto` reste refusé en production (D-16).
+         */
+        put: operations["set_agent_modes_api_v1_campaigns__campaign_id__agent_modes_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/campaigns/{campaign_id}/files": {
         parameters: {
             query?: never;
@@ -599,6 +711,29 @@ export interface paths {
         patch: operations["update_conversation_api_v1_conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/conversations/{conversation_id}/agent-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation Activity
+         * @description Ce que fait l'agent à l'instant pour cette conversation (journal en direct).
+         *
+         *     Libellés fixes et nombres seulement : ni texte du modèle, ni contenu, ni détail d'erreur.
+         *     `null` : rien en cours ni de récent.
+         */
+        get: operations["conversation_activity_api_v1_conversations__conversation_id__agent_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations/{conversation_id}/confirm-enrollment-email": {
         parameters: {
             query?: never;
@@ -650,7 +785,10 @@ export interface paths {
         put?: never;
         /**
          * Regenerate Draft
-         * @description Remplace le brouillon par une nouvelle version rédigée par l'agent.
+         * @description Remplace le brouillon par une nouvelle version rédigée par l'agent. Une consigne du
+         *     conseiller (« plus court », « parle du financement ») peut guider cette version : elle ne
+         *     lève aucune règle (faits sourcés, vouvoiement, une question au plus, pas de rendez-vous
+         *     proposé par le modèle) et reste tracée dans « Décisions de l'agent ».
          */
         post: operations["regenerate_draft_api_v1_conversations__conversation_id__drafts__message_id__regenerate_post"];
         delete?: never;
@@ -885,6 +1023,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Duplicates
+         * @description Doublons à trancher (les deux fiches doivent être dans le périmètre de l'utilisateur).
+         */
+        get: operations["list_duplicates_api_v1_duplicates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duplicates/{duplicate_id}/distinct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Distinct
+         * @description Deux personnes différentes : la paire sort de la file et n'y revient pas.
+         */
+        post: operations["mark_distinct_api_v1_duplicates__duplicate_id__distinct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duplicates/{duplicate_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Duplicate
+         * @description Fusionne les deux fiches dans `keep_prospect_id` ; l'autre fiche est supprimée et tout son
+         *     historique (campagnes, conversations, consentements, relances, rendez-vous) est rattaché à la
+         *     fiche gardée. Une désinscription de l'une des deux s'applique à la fiche fusionnée.
+         */
+        post: operations["merge_duplicate_api_v1_duplicates__duplicate_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations": {
         parameters: {
             query?: never;
@@ -982,6 +1182,66 @@ export interface paths {
          * @description Arrête le passage en cours ; les résultats déjà obtenus sont gardés.
          */
         post: operations["cancel_run_api_v1_evaluations__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follow Ups
+         * @description Relances à venir, la plus proche d'abord (périmètre du conseiller).
+         */
+        get: operations["list_follow_ups_api_v1_follow_ups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Follow Up
+         * @description Annule cette relance ; 409 si elle est déjà partie ou annulée.
+         */
+        post: operations["cancel_follow_up_api_v1_follow_ups__follow_up_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/follow-ups/{follow_up_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reschedule Follow Up
+         * @description Décale cette relance ; elle reste soumise à la fenêtre d'envoi et aux garde-fous.
+         */
+        post: operations["reschedule_follow_up_api_v1_follow_ups__follow_up_id__reschedule_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1390,6 +1650,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Suggestions
+         * @description Propositions, les plus récentes d'abord (périmètre du conseiller).
+         */
+        get: operations["list_suggestions_api_v1_knowledge_suggestions_get"];
+        put?: never;
+        /**
+         * Propose
+         * @description « Ajouter à la base » : la réponse attend la validation d'un administrateur.
+         */
+        post: operations["propose_api_v1_knowledge_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/suggestions/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prefill
+         * @description Question du prospect, réponse du conseiller et programme, pour pré-remplir la proposition.
+         */
+        get: operations["prefill_api_v1_knowledge_suggestions_prefill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/suggestions/{suggestion_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Valide la réponse (corrigée au besoin) : elle rejoint la FAQ de son programme.
+         */
+        post: operations["approve_api_v1_knowledge_suggestions__suggestion_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/suggestions/{suggestion_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Refuse la proposition : rien n'entre dans la base, le motif reste dans l'historique.
+         */
+        post: operations["reject_api_v1_knowledge_suggestions__suggestion_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leads": {
         parameters: {
             query?: never;
@@ -1597,6 +1941,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prospects/{prospect_id}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prospect Follow Ups
+         * @description Relances à venir d'un prospect (la première est « la prochaine relance »).
+         */
+        get: operations["prospect_follow_ups_api_v1_prospects__prospect_id__follow_ups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prospects/{prospect_id}/interactions": {
         parameters: {
             query?: never;
@@ -1698,6 +2062,75 @@ export interface paths {
          *     l'envoi : ce que l'administrateur voit est ce que le prospect recevra.
          */
         post: operations["preview_email_api_v1_settings_email_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/house-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get House Rules
+         * @description Consignes maison en vigueur (D-53).
+         */
+        get: operations["get_house_rules_api_v1_settings_house_rules_get"];
+        /**
+         * Put House Rules
+         * @description Nouvelle version des consignes maison, suivie dès le prochain message de l'agent. Les
+         *     règles absolues de l'agent (vouvoiement, faits vérifiés, une question) priment toujours.
+         */
+        put: operations["put_house_rules_api_v1_settings_house_rules_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/house-rules/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get House Rules History
+         * @description Dernières versions enregistrées, la plus récente d'abord.
+         */
+        get: operations["get_house_rules_history_api_v1_settings_house_rules_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/llm-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Llm Prices
+         * @description Prix des modèles (euros par million de jetons) servant au coût estimé (D-58).
+         */
+        get: operations["get_llm_prices_api_v1_settings_llm_prices_get"];
+        /**
+         * Put Llm Prices
+         * @description Remplace la liste des prix ; un modèle absent n'a plus de coût estimé.
+         */
+        put: operations["put_llm_prices_api_v1_settings_llm_prices_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2128,6 +2561,15 @@ export interface components {
             mode: components["schemas"]["AgentMode"];
         };
         /**
+         * AgentModesByKind
+         * @description Mode de l'agent par type de message ; `null` : suivre le réglage général.
+         */
+        AgentModesByKind: {
+            first_contact?: components["schemas"]["AgentMode"] | null;
+            follow_up?: components["schemas"]["AgentMode"] | null;
+            reply?: components["schemas"]["AgentMode"] | null;
+        };
+        /**
          * AgentRunRequest
          * @description Lance l'agent sur une conversation, ou ouvre/reprend celle d'un prospect.
          */
@@ -2153,6 +2595,11 @@ export interface components {
             conversation_id: string;
             /** Handoff Reason */
             handoff_reason: string | null;
+            /**
+             * Instruction
+             * @description Consigne du conseiller qui a demandé cette version (« Régénérer »)
+             */
+            instruction?: string | null;
             /** Llm */
             llm: {
                 [key: string]: unknown;
@@ -2190,6 +2637,14 @@ export interface components {
             trace: components["schemas"]["TraceRead"][];
             /** Trigger */
             trigger: string;
+        };
+        /**
+         * AlertPreferences
+         * @description Alertes par email de l'utilisateur (D-49).
+         */
+        AlertPreferences: {
+            /** Enabled */
+            enabled: boolean;
         };
         /**
          * Analytics
@@ -2267,6 +2722,61 @@ export interface components {
          * @enum {string}
          */
         AppointmentStatus: "proposed" | "scheduled" | "done" | "cancelled" | "no_show";
+        /**
+         * BackgroundActivity
+         * @description Tâches de fond pour la bulle de l'agent (D-56) : nombres de l'équipe, sans nom ni contenu.
+         */
+        BackgroundActivity: {
+            email: components["schemas"]["BackgroundEmail"];
+            follow_ups: components["schemas"]["BackgroundFollowUps"];
+            outbox: components["schemas"]["BackgroundOutbox"];
+        };
+        /**
+         * BackgroundEmail
+         * @description Boîte email : phase du passage en cours (`receiving`, `sending`, aucune), dernier et
+         *     prochain passage, échec au dernier passage (sans détail : il reste dans Intégrations).
+         */
+        BackgroundEmail: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /** Last Run At */
+            last_run_at?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Phase */
+            phase?: ("receiving" | "sending") | null;
+        };
+        /** BackgroundFollowUps */
+        BackgroundFollowUps: {
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /** Started At */
+            started_at?: string | null;
+        };
+        /**
+         * BackgroundOutbox
+         * @description Messages validés : en attente (fenêtre, prochain passage) ou en cours de transmission.
+         */
+        BackgroundOutbox: {
+            /**
+             * Sending
+             * @default 0
+             */
+            sending: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
         /** BatchResult */
         BatchResult: {
             /** Approved */
@@ -2427,12 +2937,70 @@ export interface components {
              */
             provider: "none" | "demo" | "google";
         };
+        /**
+         * CampaignAgentModesRead
+         * @description Autonomie de l'agent sur une campagne (D-51) : réglages propres à la campagne, et mode
+         *     réellement appliqué à chaque type de message (arrêt d'urgence et D-16 compris).
+         */
+        CampaignAgentModesRead: {
+            /** Auto Allowed */
+            auto_allowed: boolean;
+            /** Campaign Id */
+            campaign_id: number;
+            /** Effective */
+            effective: {
+                [key: string]: components["schemas"]["AgentMode"];
+            };
+            global_mode: components["schemas"]["AgentMode"];
+            overrides: components["schemas"]["AgentModesByKind"];
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: number | null;
+        };
         /** CampaignAttribution */
         CampaignAttribution: {
             /** Campaign Id */
             campaign_id: number;
             /** Source Id */
             source_id: number;
+        };
+        /**
+         * CampaignBrief
+         * @description Fiche de campagne (D-52) : ce qui distingue cette campagne, donné à l'agent à chaque message.
+         *
+         *     Offre, dates et conditions sont des faits validés que l'agent peut citer ; « à éviter » est une
+         *     consigne, jamais une source. Après la date de fin de la campagne, la fiche n'est plus donnée.
+         */
+        CampaignBrief: {
+            /**
+             * Avoid
+             * @description Ce que l'agent ne doit pas dire ou promettre dans cette campagne
+             * @default
+             * @example Ne pas parler de la rentrée de septembre.
+             */
+            avoid: string;
+            /**
+             * Conditions
+             * @description Conditions particulières (tarif, places, public)
+             * @default
+             * @example 30 places. Offre réservée aux candidats inscrits avant le 15 décembre.
+             */
+            conditions: string;
+            /**
+             * Key Dates
+             * @description Dates importantes (rentrée, date limite, événement)
+             * @default
+             * @example Date limite de candidature : 15 décembre. Rentrée : 12 janvier.
+             */
+            key_dates: string;
+            /**
+             * Offer
+             * @description Offre et message clé
+             * @default
+             * @example Rentrée de janvier en alternance : frais de dossier offerts
+             */
+            offer: string;
         };
         /** CampaignCreate */
         CampaignCreate: {
@@ -2554,6 +3122,7 @@ export interface components {
         };
         /** CampaignRead */
         CampaignRead: {
+            brief?: components["schemas"]["CampaignBrief"];
             /**
              * Created At
              * Format: date-time
@@ -2658,6 +3227,8 @@ export interface components {
         CampaignStatus: "draft" | "active" | "inactive";
         /** CampaignUpdate */
         CampaignUpdate: {
+            /** @description Remplace la fiche de campagne */
+            brief?: components["schemas"]["CampaignBrief"] | null;
             /** Description */
             description?: string | null;
             /**
@@ -3021,11 +3592,81 @@ export interface components {
             /** Message Id */
             message_id: string;
         };
+        /** DraftRegenerate */
+        DraftRegenerate: {
+            /**
+             * Instruction
+             * @description Consigne libre pour la nouvelle version (ton, longueur, sujet à mettre en avant). Elle guide la rédaction sans lever les règles de l'agent.
+             */
+            instruction?: string | null;
+        };
         /** DraftReject */
         DraftReject: {
             /** Reason */
             reason: string;
         };
+        /** DuplicatePair */
+        DuplicatePair: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Kept Prospect Id */
+            kept_prospect_id: number | null;
+            /**
+             * Matched Fields
+             * @description Identifiants partagés (email, phone, ...)
+             */
+            matched_fields: string[];
+            /** Other Prospect Id */
+            other_prospect_id: number;
+            /** Prospect Id */
+            prospect_id: number;
+            /**
+             * Prospects
+             * @description Les deux fiches, la plus ancienne d'abord
+             */
+            prospects: components["schemas"]["ProspectRead"][];
+            /** Resolved At */
+            resolved_at: string | null;
+            status: components["schemas"]["DuplicateStatus"];
+        };
+        /**
+         * DuplicateRead
+         * @description Paire de fiches qui semblent décrire la même personne.
+         */
+        DuplicateRead: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Kept Prospect Id */
+            kept_prospect_id: number | null;
+            /**
+             * Matched Fields
+             * @description Identifiants partagés (email, phone, ...)
+             */
+            matched_fields: string[];
+            /** Other Prospect Id */
+            other_prospect_id: number;
+            /** Prospect Id */
+            prospect_id: number;
+            /** Resolved At */
+            resolved_at: string | null;
+            status: components["schemas"]["DuplicateStatus"];
+        };
+        /**
+         * DuplicateStatus
+         * @description Doublon suspect : à trancher, fusionné, ou déclaré « deux personnes distinctes ».
+         * @enum {string}
+         */
+        DuplicateStatus: "pending" | "merged" | "distinct";
         /** EmailAutodetect */
         EmailAutodetect: {
             /** Imap Host */
@@ -3403,6 +4044,15 @@ export interface components {
              */
             without_email: number;
         };
+        /** FollowUpReschedule */
+        FollowUpReschedule: {
+            /**
+             * Scheduled At
+             * Format: date-time
+             * @description Nouvelle heure, avec fuseau, dans le futur et à 90 jours au plus
+             */
+            scheduled_at: string;
+        };
         /** FunnelStep */
         FunnelStep: {
             /**
@@ -3445,6 +4095,36 @@ export interface components {
             stage: string;
             /** Total Score */
             total_score: number;
+        };
+        /** HouseRulesRead */
+        HouseRulesRead: {
+            /** Banned */
+            banned: string[];
+            /** Style */
+            style: string;
+            /** Updated At */
+            updated_at: string | null;
+            /** Updated By */
+            updated_by: number | null;
+            /**
+             * Version
+             * @description 0 : aucune consigne enregistrée
+             */
+            version: number;
+        };
+        /**
+         * HouseRulesWrite
+         * @description Consignes maison (D-53) : ton et règles de style en texte libre, une consigne par ligne ;
+         *     expressions que l'agent ne doit jamais écrire, vérifiées par le code.
+         */
+        HouseRulesWrite: {
+            /** Banned */
+            banned?: string[];
+            /**
+             * Style
+             * @default
+             */
+            style: string;
         };
         /** ImportPayload */
         ImportPayload: {
@@ -3581,6 +4261,104 @@ export interface components {
          * @enum {string}
          */
         InterestLevel: "cold" | "warm" | "hot" | "very_hot";
+        /**
+         * KbSuggestionApprove
+         * @description Champs omis : on garde ceux de la proposition. `target_code: null` : document commun.
+         */
+        KbSuggestionApprove: {
+            /** Answer */
+            answer?: string | null;
+            /** Question */
+            question?: string | null;
+            /** Target Code */
+            target_code?: string | null;
+        };
+        /** KbSuggestionCreate */
+        KbSuggestionCreate: {
+            /** Answer */
+            answer: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /** Question */
+            question: string;
+            /** Target Code */
+            target_code?: string | null;
+        };
+        /** KbSuggestionPage */
+        KbSuggestionPage: {
+            /** Items */
+            items: components["schemas"]["KbSuggestionRead"][];
+            /** Total */
+            total: number;
+        };
+        /** KbSuggestionPrefill */
+        KbSuggestionPrefill: {
+            /**
+             * Answer
+             * @description Dernière réponse du conseiller après le transfert
+             */
+            answer: string;
+            /** @description Dernière proposition faite pour cette conversation */
+            existing?: components["schemas"]["KbSuggestionRead"] | null;
+            /** Question */
+            question: string;
+            /** Target Code */
+            target_code: string | null;
+        };
+        /** KbSuggestionRead */
+        KbSuggestionRead: {
+            /** Answer */
+            answer: string;
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /**
+             * Document Slug
+             * @description FAQ où la réponse a été ajoutée
+             */
+            document_slug?: string | null;
+            /** Id */
+            id: string;
+            /** Proposed By */
+            proposed_by?: string | null;
+            /** Prospect Id */
+            prospect_id?: number | null;
+            /**
+             * Prospect Question
+             * @description Question telle que posée
+             */
+            prospect_question?: string | null;
+            /** Question */
+            question: string;
+            /**
+             * Reason
+             * @description Motif du refus
+             */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /**
+             * Target Code
+             * @description Programme ; vide : commun à tous
+             */
+            target_code: string | null;
+        };
+        /** KbSuggestionReject */
+        KbSuggestionReject: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** KnowledgeStatus */
         KnowledgeStatus: {
             /**
@@ -3638,6 +4416,170 @@ export interface components {
              */
             target_code?: string | null;
         };
+        /**
+         * LiveActivity
+         * @description État affiché dans la console.
+         *
+         *     `state` : queued (va démarrer), waiting (attend : `waiting_reason`), running, retrying
+         *     (erreur, nouvel essai à `next_attempt_at`), stalled (plus de nouvelles depuis 3 min),
+         *     done (terminé il y a moins de 10 min), failed (abandonné après plusieurs erreurs).
+         */
+        LiveActivity: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Next Attempt At */
+            next_attempt_at?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Prospect Id */
+            prospect_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "waiting" | "running" | "retrying" | "stalled" | "done" | "failed";
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["LiveActivityStep"][];
+            /** Updated At */
+            updated_at?: string | null;
+            /** Waiting Reason */
+            waiting_reason?: ("grouping" | "manual_mode" | "unassigned" | "campaign_paused") | null;
+        };
+        /**
+         * LiveActivityItem
+         * @description Ligne de « En cours maintenant » : l'activité et la carte du prospect.
+         */
+        LiveActivityItem: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Next Attempt At */
+            next_attempt_at?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            prospect?: components["schemas"]["ConversationProspect"] | null;
+            /** Prospect Id */
+            prospect_id: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "waiting" | "running" | "retrying" | "stalled" | "done" | "failed";
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["LiveActivityStep"][];
+            /** Updated At */
+            updated_at?: string | null;
+            /** Waiting Reason */
+            waiting_reason?: ("grouping" | "manual_mode" | "unassigned" | "campaign_paused") | null;
+        };
+        /** LiveActivityStep */
+        LiveActivityStep: {
+            /** Detail */
+            detail?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Label */
+            label: string;
+            /** Node */
+            node: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done";
+        };
+        /** LlmDayUsage */
+        LlmDayUsage: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Day */
+            day: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Runs */
+            runs: number;
+        };
+        /** LlmModelUsage */
+        LlmModelUsage: {
+            /** Calls */
+            calls: number;
+            /**
+             * Cost
+             * @description Euros ; None sans prix saisi pour ce modèle
+             */
+            cost: number | null;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Priced */
+            priced: boolean;
+            /**
+             * Without Tokens
+             * @description Appels réussis sans jetons renvoyés par le fournisseur
+             */
+            without_tokens: number;
+        };
+        /**
+         * LlmPrice
+         * @description Prix en euros d'un million de jetons.
+         */
+        LlmPrice: {
+            /**
+             * Input
+             * @default 0
+             */
+            input: number;
+            /**
+             * Output
+             * @default 0
+             */
+            output: number;
+        };
+        /** LlmPricesRead */
+        LlmPricesRead: {
+            /** Prices */
+            prices?: {
+                [key: string]: components["schemas"]["LlmPrice"];
+            };
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: number | null;
+        };
+        /** LlmPricesWrite */
+        LlmPricesWrite: {
+            /** Prices */
+            prices?: {
+                [key: string]: components["schemas"]["LlmPrice"];
+            };
+        };
         /** LlmTestResult */
         LlmTestResult: {
             /** Detail */
@@ -3646,6 +4588,37 @@ export interface components {
             model: string;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * LlmUsage
+         * @description Période demandée, prospects fictifs exclus. `cost` : None si un modèle utilisé n'a pas de
+         *     prix ; `cost_per_reply` : coût divisé par le nombre de réponses rédigées.
+         */
+        LlmUsage: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Cost Per Reply */
+            cost_per_reply: number | null;
+            /** Days */
+            days: number;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Models */
+            models: components["schemas"]["LlmModelUsage"][];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Per Day */
+            per_day: components["schemas"]["LlmDayUsage"][];
+            /** Replies */
+            replies: number;
+            /** Runs */
+            runs: number;
+            /** Without Tokens */
+            without_tokens: number;
         };
         /**
          * MembershipUpdate
@@ -3665,6 +4638,14 @@ export interface components {
             inherit_campaign_advisor: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /** MergeRequest */
+        MergeRequest: {
+            /**
+             * Keep Prospect Id
+             * @description Fiche gardée ; l'autre est supprimée
+             */
+            keep_prospect_id: number;
         };
         /** MessageCreate */
         MessageCreate: {
@@ -3962,10 +4943,32 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** Page[DuplicatePair] */
+        Page_DuplicatePair_: {
+            /** Items */
+            items: components["schemas"]["DuplicatePair"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** Page[InteractionRead] */
         Page_InteractionRead_: {
             /** Items */
             items: components["schemas"]["InteractionRead"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** Page[PlannedFollowUp] */
+        Page_PlannedFollowUp_: {
+            /** Items */
+            items: components["schemas"]["PlannedFollowUp"][];
             /** Limit */
             limit: number;
             /** Offset */
@@ -4007,6 +5010,37 @@ export interface components {
          * @enum {integer}
          */
         Period: 7 | 30 | 90;
+        /**
+         * PlannedFollowUp
+         * @description Relance programmée par l'agent, pas encore partie.
+         */
+        PlannedFollowUp: {
+            /**
+             * Channel
+             * @description Canal prévu ; None : celui de la conversation
+             */
+            channel?: string | null;
+            /**
+             * Expected At
+             * Format: date-time
+             * @description Heure de départ prévue : `scheduled_at`, repoussée à l'ouverture de la fenêtre d'envoi si besoin. Indicative : un arrêt de l'agent la retarde encore.
+             */
+            expected_at: string;
+            /** Id */
+            id: number;
+            /** Prospect Id */
+            prospect_id: number;
+            /** Prospect Name */
+            prospect_name: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Scheduled At
+             * Format: date-time
+             * @description Heure demandée par l'agent ou le conseiller
+             */
+            scheduled_at: string;
+        };
         /** ProspectDetail */
         ProspectDetail: {
             /**
@@ -4125,6 +5159,57 @@ export interface components {
             interaction_id: number;
             prospect: components["schemas"]["ProspectDetail"];
         };
+        /** ProspectRead */
+        ProspectRead: {
+            /** Consent Given At */
+            consent_given_at: string | null;
+            /** Consent Source */
+            consent_source: string | null;
+            consent_status: components["schemas"]["ConsentStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Channel Id */
+            current_channel_id: number | null;
+            /** Email */
+            email: string | null;
+            /** Facebook Id */
+            facebook_id: string | null;
+            /** First Name */
+            first_name: string | null;
+            /** Id */
+            id: number;
+            /** Instagram Id */
+            instagram_id: string | null;
+            /**
+             * Is Demo
+             * @description Prospect fictif (simulateur, démonstration) : jamais contacté pour de vrai.
+             */
+            readonly is_demo: boolean;
+            /** Last Name */
+            last_name: string | null;
+            /** Linkedin Id */
+            linkedin_id: string | null;
+            /** Opted Out At */
+            opted_out_at: string | null;
+            /** Origin Channel Id */
+            origin_channel_id: number | null;
+            /** Phone */
+            phone: string | null;
+            /** Profile */
+            profile: {
+                [key: string]: unknown;
+            };
+            /** Target Id */
+            target_id: number | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** ProspectUpdate */
         ProspectUpdate: {
             /** Email */
@@ -4194,6 +5279,12 @@ export interface components {
              */
             notes: string;
             /**
+             * Passes
+             * @description Passages par profil (prospects simulés)
+             * @default 1
+             */
+            passes: number;
+            /**
              * Pause
              * @description Secondes entre deux cas (quota)
              * @default 0
@@ -4219,7 +5310,7 @@ export interface components {
              * Suite
              * @enum {string}
              */
-            suite: "agent" | "conversations" | "kb";
+            suite: "agent" | "conversations" | "simulation" | "kb";
         };
         /** RunUpdate */
         RunUpdate: {
@@ -4232,6 +5323,16 @@ export interface components {
         };
         /** RuntimeSettingsRead */
         RuntimeSettingsRead: {
+            /**
+             * Advisor Alerts Digest Hour
+             * @default 8
+             */
+            advisor_alerts_digest_hour: number;
+            /**
+             * Advisor Alerts Enabled
+             * @default true
+             */
+            advisor_alerts_enabled: boolean;
             /**
              * Agent Auto Reply
              * @default true
@@ -4298,6 +5399,11 @@ export interface components {
              * @default 9
              */
             calendar_work_start_hour: number;
+            /**
+             * Console Url
+             * @default
+             */
+            console_url: string;
             /**
              * Email Ai Notice
              * @default Ce message a été rédigé par un assistant virtuel (IA) de DATUM Academy.
@@ -4432,6 +5538,16 @@ export interface components {
         /** RuntimeSettingsWrite */
         RuntimeSettingsWrite: {
             /**
+             * Advisor Alerts Digest Hour
+             * @default 8
+             */
+            advisor_alerts_digest_hour: number;
+            /**
+             * Advisor Alerts Enabled
+             * @default true
+             */
+            advisor_alerts_enabled: boolean;
+            /**
              * Agent Auto Reply
              * @default true
              */
@@ -4497,6 +5613,11 @@ export interface components {
              * @default 9
              */
             calendar_work_start_hour: number;
+            /**
+             * Console Url
+             * @default
+             */
+            console_url: string;
             /**
              * Email Ai Notice
              * @default Ce message a été rédigé par un assistant virtuel (IA) de DATUM Academy.
@@ -4921,6 +6042,11 @@ export interface components {
              * @description Pied de message ajouté automatiquement (non modifiable)
              */
             footer?: string | null;
+            /**
+             * Instruction
+             * @description Consigne du conseiller suivie pour rédiger cette version
+             */
+            instruction?: string | null;
             /** Message Id */
             message_id: string;
             /**
@@ -5297,6 +6423,46 @@ export interface operations {
             };
         };
     };
+    current_activity_api_v1_agent_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveActivityItem"][];
+                };
+            };
+        };
+    };
+    background_api_v1_agent_background_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundActivity"];
+                };
+            };
+        };
+    };
     get_agent_mode_api_v1_agent_mode_get: {
         parameters: {
             query?: never;
@@ -5446,6 +6612,38 @@ export interface operations {
             };
         };
     };
+    get_llm_usage_api_v1_analytics_llm_usage_get: {
+        parameters: {
+            query?: {
+                /** @description Période : 7, 30 ou 90 jours */
+                days?: components["schemas"]["Period"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmUsage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_appointments_api_v1_appointments_get: {
         parameters: {
             query?: {
@@ -5549,6 +6747,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserRead"];
+                };
+            };
+        };
+    };
+    my_alerts_api_v1_auth_me_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPreferences"];
+                };
+            };
+        };
+    };
+    set_my_alerts_api_v1_auth_me_alerts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertPreferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertPreferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5862,6 +7113,8 @@ export interface operations {
             query?: {
                 advisor_id?: number | null;
                 status?: components["schemas"]["CampaignStatus"] | null;
+                /** @description Tri : name ou status, préfixé de « - » pour l'ordre décroissant */
+                sort?: ("name" | "-name" | "status" | "-status") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -5997,6 +7250,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_modes_api_v1_campaigns__campaign_id__agent_modes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignAgentModesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_agent_modes_api_v1_campaigns__campaign_id__agent_modes_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentModesByKind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignAgentModesRead"];
                 };
             };
             /** @description Validation Error */
@@ -6475,6 +7794,37 @@ export interface operations {
             };
         };
     };
+    conversation_activity_api_v1_conversations__conversation_id__agent_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveActivity"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirm_enrollment_email_api_v1_conversations__conversation_id__confirm_enrollment_email_post: {
         parameters: {
             query?: never;
@@ -6556,7 +7906,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DraftRegenerate"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -6912,6 +8266,105 @@ export interface operations {
             };
         };
     };
+    list_duplicates_api_v1_duplicates_get: {
+        parameters: {
+            query?: {
+                prospect_id?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_DuplicatePair_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_distinct_api_v1_duplicates__duplicate_id__distinct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duplicate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_duplicate_api_v1_duplicates__duplicate_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duplicate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_evaluations_get: {
         parameters: {
             query?: never;
@@ -7145,6 +8598,102 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_follow_ups_api_v1_follow_ups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PlannedFollowUp_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_follow_up_api_v1_follow_ups__follow_up_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_follow_up_api_v1_follow_ups__follow_up_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                follow_up_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpReschedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedFollowUp"];
                 };
             };
             /** @description Validation Error */
@@ -7897,6 +9446,173 @@ export interface operations {
             };
         };
     };
+    list_suggestions_api_v1_knowledge_suggestions_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                conversation_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_api_v1_knowledge_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbSuggestionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prefill_api_v1_knowledge_suggestions_prefill_get: {
+        parameters: {
+            query: {
+                conversation_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestionPrefill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_v1_knowledge_suggestions__suggestion_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbSuggestionApprove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_knowledge_suggestions__suggestion_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbSuggestionReject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSuggestionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     receive_lead_api_v1_leads_post: {
         parameters: {
             query?: never;
@@ -7953,6 +9669,8 @@ export interface operations {
                 source_id?: number | null;
                 /** @description Canal d'arrivée */
                 channel?: string | null;
+                /** @description Tri : name ou created_at, préfixé de « - » pour l'ordre décroissant */
+                sort?: ("name" | "-name" | "created_at" | "-created_at") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -8324,6 +10042,37 @@ export interface operations {
             };
         };
     };
+    prospect_follow_ups_api_v1_prospects__prospect_id__follow_ups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospect_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannedFollowUp"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_interactions_api_v1_prospects__prospect_id__interactions_get: {
         parameters: {
             query?: {
@@ -8588,6 +10337,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_house_rules_api_v1_settings_house_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseRulesRead"];
+                };
+            };
+        };
+    };
+    put_house_rules_api_v1_settings_house_rules_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseRulesWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseRulesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_house_rules_history_api_v1_settings_house_rules_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseRulesRead"][];
+                };
+            };
+        };
+    };
+    get_llm_prices_api_v1_settings_llm_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmPricesRead"];
+                };
+            };
+        };
+    };
+    put_llm_prices_api_v1_settings_llm_prices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmPricesWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmPricesRead"];
                 };
             };
             /** @description Validation Error */

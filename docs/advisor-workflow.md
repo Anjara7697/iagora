@@ -72,3 +72,29 @@ limite existante de 500 conversations examinées. La pagination parcourt cette
 fenêtre ; les liens directs vers une tâche en attente ciblent sa conversation et
 ne dépendent pas de cette fenêtre. Une file de volume supérieur demandera une
 requête agrégée et des compteurs exhaustifs avant exploitation à cette échelle.
+
+## Suivre l'agent en temps réel
+
+- **Bulle de l'agent, sur tous les écrans** (en bas à gauche) : « L’agent rédige… » avec trois points animés quand
+  l'agent traite un message ou va le faire (emails regroupés, nouvel essai), puis « Terminé » quelques secondes. Un
+  clic l'ouvre : chaque conversation traitée, son étape, un lien vers elle et vers la page Agent. Une attente qui
+  demande un conseiller (mode manuel, campagne à attribuer) n'y figure pas : elle reste sur la page Agent. Rien ne
+  s'affiche quand l'agent ne traite rien.
+- **Tâches de fond** (même bulle) : l'envoi des messages validés (« Envoi de 2 messages… ») et les relances en
+  cours la font apparaître ; un échec du dernier passage sur la boîte email aussi, en orange. Ouverte, elle dit
+  quand la boîte a été relevée et quand elle le sera, combien de messages validés attendent leur envoi et combien
+  de relances sont en cours (`GET /agent/background`, nombres seulement ; un conseiller ne compte que ses
+  prospects, la boîte de l'école reste commune).
+- **Régénérer un brouillon** : pendant la réécriture, le brouillon s'estompe et « L’agent réécrit la réponse » donne
+  l'étape en cours ; la nouvelle version s'ouvre ensuite dans la file, marquée « Nouvelle version » et surlignée.
+- **Après validation** : dans « Traités », l'état d'envoi se relit tout seul (toutes les 3 s) jusqu'à « Envoyée »,
+  marquée d'une coche, ou jusqu'à un échec.
+- **Nouvel élément à traiter** : quand la file « À traiter » grandit (brouillon prêt, transfert, incident), un
+  message discret le dit, quel que soit l'écran, avec **Ouvrir À traiter**. Le compteur est relu à la fin de
+  chaque traitement de l'agent et toutes les 30 s (onglet visible seulement) ; rien n'est annoncé au premier
+  chargement ni quand le nombre baisse.
+- **Conversation ouverte** : l'encadré « Activité de l’agent en direct » montre les étapes (relu toutes les 2 s
+  pendant un traitement). L'étape « Choix de la suite » donne l'action retenue et un lien **Pourquoi ce choix ?**
+  vers la fiche du prospect, onglet « Décisions de l'agent », où se trouvent la justification et la trace.
+- Le journal ne contient que des libellés fixes et des nombres : jamais le texte du modèle ni le contenu d'un
+  message (voir `services/agent_activity.py`).

@@ -35,8 +35,11 @@ from app.services import (
     agent_events,
     agent_settings,
     application_intake,
+    background_activity,
     campaign_files,
+    commercial_context,
     conversations,
+    drafts,
     email_assets,
     email_format,
     enrollment_intake,
@@ -204,7 +207,9 @@ async def _ingest_email(
             and not mail.suspect
             and not policy.is_opt_out(message.content)
         ):
-            await agent_events.enqueue_reply(db, conversation.id)
+            await agent_events.enqueue_reply(
+                db, conversation.id, delay=timedelta(seconds=settings.email_reply_grouping_seconds)
+            )
         report.received += 1
         if policy.is_opt_out(message.content):
             report.notes.append(f"désinscription reçue par email : prospect {prospect.id}")
@@ -222,7 +227,11 @@ async def sync_inbound(
     settings: Settings,
     on_message: OnMessage | None = None,
 ) -> SyncReport:
+    """Enregistre les emails non lus. L'agent répond ensuite une seule fois par conversation, à
+    tous les messages reçus : immédiatement si `email_reply_grouping_seconds` vaut 0, sinon par sa
+    file une fois le délai écoulé après le dernier email (emails rapprochés regroupés)."""
     report = SyncReport()
+    to_answer: list[str] = []  # conversations à traiter, dans l'ordre d'arrivée, sans doublon
     for mail in await client.fetch_unseen():
         try:
             conversation_id: str | None = None
@@ -239,14 +248,16 @@ async def sync_inbound(
                 report.notes.append(f"email {mail.uid} abandonné après {MAX_ATTEMPTS} échecs")
                 await client.mark_seen(mail.uid)
             continue
-        if conversation_id and on_message is not None:
-            try:
-                await on_message(conversation_id)
-            except (
-                Exception
-            ):  # l'email est enregistré : une panne de l'agent ne bloque pas la suite
-                logger.exception("Réponse automatique en erreur (conversation %s)", conversation_id)
-                report.errors += 1
+        if conversation_id and conversation_id not in to_answer:
+            to_answer.append(conversation_id)
+    if on_message is None or settings.email_reply_grouping_seconds > 0:
+        return report  # la file de l'agent répondra après le délai de regroupement
+    for conversation_id in to_answer:
+        try:
+            await on_message(conversation_id)
+        except Exception:  # l'email est enregistré : une panne de l'agent ne bloque pas la suite
+            logger.exception("Réponse automatique en erreur (conversation %s)", conversation_id)
+            report.errors += 1
     return report
 
 
@@ -430,6 +441,18 @@ async def _deliver_claimed(
                 )
             except ConflictError as exc:
                 follow_up_block = exc.message
+        mode: AgentMode | None = None
+        if message["role"] == SenderType.AGENT.value:
+            metadata = message.get("metadata") or {}
+            # Textes fixes (transfert, rappel) : réglage global seul ; sinon celui de la campagne
+            # pour ce type de message (D-51).
+            mode = (
+                await agent_settings.get_mode(db)
+                if metadata.get("mode") in drafts.NO_REVIEW_MODES
+                else await agent_settings.prospect_mode(
+                    session, db, prospect.id, agent_settings.kind_of_message(metadata)
+                )
+            )
 
     block: str | None = None
     if doc.get("status") == "closed":
@@ -449,12 +472,17 @@ async def _deliver_claimed(
         report.blocked += 1
         return
 
-    if message["role"] == SenderType.AGENT.value:
-        mode = await agent_settings.get_mode(db)
+    if mode is not None:
         if mode is AgentMode.MANUAL:
             await _finish(db, conv_id, message, "not_sent")
             report.skipped += 1
-            report.notes.append("envois de l'agent suspendus (arrêt d'urgence)")
+            note = (
+                "envois de l'agent suspendus (arrêt d'urgence)"
+                if await agent_settings.get_mode(db) is AgentMode.MANUAL
+                else "envois de l'agent suspendus (campagne arrêtée)"
+            )
+            if note not in report.notes:
+                report.notes.append(note)
             return
         metadata = message.get("metadata") or {}
         draft = metadata.get("draft")
@@ -462,7 +490,11 @@ async def _deliver_claimed(
             await _finish(db, conv_id, message, "blocked", reason="brouillon non validé")
             report.blocked += 1
             return
-        if mode is AgentMode.ASSISTED and draft is None and metadata.get("mode") != "handoff":
+        if (
+            mode is AgentMode.ASSISTED
+            and draft is None
+            and metadata.get("mode") not in drafts.NO_REVIEW_MODES
+        ):
             # Reprise après le mode auto : aucun ancien message autonome ne contourne la revue.
             message["metadata"] = {**metadata, "draft": {"status": "pending"}}
             await _finish(db, conv_id, message, "draft")
@@ -557,6 +589,14 @@ async def deliver_outbox(
             "messages.metadata.delivery": "not_sent",
         }
     )
+    # Campagnes arrêtées pour un type de message (D-51) : leurs messages attendent sans occuper
+    # les places du passage ; le contrôle final reste fait à l'envoi (`_deliver_claimed`).
+    paused = {
+        kind: ids
+        for kind in agent_settings.KINDS
+        if (ids := await agent_settings.campaigns_paused_for(db, kind))
+    }
+    campaign_of: dict[int, int | None] = {}
     async for doc in cursor:
         for message in _outbound_candidates(doc):
             if (
@@ -568,6 +608,23 @@ async def deliver_outbox(
                 if "envois de l'agent suspendus (arrêt d'urgence)" not in report.notes:
                     report.notes.append("envois de l'agent suspendus (arrêt d'urgence)")
                 continue
+            metadata = message.get("metadata") or {}
+            if (
+                paused
+                and message["role"] == SenderType.AGENT.value
+                and metadata.get("mode") not in drafts.NO_REVIEW_MODES
+            ):
+                pid = int(doc["prospect_id"])
+                if pid not in campaign_of:
+                    async with session_factory() as session:
+                        found = await commercial_context.campaign_ids(session, [pid])
+                    campaign_of[pid] = found.get(pid)
+                kind = agent_settings.kind_of_message(metadata)
+                if campaign_of[pid] in paused.get(kind, set()):
+                    report.skipped += 1
+                    if "envois de l'agent suspendus (campagne arrêtée)" not in report.notes:
+                        report.notes.append("envois de l'agent suspendus (campagne arrêtée)")
+                    continue
             if (message.get("metadata") or {}).get("first_contact"):
                 if not window_open or first_contacts_this_cycle >= FIRST_CONTACTS_PER_CYCLE:
                     report.skipped += 1
@@ -605,17 +662,23 @@ async def run_email_cycle(
     report = SyncReport()
     error: str | None = None
     interrupted = await flag_interrupted_sends(db)
+    # Phases visibles dans la bulle de l'agent (D-56) : réception, envoi, fin du passage.
+    await background_activity.email_phase(db, "receiving")
     try:
-        inbound = await sync_inbound(session_factory, db, client, settings, on_message)
-        report = inbound
-    except EmailError as exc:
-        error = f"réception : {exc}"
-    if interrupted:
-        report.notes.append(f"{interrupted} envoi(s) interrompu(s) à vérifier")
-    try:
-        await deliver_outbox(session_factory, db, client, settings, report)
-    except EmailError as exc:
-        error = f"envoi : {exc}"
+        try:
+            inbound = await sync_inbound(session_factory, db, client, settings, on_message)
+            report = inbound
+        except EmailError as exc:
+            error = f"réception : {exc}"
+        if interrupted:
+            report.notes.append(f"{interrupted} envoi(s) interrompu(s) à vérifier")
+        await background_activity.email_phase(db, "sending")
+        try:
+            await deliver_outbox(session_factory, db, client, settings, report)
+        except EmailError as exc:
+            error = f"envoi : {exc}"
+    finally:
+        await background_activity.email_phase(db, None)
     await db[agent_settings.COLLECTION].update_one(
         {"_id": STATE_ID},
         {"$set": {"last_run_at": _now(), "last_error": error, "last_report": report.as_dict()}},
@@ -633,10 +696,11 @@ async def get_state(db: Any) -> dict[str, Any]:
     }
 
 
-async def outbox_counts(db: Any) -> dict[str, int]:
+async def outbox_counts(db: Any, match: dict[str, Any] | None = None) -> dict[str, int]:
+    """Messages de l'agent par état d'envoi ; `match` restreint aux prospects visibles (D-56)."""
     rows = db[conversations.COLLECTION].aggregate(
         [
-            {"$match": {"channel": CHANNEL}},
+            {"$match": {"channel": CHANNEL, **(match or {})}},
             {"$unwind": "$messages"},
             {"$match": {"messages.metadata.delivery": {"$exists": True}}},
             {"$group": {"_id": "$messages.metadata.delivery", "n": {"$sum": 1}}},

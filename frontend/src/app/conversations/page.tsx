@@ -28,6 +28,8 @@ import type { ConversationSummary, Page } from "@/lib/types";
 import { Box } from "@/components/ds/card";
 import { CHANNEL_FILTERS } from "@/components/conversations/shared";
 import { ConversationRow } from "@/components/conversations/ConversationRow";
+import { useNewIds } from "@/lib/useNewIds";
+import { useCurrentActivity } from "@/components/agent/useAgentActivity";
 import { ConversationDetail } from "@/components/conversations/ConversationDetail";
 
 /** Conversations par page de la liste. */
@@ -84,6 +86,13 @@ function Inbox() {
   const all = useApi<Page<ConversationSummary>>(filtered ? "/conversations?limit=1" : null);
 
   const items = list.data?.items ?? [];
+  // Nouvelle conversation ou nouveau message depuis la lecture précédente, dans la même vue (règle 9).
+  const fresh = useNewIds(
+    list.data && !list.loading ? items.map((c) => `${c.id}|${c.last_message_at ?? ""}`) : null,
+    `${view.status}|${view.channel}|${searched}|${view.owner}|${view.page}`,
+  );
+  const current = useCurrentActivity();
+  const activityById = new Map((current.data ?? []).map((a) => [a.conversation_id, a]));
   const total = list.data?.total ?? 0;
   const inPage = items.find((c) => c.id === selectedId) ?? null;
   const direct = useApi<ConversationSummary>(
@@ -208,6 +217,8 @@ function Inbox() {
                     c={c}
                     selected={c.id === selectedId}
                     onSelect={() => select(c.id)}
+                    activity={activityById.get(c.id)}
+                    fresh={fresh.has(`${c.id}|${c.last_message_at ?? ""}`)}
                   />
                 ))}
               </Box>
@@ -249,7 +260,7 @@ function Inbox() {
               <EmptyPanel
                 icon={InboxIcon}
                 title="Choisissez une conversation"
-                description="Sélectionnez une conversation pour lire l'échange et y répondre."
+                description="Sélectionnez une conversation pour lire l’échange et y répondre."
                 action={
                   <LinkButton variant="outline" href="/todo">
                     Voir ce qui est à traiter

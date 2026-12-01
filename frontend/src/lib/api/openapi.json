@@ -120,6 +120,43 @@
         "title": "AgentModeUpdate",
         "type": "object"
       },
+      "AgentModesByKind": {
+        "description": "Mode de l'agent par type de message ; `null` : suivre le réglage général.",
+        "properties": {
+          "first_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AgentModesByKind",
+        "type": "object"
+      },
       "AgentRunRequest": {
         "description": "Lance l'agent sur une conversation, ou ouvre/reprend celle d'un prospect.",
         "properties": {
@@ -182,6 +219,18 @@
               }
             ],
             "title": "Handoff Reason"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Consigne du conseiller qui a demandé cette version (« Régénérer »)",
+            "title": "Instruction"
           },
           "llm": {
             "additionalProperties": true,
@@ -279,6 +328,20 @@
           "started_at"
         ],
         "title": "AgentRunResult",
+        "type": "object"
+      },
+      "AlertPreferences": {
+        "description": "Alertes par email de l'utilisateur (D-49).",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "AlertPreferences",
         "type": "object"
       },
       "Analytics": {
@@ -491,6 +554,125 @@
         ],
         "title": "AppointmentStatus",
         "type": "string"
+      },
+      "BackgroundActivity": {
+        "description": "Tâches de fond pour la bulle de l'agent (D-56) : nombres de l'équipe, sans nom ni contenu.",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/BackgroundEmail"
+          },
+          "follow_ups": {
+            "$ref": "#/components/schemas/BackgroundFollowUps"
+          },
+          "outbox": {
+            "$ref": "#/components/schemas/BackgroundOutbox"
+          }
+        },
+        "required": [
+          "email",
+          "outbox",
+          "follow_ups"
+        ],
+        "title": "BackgroundActivity",
+        "type": "object"
+      },
+      "BackgroundEmail": {
+        "description": "Boîte email : phase du passage en cours (`receiving`, `sending`, aucune), dernier et\nprochain passage, échec au dernier passage (sans détail : il reste dans Intégrations).",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "failed": {
+            "default": false,
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receiving",
+                  "sending"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "BackgroundEmail",
+        "type": "object"
+      },
+      "BackgroundFollowUps": {
+        "properties": {
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "title": "BackgroundFollowUps",
+        "type": "object"
+      },
+      "BackgroundOutbox": {
+        "description": "Messages validés : en attente (fenêtre, prochain passage) ou en cours de transmission.",
+        "properties": {
+          "sending": {
+            "default": 0,
+            "title": "Sending",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "title": "BackgroundOutbox",
+        "type": "object"
       },
       "BatchResult": {
         "properties": {
@@ -871,6 +1053,64 @@
         "title": "CalendarSettingsWrite",
         "type": "object"
       },
+      "CampaignAgentModesRead": {
+        "description": "Autonomie de l'agent sur une campagne (D-51) : réglages propres à la campagne, et mode\nréellement appliqué à chaque type de message (arrêt d'urgence et D-16 compris).",
+        "properties": {
+          "auto_allowed": {
+            "title": "Auto Allowed",
+            "type": "boolean"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "integer"
+          },
+          "effective": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentMode"
+            },
+            "title": "Effective",
+            "type": "object"
+          },
+          "global_mode": {
+            "$ref": "#/components/schemas/AgentMode"
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/AgentModesByKind"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "overrides",
+          "effective",
+          "global_mode",
+          "auto_allowed"
+        ],
+        "title": "CampaignAgentModesRead",
+        "type": "object"
+      },
       "CampaignAttribution": {
         "properties": {
           "campaign_id": {
@@ -889,6 +1129,53 @@
           "source_id"
         ],
         "title": "CampaignAttribution",
+        "type": "object"
+      },
+      "CampaignBrief": {
+        "description": "Fiche de campagne (D-52) : ce qui distingue cette campagne, donné à l'agent à chaque message.\n\nOffre, dates et conditions sont des faits validés que l'agent peut citer ; « à éviter » est une\nconsigne, jamais une source. Après la date de fin de la campagne, la fiche n'est plus donnée.",
+        "properties": {
+          "avoid": {
+            "default": "",
+            "description": "Ce que l'agent ne doit pas dire ou promettre dans cette campagne",
+            "examples": [
+              "Ne pas parler de la rentrée de septembre."
+            ],
+            "maxLength": 600,
+            "title": "Avoid",
+            "type": "string"
+          },
+          "conditions": {
+            "default": "",
+            "description": "Conditions particulières (tarif, places, public)",
+            "examples": [
+              "30 places. Offre réservée aux candidats inscrits avant le 15 décembre."
+            ],
+            "maxLength": 800,
+            "title": "Conditions",
+            "type": "string"
+          },
+          "key_dates": {
+            "default": "",
+            "description": "Dates importantes (rentrée, date limite, événement)",
+            "examples": [
+              "Date limite de candidature : 15 décembre. Rentrée : 12 janvier."
+            ],
+            "maxLength": 600,
+            "title": "Key Dates",
+            "type": "string"
+          },
+          "offer": {
+            "default": "",
+            "description": "Offre et message clé",
+            "examples": [
+              "Rentrée de janvier en alternance : frais de dossier offerts"
+            ],
+            "maxLength": 800,
+            "title": "Offer",
+            "type": "string"
+          }
+        },
+        "title": "CampaignBrief",
         "type": "object"
       },
       "CampaignCreate": {
@@ -1198,6 +1485,9 @@
       },
       "CampaignRead": {
         "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/CampaignBrief"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1437,6 +1727,17 @@
       },
       "CampaignUpdate": {
         "properties": {
+          "brief": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CampaignBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remplace la fiche de campagne"
+          },
           "description": {
             "anyOf": [
               {
@@ -2485,6 +2786,25 @@
         "title": "DraftRef",
         "type": "object"
       },
+      "DraftRegenerate": {
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Consigne libre pour la nouvelle version (ton, longueur, sujet à mettre en avant). Elle guide la rédaction sans lever les règles de l'agent.",
+            "title": "Instruction"
+          }
+        },
+        "title": "DraftRegenerate",
+        "type": "object"
+      },
       "DraftReject": {
         "properties": {
           "reason": {
@@ -2499,6 +2819,160 @@
         ],
         "title": "DraftReject",
         "type": "object"
+      },
+      "DuplicatePair": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kept_prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Prospect Id"
+          },
+          "matched_fields": {
+            "description": "Identifiants partagés (email, phone, ...)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Fields",
+            "type": "array"
+          },
+          "other_prospect_id": {
+            "title": "Other Prospect Id",
+            "type": "integer"
+          },
+          "prospect_id": {
+            "title": "Prospect Id",
+            "type": "integer"
+          },
+          "prospects": {
+            "description": "Les deux fiches, la plus ancienne d'abord",
+            "items": {
+              "$ref": "#/components/schemas/ProspectRead"
+            },
+            "title": "Prospects",
+            "type": "array"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DuplicateStatus"
+          }
+        },
+        "required": [
+          "id",
+          "prospect_id",
+          "other_prospect_id",
+          "matched_fields",
+          "status",
+          "kept_prospect_id",
+          "created_at",
+          "resolved_at",
+          "prospects"
+        ],
+        "title": "DuplicatePair",
+        "type": "object"
+      },
+      "DuplicateRead": {
+        "description": "Paire de fiches qui semblent décrire la même personne.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kept_prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Prospect Id"
+          },
+          "matched_fields": {
+            "description": "Identifiants partagés (email, phone, ...)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Fields",
+            "type": "array"
+          },
+          "other_prospect_id": {
+            "title": "Other Prospect Id",
+            "type": "integer"
+          },
+          "prospect_id": {
+            "title": "Prospect Id",
+            "type": "integer"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DuplicateStatus"
+          }
+        },
+        "required": [
+          "id",
+          "prospect_id",
+          "other_prospect_id",
+          "matched_fields",
+          "status",
+          "kept_prospect_id",
+          "created_at",
+          "resolved_at"
+        ],
+        "title": "DuplicateRead",
+        "type": "object"
+      },
+      "DuplicateStatus": {
+        "description": "Doublon suspect : à trancher, fusionné, ou déclaré « deux personnes distinctes ».",
+        "enum": [
+          "pending",
+          "merged",
+          "distinct"
+        ],
+        "title": "DuplicateStatus",
+        "type": "string"
       },
       "EmailAutodetect": {
         "properties": {
@@ -3296,6 +3770,21 @@
         "title": "FirstContactsRead",
         "type": "object"
       },
+      "FollowUpReschedule": {
+        "properties": {
+          "scheduled_at": {
+            "description": "Nouvelle heure, avec fuseau, dans le futur et à 90 jours au plus",
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheduled_at"
+        ],
+        "title": "FollowUpReschedule",
+        "type": "object"
+      },
       "FunnelStep": {
         "properties": {
           "count": {
@@ -3427,6 +3916,79 @@
           "total_score"
         ],
         "title": "HotProspect",
+        "type": "object"
+      },
+      "HouseRulesRead": {
+        "properties": {
+          "banned": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Banned",
+            "type": "array"
+          },
+          "style": {
+            "title": "Style",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "version": {
+            "description": "0 : aucune consigne enregistrée",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "style",
+          "banned",
+          "version",
+          "updated_by",
+          "updated_at"
+        ],
+        "title": "HouseRulesRead",
+        "type": "object"
+      },
+      "HouseRulesWrite": {
+        "description": "Consignes maison (D-53) : ton et règles de style en texte libre, une consigne par ligne ;\nexpressions que l'agent ne doit jamais écrire, vérifiées par le code.",
+        "properties": {
+          "banned": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Banned",
+            "type": "array"
+          },
+          "style": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Style",
+            "type": "string"
+          }
+        },
+        "title": "HouseRulesWrite",
         "type": "object"
       },
       "ImportPayload": {
@@ -3797,6 +4359,317 @@
         "title": "InterestLevel",
         "type": "string"
       },
+      "KbSuggestionApprove": {
+        "description": "Champs omis : on garde ceux de la proposition. `target_code: null` : document commun.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 5,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "target_code": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Code"
+          }
+        },
+        "title": "KbSuggestionApprove",
+        "type": "object"
+      },
+      "KbSuggestionCreate": {
+        "properties": {
+          "answer": {
+            "maxLength": 4000,
+            "minLength": 5,
+            "title": "Answer",
+            "type": "string"
+          },
+          "conversation_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Question",
+            "type": "string"
+          },
+          "target_code": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Code"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "question",
+          "answer"
+        ],
+        "title": "KbSuggestionCreate",
+        "type": "object"
+      },
+      "KbSuggestionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KbSuggestionRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "KbSuggestionPage",
+        "type": "object"
+      },
+      "KbSuggestionPrefill": {
+        "properties": {
+          "answer": {
+            "description": "Dernière réponse du conseiller après le transfert",
+            "title": "Answer",
+            "type": "string"
+          },
+          "existing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KbSuggestionRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dernière proposition faite pour cette conversation"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "target_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Code"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "target_code"
+        ],
+        "title": "KbSuggestionPrefill",
+        "type": "object"
+      },
+      "KbSuggestionRead": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "document_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FAQ où la réponse a été ajoutée",
+            "title": "Document Slug"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "proposed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed By"
+          },
+          "prospect_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prospect Id"
+          },
+          "prospect_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Question telle que posée",
+            "title": "Prospect Question"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Motif du refus",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Programme ; vide : commun à tous",
+            "title": "Target Code"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "question",
+          "answer",
+          "target_code",
+          "created_at"
+        ],
+        "title": "KbSuggestionRead",
+        "type": "object"
+      },
+      "KbSuggestionReject": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "KbSuggestionReject",
+        "type": "object"
+      },
       "KnowledgeStatus": {
         "properties": {
           "configured": {
@@ -3954,6 +4827,480 @@
         "title": "LeadIn",
         "type": "object"
       },
+      "LiveActivity": {
+        "description": "État affiché dans la console.\n\n`state` : queued (va démarrer), waiting (attend : `waiting_reason`), running, retrying\n(erreur, nouvel essai à `next_attempt_at`), stalled (plus de nouvelles depuis 3 min),\ndone (terminé il y a moins de 10 min), failed (abandonné après plusieurs erreurs).",
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prospect_id": {
+            "title": "Prospect Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "waiting",
+              "running",
+              "retrying",
+              "stalled",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveActivityStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "waiting_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "grouping",
+                  "manual_mode",
+                  "unassigned",
+                  "campaign_paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Reason"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "prospect_id",
+          "state"
+        ],
+        "title": "LiveActivity",
+        "type": "object"
+      },
+      "LiveActivityItem": {
+        "description": "Ligne de « En cours maintenant » : l'activité et la carte du prospect.",
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prospect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationProspect"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prospect_id": {
+            "title": "Prospect Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "waiting",
+              "running",
+              "retrying",
+              "stalled",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LiveActivityStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "waiting_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "grouping",
+                  "manual_mode",
+                  "unassigned",
+                  "campaign_paused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Reason"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "prospect_id",
+          "state"
+        ],
+        "title": "LiveActivityItem",
+        "type": "object"
+      },
+      "LiveActivityStep": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "label",
+          "status",
+          "started_at"
+        ],
+        "title": "LiveActivityStep",
+        "type": "object"
+      },
+      "LlmDayUsage": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "runs",
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cost"
+        ],
+        "title": "LlmDayUsage",
+        "type": "object"
+      },
+      "LlmModelUsage": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Euros ; None sans prix saisi pour ce modèle",
+            "title": "Cost"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "boolean"
+          },
+          "without_tokens": {
+            "description": "Appels réussis sans jetons renvoyés par le fournisseur",
+            "title": "Without Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "calls",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "without_tokens",
+          "priced",
+          "cost"
+        ],
+        "title": "LlmModelUsage",
+        "type": "object"
+      },
+      "LlmPrice": {
+        "description": "Prix en euros d'un million de jetons.",
+        "properties": {
+          "input": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Input",
+            "type": "number"
+          },
+          "output": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Output",
+            "type": "number"
+          }
+        },
+        "title": "LlmPrice",
+        "type": "object"
+      },
+      "LlmPricesRead": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmPrice"
+            },
+            "maxProperties": 20,
+            "title": "Prices",
+            "type": "object"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "title": "LlmPricesRead",
+        "type": "object"
+      },
+      "LlmPricesWrite": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmPrice"
+            },
+            "maxProperties": 20,
+            "title": "Prices",
+            "type": "object"
+          }
+        },
+        "title": "LlmPricesWrite",
+        "type": "object"
+      },
       "LlmTestResult": {
         "properties": {
           "detail": {
@@ -3975,6 +5322,95 @@
           "detail"
         ],
         "title": "LlmTestResult",
+        "type": "object"
+      },
+      "LlmUsage": {
+        "description": "Période demandée, prospects fictifs exclus. `cost` : None si un modèle utilisé n'a pas de\nprix ; `cost_per_reply` : coût divisé par le nombre de réponses rédigées.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_per_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Reply"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/LlmModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/LlmDayUsage"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "without_tokens": {
+            "title": "Without Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "runs",
+          "replies",
+          "calls",
+          "failed",
+          "without_tokens",
+          "input_tokens",
+          "output_tokens",
+          "cost",
+          "cost_per_reply",
+          "models",
+          "per_day"
+        ],
+        "title": "LlmUsage",
         "type": "object"
       },
       "MembershipUpdate": {
@@ -4021,6 +5457,21 @@
           }
         },
         "title": "MembershipUpdate",
+        "type": "object"
+      },
+      "MergeRequest": {
+        "properties": {
+          "keep_prospect_id": {
+            "description": "Fiche gardée ; l'autre est supprimée",
+            "exclusiveMinimum": 0.0,
+            "title": "Keep Prospect Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keep_prospect_id"
+        ],
+        "title": "MergeRequest",
         "type": "object"
       },
       "MessageCreate": {
@@ -4755,6 +6206,37 @@
         "title": "Page[ConversationSummary]",
         "type": "object"
       },
+      "Page_DuplicatePair_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicatePair"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[DuplicatePair]",
+        "type": "object"
+      },
       "Page_InteractionRead_": {
         "properties": {
           "items": {
@@ -4784,6 +6266,37 @@
           "offset"
         ],
         "title": "Page[InteractionRead]",
+        "type": "object"
+      },
+      "Page_PlannedFollowUp_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedFollowUp"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[PlannedFollowUp]",
         "type": "object"
       },
       "Page_ProspectDetail_": {
@@ -4878,6 +6391,67 @@
         ],
         "title": "Period",
         "type": "integer"
+      },
+      "PlannedFollowUp": {
+        "description": "Relance programmée par l'agent, pas encore partie.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Canal prévu ; None : celui de la conversation",
+            "title": "Channel"
+          },
+          "expected_at": {
+            "description": "Heure de départ prévue : `scheduled_at`, repoussée à l'ouverture de la fenêtre d'envoi si besoin. Indicative : un arrêt de l'agent la retarde encore.",
+            "format": "date-time",
+            "title": "Expected At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "prospect_id": {
+            "title": "Prospect Id",
+            "type": "integer"
+          },
+          "prospect_name": {
+            "title": "Prospect Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scheduled_at": {
+            "description": "Heure demandée par l'agent ou le conseiller",
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prospect_id",
+          "prospect_name",
+          "scheduled_at",
+          "expected_at"
+        ],
+        "title": "PlannedFollowUp",
+        "type": "object"
       },
       "ProspectDetail": {
         "properties": {
@@ -5311,6 +6885,206 @@
         "title": "ProspectIngestResult",
         "type": "object"
       },
+      "ProspectRead": {
+        "properties": {
+          "consent_given_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Given At"
+          },
+          "consent_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Source"
+          },
+          "consent_status": {
+            "$ref": "#/components/schemas/ConsentStatus"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_channel_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Channel Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "facebook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facebook Id"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "instagram_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Id"
+          },
+          "is_demo": {
+            "description": "Prospect fictif (simulateur, démonstration) : jamais contacté pour de vrai.",
+            "readOnly": true,
+            "title": "Is Demo",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "linkedin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Id"
+          },
+          "opted_out_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opted Out At"
+          },
+          "origin_channel_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Channel Id"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "title": "Profile",
+            "type": "object"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "email",
+          "phone",
+          "linkedin_id",
+          "facebook_id",
+          "instagram_id",
+          "target_id",
+          "origin_channel_id",
+          "current_channel_id",
+          "profile",
+          "consent_status",
+          "consent_source",
+          "consent_given_at",
+          "opted_out_at",
+          "created_at",
+          "updated_at",
+          "is_demo"
+        ],
+        "title": "ProspectRead",
+        "type": "object"
+      },
       "ProspectUpdate": {
         "properties": {
           "email": {
@@ -5515,6 +7289,14 @@
             "title": "Notes",
             "type": "string"
           },
+          "passes": {
+            "default": 1,
+            "description": "Passages par profil (prospects simulés)",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Passes",
+            "type": "integer"
+          },
           "pause": {
             "default": 0.0,
             "description": "Secondes entre deux cas (quota)",
@@ -5559,6 +7341,7 @@
             "enum": [
               "agent",
               "conversations",
+              "simulation",
               "kb"
             ],
             "title": "Suite",
@@ -5617,6 +7400,18 @@
       },
       "RuntimeSettingsRead": {
         "properties": {
+          "advisor_alerts_digest_hour": {
+            "default": 8,
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Advisor Alerts Digest Hour",
+            "type": "integer"
+          },
+          "advisor_alerts_enabled": {
+            "default": true,
+            "title": "Advisor Alerts Enabled",
+            "type": "boolean"
+          },
           "agent_auto_reply": {
             "default": true,
             "title": "Agent Auto Reply",
@@ -5703,6 +7498,13 @@
             "minimum": 0.0,
             "title": "Calendar Work Start Hour",
             "type": "integer"
+          },
+          "console_url": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^(https://\\S+)?$",
+            "title": "Console Url",
+            "type": "string"
           },
           "email_ai_notice": {
             "default": "Ce message a été rédigé par un assistant virtuel (IA) de DATUM Academy.",
@@ -5902,6 +7704,18 @@
       },
       "RuntimeSettingsWrite": {
         "properties": {
+          "advisor_alerts_digest_hour": {
+            "default": 8,
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Advisor Alerts Digest Hour",
+            "type": "integer"
+          },
+          "advisor_alerts_enabled": {
+            "default": true,
+            "title": "Advisor Alerts Enabled",
+            "type": "boolean"
+          },
           "agent_auto_reply": {
             "default": true,
             "title": "Agent Auto Reply",
@@ -5988,6 +7802,13 @@
             "minimum": 0.0,
             "title": "Calendar Work Start Hour",
             "type": "integer"
+          },
+          "console_url": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^(https://\\S+)?$",
+            "title": "Console Url",
+            "type": "string"
           },
           "email_ai_notice": {
             "default": "Ce message a été rédigé par un assistant virtuel (IA) de DATUM Academy.",
@@ -7008,6 +8829,18 @@
             "description": "Pied de message ajouté automatiquement (non modifiable)",
             "title": "Footer"
           },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Consigne du conseiller suivie pour rédiger cette version",
+            "title": "Instruction"
+          },
           "message_id": {
             "title": "Message Id",
             "type": "string"
@@ -7948,6 +9781,64 @@
         ]
       }
     },
+    "/api/v1/agent/activity": {
+      "get": {
+        "description": "Conversations où l'agent travaille ou attend, dans le périmètre de l'utilisateur.",
+        "operationId": "current_activity_api_v1_agent_activity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LiveActivityItem"
+                  },
+                  "title": "Response Current Activity Api V1 Agent Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Current Activity",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/api/v1/agent/background": {
+      "get": {
+        "description": "Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures\net nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur).",
+        "operationId": "background_api_v1_agent_background_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundActivity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Background",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/api/v1/agent/mode": {
       "get": {
         "operationId": "get_agent_mode_api_v1_agent_mode_get",
@@ -8163,6 +10054,56 @@
         ]
       }
     },
+    "/api/v1/analytics/llm-usage": {
+      "get": {
+        "description": "Consommation du modèle par l'agent (D-58) : appels, jetons, coût estimé avec les prix\nsaisis dans Paramètres. Administrateur ; prospects fictifs exclus.",
+        "operationId": "get_llm_usage_api_v1_analytics_llm_usage_get",
+        "parameters": [
+          {
+            "description": "Période : 7, 30 ou 90 jours",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30,
+              "description": "Période : 7, 30 ou 90 jours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Llm Usage",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/appointments": {
       "get": {
         "description": "À venir inclut les rendez-vous en cours. Le statut enregistré reste inchangé.\n\nUn conseiller ne voit que les rendez-vous des prospects de son périmètre (décision D-23) ;\nadvisor_id est un filtre de consultation.",
@@ -8369,6 +10310,78 @@
           }
         ],
         "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me/alerts": {
+      "get": {
+        "description": "Alertes par email hors de la console (escalades, prospects chauds) : actives par défaut.",
+        "operationId": "my_alerts_api_v1_auth_me_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "My Alerts",
+        "tags": [
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Chacun coupe ou rétablit ses propres alertes.",
+        "operationId": "set_my_alerts_api_v1_auth_me_alerts_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set My Alerts",
         "tags": [
           "auth"
         ]
@@ -8892,6 +10905,30 @@
             }
           },
           {
+            "description": "Tri : name ou status, préfixé de « - » pour l'ordre décroissant",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "name",
+                    "-name",
+                    "status",
+                    "-status"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tri : name ou status, préfixé de « - » pour l'ordre décroissant",
+              "title": "Sort"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -9120,6 +11157,110 @@
           }
         ],
         "summary": "Update Campaign",
+        "tags": [
+          "campaigns"
+        ]
+      }
+    },
+    "/api/v1/campaigns/{campaign_id}/agent-modes": {
+      "get": {
+        "description": "Autonomie de l'agent sur la campagne, par type de message (D-51).",
+        "operationId": "get_agent_modes_api_v1_campaigns__campaign_id__agent_modes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignAgentModesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Agent Modes",
+        "tags": [
+          "campaigns"
+        ]
+      },
+      "put": {
+        "description": "Règle l'agent de la campagne pour les premiers contacts, les réponses et les relances :\n`null` (réglage général), `assisted`, `auto` ou `manual` (arrêté sur cette campagne).\nL'arrêt d'urgence général prime toujours ; `auto` reste refusé en production (D-16).",
+        "operationId": "set_agent_modes_api_v1_campaigns__campaign_id__agent_modes_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "title": "Campaign Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentModesByKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignAgentModesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Set Agent Modes",
         "tags": [
           "campaigns"
         ]
@@ -9941,6 +12082,62 @@
         ]
       }
     },
+    "/api/v1/conversations/{conversation_id}/agent-activity": {
+      "get": {
+        "description": "Ce que fait l'agent à l'instant pour cette conversation (journal en direct).\n\nLibellés fixes et nombres seulement : ni texte du modèle, ni contenu, ni détail d'erreur.\n`null` : rien en cours ni de récent.",
+        "operationId": "conversation_activity_api_v1_conversations__conversation_id__agent_activity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LiveActivity"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Conversation Activity Api V1 Conversations  Conversation Id  Agent Activity Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Conversation Activity",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
     "/api/v1/conversations/{conversation_id}/confirm-enrollment-email": {
       "post": {
         "description": "Confirme après contrôle humain d'une preuve d'inscription reçue par email.",
@@ -10068,7 +12265,7 @@
     },
     "/api/v1/conversations/{conversation_id}/drafts/{message_id}/regenerate": {
       "post": {
-        "description": "Remplace le brouillon par une nouvelle version rédigée par l'agent.",
+        "description": "Remplace le brouillon par une nouvelle version rédigée par l'agent. Une consigne du\nconseiller (« plus court », « parle du financement ») peut guider cette version : elle ne\nlève aucune règle (faits sourcés, vouvoiement, une question au plus, pas de rendez-vous\nproposé par le modèle) et reste tracée dans « Décisions de l'agent ».",
         "operationId": "regenerate_draft_api_v1_conversations__conversation_id__drafts__message_id__regenerate_post",
         "parameters": [
           {
@@ -10090,6 +12287,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftRegenerate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -10662,6 +12876,190 @@
         ]
       }
     },
+    "/api/v1/duplicates": {
+      "get": {
+        "description": "Doublons à trancher (les deux fiches doivent être dans le périmètre de l'utilisateur).",
+        "operationId": "list_duplicates_api_v1_duplicates_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "prospect_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prospect Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_DuplicatePair_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Duplicates",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
+    "/api/v1/duplicates/{duplicate_id}/distinct": {
+      "post": {
+        "description": "Deux personnes différentes : la paire sort de la file et n'y revient pas.",
+        "operationId": "mark_distinct_api_v1_duplicates__duplicate_id__distinct_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duplicate_id",
+            "required": true,
+            "schema": {
+              "title": "Duplicate Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Mark Distinct",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
+    "/api/v1/duplicates/{duplicate_id}/merge": {
+      "post": {
+        "description": "Fusionne les deux fiches dans `keep_prospect_id` ; l'autre fiche est supprimée et tout son\nhistorique (campagnes, conversations, consentements, relances, rendez-vous) est rattaché à la\nfiche gardée. Une désinscription de l'une des deux s'applique à la fiche fusionnée.",
+        "operationId": "merge_duplicate_api_v1_duplicates__duplicate_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duplicate_id",
+            "required": true,
+            "schema": {
+              "title": "Duplicate Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Merge Duplicate",
+        "tags": [
+          "duplicates"
+        ]
+      }
+    },
     "/api/v1/evaluations": {
       "get": {
         "description": "Passages du plus récent au plus ancien, sans le rapport détaillé (indicateurs inclus).",
@@ -11010,6 +13408,167 @@
         "summary": "Cancel Run",
         "tags": [
           "evaluations"
+        ]
+      }
+    },
+    "/api/v1/follow-ups": {
+      "get": {
+        "description": "Relances à venir, la plus proche d'abord (périmètre du conseiller).",
+        "operationId": "list_follow_ups_api_v1_follow_ups_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_PlannedFollowUp_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Follow Ups",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/v1/follow-ups/{follow_up_id}/cancel": {
+      "post": {
+        "description": "Annule cette relance ; 409 si elle est déjà partie ou annulée.",
+        "operationId": "cancel_follow_up_api_v1_follow_ups__follow_up_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "title": "Follow Up Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Follow Up",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/v1/follow-ups/{follow_up_id}/reschedule": {
+      "post": {
+        "description": "Décale cette relance ; elle reste soumise à la fenêtre d'envoi et aux garde-fous.",
+        "operationId": "reschedule_follow_up_api_v1_follow_ups__follow_up_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "follow_up_id",
+            "required": true,
+            "schema": {
+              "title": "Follow Up Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpReschedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannedFollowUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reschedule Follow Up",
+        "tags": [
+          "follow-ups"
         ]
       }
     },
@@ -12009,6 +14568,302 @@
         ]
       }
     },
+    "/api/v1/knowledge/suggestions": {
+      "get": {
+        "description": "Propositions, les plus récentes d'abord (périmètre du conseiller).",
+        "operationId": "list_suggestions_api_v1_knowledge_suggestions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(pending|approved|rejected)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "conversation_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conversation Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSuggestionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Suggestions",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "post": {
+        "description": "« Ajouter à la base » : la réponse attend la validation d'un administrateur.",
+        "operationId": "propose_api_v1_knowledge_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KbSuggestionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSuggestionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Propose",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v1/knowledge/suggestions/prefill": {
+      "get": {
+        "description": "Question du prospect, réponse du conseiller et programme, pour pré-remplir la proposition.",
+        "operationId": "prefill_api_v1_knowledge_suggestions_prefill_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSuggestionPrefill"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Prefill",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v1/knowledge/suggestions/{suggestion_id}/approve": {
+      "post": {
+        "description": "Valide la réponse (corrigée au besoin) : elle rejoint la FAQ de son programme.",
+        "operationId": "approve_api_v1_knowledge_suggestions__suggestion_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KbSuggestionApprove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSuggestionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/api/v1/knowledge/suggestions/{suggestion_id}/reject": {
+      "post": {
+        "description": "Refuse la proposition : rien n'entre dans la base, le motif reste dans l'historique.",
+        "operationId": "reject_api_v1_knowledge_suggestions__suggestion_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "title": "Suggestion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KbSuggestionReject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSuggestionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reject",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/api/v1/leads": {
       "post": {
         "description": "Reçoit un prospect avec un jeton de service (`Authorization: Bearer iag_…` ou\n`X-API-Key`). Campagne, source et canal sont ceux du jeton. Même traitement qu'une saisie\ndans la console : déduplication, consentement, message transmis à l'agent.",
@@ -12269,6 +15124,30 @@
               ],
               "description": "Canal d'arrivée",
               "title": "Channel"
+            }
+          },
+          {
+            "description": "Tri : name ou created_at, préfixé de « - » pour l'ordre décroissant",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "name",
+                    "-name",
+                    "created_at",
+                    "-created_at"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tri : name ou created_at, préfixé de « - » pour l'ordre décroissant",
+              "title": "Sort"
             }
           },
           {
@@ -13017,6 +15896,58 @@
         ]
       }
     },
+    "/api/v1/prospects/{prospect_id}/follow-ups": {
+      "get": {
+        "description": "Relances à venir d'un prospect (la première est « la prochaine relance »).",
+        "operationId": "prospect_follow_ups_api_v1_prospects__prospect_id__follow_ups_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prospect_id",
+            "required": true,
+            "schema": {
+              "title": "Prospect Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlannedFollowUp"
+                  },
+                  "title": "Response Prospect Follow Ups Api V1 Prospects  Prospect Id  Follow Ups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Prospect Follow Ups",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
     "/api/v1/prospects/{prospect_id}/interactions": {
       "get": {
         "operationId": "list_interactions_api_v1_prospects__prospect_id__interactions_get",
@@ -13405,6 +16336,181 @@
           }
         ],
         "summary": "Preview Email",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/house-rules": {
+      "get": {
+        "description": "Consignes maison en vigueur (D-53).",
+        "operationId": "get_house_rules_api_v1_settings_house_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseRulesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get House Rules",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Nouvelle version des consignes maison, suivie dès le prochain message de l'agent. Les\nrègles absolues de l'agent (vouvoiement, faits vérifiés, une question) priment toujours.",
+        "operationId": "put_house_rules_api_v1_settings_house_rules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseRulesWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseRulesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put House Rules",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/house-rules/history": {
+      "get": {
+        "description": "Dernières versions enregistrées, la plus récente d'abord.",
+        "operationId": "get_house_rules_history_api_v1_settings_house_rules_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HouseRulesRead"
+                  },
+                  "title": "Response Get House Rules History Api V1 Settings House Rules History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get House Rules History",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/llm-prices": {
+      "get": {
+        "description": "Prix des modèles (euros par million de jetons) servant au coût estimé (D-58).",
+        "operationId": "get_llm_prices_api_v1_settings_llm_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmPricesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Llm Prices",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Remplace la liste des prix ; un modèle absent n'a plus de coût estimé.",
+        "operationId": "put_llm_prices_api_v1_settings_llm_prices_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmPricesWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmPricesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Llm Prices",
         "tags": [
           "settings"
         ]

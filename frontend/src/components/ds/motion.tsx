@@ -64,3 +64,14 @@ export function CountUp({ value, duration = 700, suffix = "", decimals = 0 }: { 
     </span>
   );
 }
+
+/** « L'agent écrit » : trois points animés (règle 9), décoratifs ; le texte à côté dit ce qui se passe. */
+export function TypingDots({ className = "" }: { className?: string }) {
+  return (
+    <span className={`typing-dots ${className}`} aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}

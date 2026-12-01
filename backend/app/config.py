@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     app_name: str = "Agent Intelligent Commercial 2.0"
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
+    # Démonstration (soutenance) : montrer les prospects fictifs sur « Aujourd'hui » et le
+    # tableau de bord, exclus d'habitude des chiffres. Sans effet en production.
+    demo_in_dashboard: bool = False
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
@@ -91,6 +94,14 @@ class Settings(BaseSettings):
     follow_up_window_end_hour: int = Field(19, ge=1, le=24)
     follow_up_weekdays_only: bool = True
 
+    # Alertes des conseillers hors de la console (D-49) : email immédiat pour les urgences,
+    # récapitulatif des autres points les jours ouvrés à partir de cette heure (fuseau de l'agenda).
+    # Elles partent par la boîte email de l'agent, seulement si son envoi est activé.
+    advisor_alerts_enabled: bool = True
+    advisor_alerts_digest_hour: int = Field(8, ge=0, le=23)
+    # Adresse publique de la console (https://…), pour les liens des alertes ; vide : sans lien.
+    console_url: str = ""
+
     # Connecteur email (IMAP pour recevoir, SMTP pour envoyer). Les identifiants ne vont que dans
     # le .env local : jamais dans Git, jamais dans les journaux (S-04). Valeurs IONOS à vérifier.
     email_enabled: bool = False
@@ -105,6 +116,9 @@ class Settings(BaseSettings):
     email_from_address: str = ""  # par défaut : l'identifiant de connexion
     email_from_name: str = "DATUM Academy"
     email_poll_seconds: int = Field(60, ge=10)
+    # Emails rapprochés : l'agent attend ce délai après le dernier email d'un prospect avant de
+    # répondre, pour traiter plusieurs messages en une seule réponse. 0 : réponse immédiate.
+    email_reply_grouping_seconds: int = Field(120, ge=0, le=900)
     # Envoi réel des messages validés : désactivé par défaut (réception seule).
     email_send_enabled: bool = False
     # Bac à sable : si renseigné (adresses séparées par des virgules), l'agent n'écrit QU'À ces

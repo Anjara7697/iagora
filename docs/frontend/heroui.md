@@ -73,6 +73,9 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 3. **Onglets** : sections d'une fiche (prospect, campagne, base de connaissances) en `Tabs` HeroUI soulignés
    (`variant="secondary" align="start"`), chaque onglet à la largeur de son texte ; l'onglet ouvert dans l'adresse
    (`?tab=…`). Un choix exclusif court (Pipeline / Table) reste en segments (`Segmented`, `TAB_RADIUS`).
+   Un onglet ou un segment tient sur une ligne ; sous 640 px, les onglets d'une fiche passent à la ligne au lieu
+   de défiler. Toute liste d'onglets passe par `TabListContainer` (`ds/controls.tsx`) plutôt que
+   `Tabs.ListContainer`, pour des flèches de défilement nommées en français.
 4. **Tableaux** : le `Table` HeroUI (via `DataTable`) est posé directement sur la page, sans carte autour.
    Toute la ligne ouvre l'élément (clic et Entrée). Sous 640 px, le tableau devient une liste de lignes à deux
    niveaux (`CompactList`, `CompactRow` de `ds/table.tsx`) : nom et état sur la première ligne, détails en dessous,
@@ -99,7 +102,12 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 8. **Champs** : la même apparence partout (sur la page, dans une carte, dans un panneau latéral) : fond de
    surface et bordure, donnée par le thème ; aucune `variant` à choisir selon le fond.
 9. **Animations** : à l'entrée d'un écran, un fondu de 150 ms (`reveal`), le même pour tous les blocs, sans
-   cascade ni glissement ; désactivé quand l'utilisateur demande moins de mouvement. **Défilement** : toute zone qui défile dans l'écran
+   cascade ni glissement. **Retours visuels** (D-55), chacun pour dire quelque chose, jamais pour décorer, une seconde au
+   plus (en boucle seulement tant que l'attente dure) : indicateur dans le bouton d'une action en cours (`Btn`
+   `pending` : `Spinner` décoratif, bouton inactif, libellé gardé) ; trois points « l'agent écrit » (`TypingDots`, `.typing-dots`)
+   tant que l'agent travaille ; surlignage bref de ce qui vient d'arriver ou de changer (`.flash-new` : une ligne de
+   liste, une nouvelle version de brouillon, un envoi devenu « Envoyée ») ; coche de réussite (`.pop-in`). Tout est
+   désactivé quand l'utilisateur demande moins de mouvement (`heroui.css`). **Défilement** : toute zone qui défile dans l'écran
    passe par `ScrollShadow` HeroUI (`SCROLL_SHADOW_SIZE`), qui fond le contenu en haut et en bas tant qu'il en reste :
    écran (`Screen scroll`), tableaux, menu latéral, résultats de recherche, listes des colonnes (`ListScroll`).
 10. **Couleurs métier** conservées : palette du projet, puces « agent » et « très chaud », niveaux `level-*`.
@@ -112,9 +120,14 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 **Retours et états**
 
 11. **Succès** : toute écriture réussie (créer, enregistrer, activer, retirer, supprimer…) est confirmée par
-    un Toast HeroUI court.
+    un Toast HeroUI court. **Événement venu du serveur** (seul cas d'un Toast sans action de l'utilisateur) :
+    l'arrivée d'éléments dans « À traiter » (`lib/useNewWorkToast.ts`), un seul Toast par relecture qui dit combien,
+    avec « Ouvrir À traiter » ; rien au premier chargement ni quand le nombre baisse. Un autre événement de ce genre
+    se décide avec le responsable du projet (D-54).
 12. **Erreurs** : une seule apparence, l'`Alert` HeroUI danger (`ErrorState` pour un chargement, avec
     « Réessayer » ; `ErrorText` pour une action). Le message dit ce qui a échoué avant le détail du serveur.
+    Une valeur à corriger s'affiche sous son champ (`Field` avec `error` : message relié par `aria-describedby`,
+    champ en `aria-invalid`, FORM-01), jamais dans un message commun en bas du formulaire.
 13. **États durables** (service non configuré, éléments à recalculer…) : `Alert` HeroUI annoncée poliment
     (`role="status"`), avec l'action qui résout.
 14. **Confirmations** : `ConfirmDialog` avant une action destructive ou à conséquence, qui en dit l'effet ;
@@ -130,8 +143,17 @@ une session expirée renvoie à `/login?next=…`, qui ramène à la page en cou
 un écran connu de la console, jamais une adresse externe).
 
 16. **Barre du haut** : à gauche, la recherche unique (la palette `CommandPalette`, Ctrl K / ⌘ K : prospects,
-    pages, actions) ; à droite, « N à traiter » et le menu du compte. Pas de second champ de recherche dans un
-    écran pour les mêmes données.
+    pages, actions) ; à droite, « N à traiter » et le menu du compte. Pas de second champ de recherche dans un écran
+    pour les mêmes données. **Bulle de l'agent** (`shell/AgentBubble.tsx`, D-55) : en bas à gauche de la zone de
+    l'écran (les Toasts restent en bas à droite), sur toutes les pages, seulement quand l'agent agit. Fermée, elle dit
+    ce qu'il fait avec les trois points (« L’agent rédige… », « L’agent travaille · 2 »), puis « Terminé » quelques
+    secondes ; ouverte (`Popover`), chaque conversation traitée avec son étape et un lien, puis « Tout voir sur la page
+    Agent ». Une fin de traitement est annoncée poliment. Elle montre aussi les **tâches de fond** (D-56) :
+    « Envoi de N messages… » et « Relance de N prospects… » la rendent visible, comme un échec du dernier passage
+    sur la boîte email (en orange) ; ouverte, une section « Tâches de fond » donne la relève (en cours, ou « Boîte
+    relevée il y a… · prochaine relève dans… »), les messages validés en attente ou en cours d'envoi et les relances
+    en cours, du périmètre du conseiller. Nombres seulement ; le détail d'un échec reste dans Intégrations (lien
+    pour l'administrateur).
 17. **Menu du compte** (`shell/AccountMenu.tsx`, `Popover` HeroUI car il contient des contrôles) : identité,
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé
@@ -208,11 +230,15 @@ un écran connu de la console, jamais une adresse externe).
 
 29. **Analyses** (`app/analytics`) : même période que le tableau de bord ; quatre indicateurs en `KpiStrip`, dont
     « Escalades utiles » en `pending` (« Pas encore mesuré ») ; devenir des brouillons et conversion en `BarList`,
-    motifs de refus en liste. Une mesure sans donnée affiche « — » et sa précision dit pourquoi.
+    motifs de refus en liste. Une mesure sans donnée affiche « — » et sa précision dit pourquoi. Pour
+    l'administrateur, une section « Consommation du modèle » (D-58, `analytics/LlmUsage.tsx`) : coût estimé, coût
+    moyen par réponse, jetons et appels en `KpiStrip`, détail par modèle et jetons par jour ; un modèle sans prix
+    affiche « prix non renseigné » et le total « — », jamais un montant estimé autrement.
 30. **Agent** (`app/agent`) : état et action d'arrêt ou de reprise (`ConfirmDialog`, mêmes textes que le menu
     du compte), modes en lecture (Automatique sans bouton), règles de l'agent et réglages clés en lecture avec
     un lien vers Paramètres, activité sur 7 jours ; état des intégrations pour l'administrateur seulement
-    (masqué, pas en erreur, pour les autres rôles).
+    (masqué, pas en erreur, pour les autres rôles), comme le **coût du modèle sur 30 jours** (D-58), avec un lien
+    vers le détail dans Analyses.
 
 **Administration** (`app/settings`)
 
@@ -224,6 +250,13 @@ un écran connu de la console, jamais une adresse externe).
     champ ; « Enregistrer » est alors refusé, avec le nom du champ et sa catégorie, qui s'ouvre, le focus sur le
     champ. La couleur des emails se choisit avec le `ColorPicker` HeroUI (`ColorChoice`).
     « Revenir aux valeurs du serveur » passe par `ConfirmDialog` ; succès en Toast, échec en `ErrorText`.
+    Le bandeau des emails (`components/settings/EmailBanner.tsx`) s'enregistre dès le choix de l'image, à part de
+    la barre : une image refusée est dite en `ErrorText` relié au champ, sans `aria-invalid` (qui bloquerait
+    « Enregistrer les paramètres ») ; son retrait passe par `ConfirmDialog`, puis un Toast. L'image est lue par
+    `apiBlob` (`lib/api`) : un échec de lecture est dit, sans être confondu avec l'absence de bandeau. La catégorie **Coût du modèle** (D-58, `settings/LlmPrices.tsx`) s'enregistre à part,
+    comme les consignes maison : un prix par million de jetons (entrée, sortie) par modèle, les modèles utilisés sur
+    90 jours proposés d'office ; hors `data-section`, un prix à corriger ne bloque pas la barre commune.
+
 32. **Équipe** (`app/team`, `components/team/`) : tableau des membres (recherche et rôle dans l'adresse, compteur
     « N membres · N actifs ») ; « Ajouter un membre » et la fiche d'un membre s'ouvrent dans un panneau latéral
     (`?member=`). Réinitialiser le mot de passe, désactiver et réactiver passent par `ConfirmDialog` ; sur son propre
@@ -240,7 +273,15 @@ un écran connu de la console, jamais une adresse externe).
     décision de l'agent), propres à cet outil de test ; parcours guidé dans l'adresse (`?mode=guide`). Mode assisté
     et arrêt d'urgence en `Alert` (l'arrêt avec « Ouvrir la page Agent ») ; suppression des données fictives par
     `ConfirmDialog` ; création, décisions et suppression confirmées par Toast ; un message préparé et non envoyé est
-    protégé (`useDiscardGuard`).
+    protégé (`useDiscardGuard`). Pendant que l'agent rédige, une bulle « L’agent écrit » avec les trois points et
+    l'étape en cours apparaît dans le fil, côté agent (`agent/AgentTyping.tsx`, D-57), dans les deux vues.
+    **Évaluation** (`app/evaluation`, `components/evaluation/`), l'autre outil de test : onglets dans l'adresse,
+    historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), évolution d'un indicateur en
+    `DataTable` dont la ligne ouvre le passage, avancement d'un passage en `ProgressBar` HeroUI ; import et
+    modification en panneau latéral, annulation et suppression par `ConfirmDialog`. Une seule action principale :
+    « Lancer une évaluation » dans l'en-tête, sauf dans l'onglet Lancer où c'est le bouton du formulaire. Les
+    titres des onglets et des sections sont des `h2` sous le `h1` de la page (audit strict dans
+    `tests/evaluation.spec.ts`).
 
 **Premiers contacts** (`components/campaign/FirstContacts.tsx`, `components/todo/FirstContactBatch.tsx`)
 
@@ -249,7 +290,70 @@ un écran connu de la console, jamais une adresse externe).
     par un `ConfirmDialog` qui dit où arrivent les messages (ou, en mode automatique, qu'ils partent sans
     relecture), puis un Toast avec « Ouvrir À traiter ». Dans « À traiter », le type « Premiers contacts » ajoute
     « Valider les N premiers contacts affichés » au-dessus de la liste : confirmation qui invite à en relire
-    quelques-uns, protégée par la garde de saisie (règle 21), Toast du résultat.
+    quelques-uns, protégée par la garde de saisie (règle 21), Toast du résultat. Pendant la préparation, la carte
+    relit l'état toutes les 3 s : « L’agent rédige les premiers contacts · 12 / 40 préparés » avec une `ProgressBar`,
+    puis « 40 premiers contacts prêts dans « À traiter » » et « Les relire » (D-57).
+
+**Réglages de campagne** (`components/campaign/CampaignSettings.tsx` et les blocs qu'il affiche)
+
+36. **Un enregistrement par bloc** : responsable, programmes, « Pour l’agent » et « Documents à joindre »
+    s'enregistrent chacun de leur côté, avec un bouton secondaire, pour qu’il reste au plus une action principale à l’écran (celle de
+    l’en-tête de la fiche). Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
+    documents se charge par `useApi` (`Skeleton`, puis « Réessayer » en cas d'échec) ; retirer un document passe
+    par un `ConfirmDialog`, puis un Toast (audit strict dans `tests/campaigns.spec.ts`).
+
+**Écrans de l'agent ajoutés en novembre 2026** (D-48, D-50, D-51, D-53 ; brouillon régénéré)
+
+37. **Même forme que les écrans existants** : chacun de ces écrans suit les règles 11 à 15 (Toast de succès,
+    `ErrorText` ou `Alert` danger, `Skeleton`, `EmptyPanel` avec l'action suivante) et la règle 14 pour toute action à
+    conséquence.
+    - *Réponses proposées* (Base de connaissances, onglet `?tab=suggestions`, `knowledge/SuggestionList.tsx`) :
+      une carte par question sans réponse, avec la réponse écrite par le conseiller ; l'administrateur corrige,
+      range et valide ou refuse, les autres rôles lisent. Le nombre en attente est une pastille sur l'onglet.
+    - *Consignes maison* (Paramètres, `settings/HouseRules.tsx`) : les règles absolues de l'agent sont rappelées en
+      lecture au-dessus des champs, pour dire qu'aucune consigne ne les lève ; compteur de caractères sous chaque
+      champ ; enregistrement à part de la barre commune (comme le bandeau, règle 31), Toast avec le numéro de
+      version ; les versions précédentes dans leur propre zone, d'où une version se reprend.
+    - *Autonomie de l'agent* (campagne, `campaign/CampaignAgentModes.tsx`) : un choix par type de message (premiers
+      contacts, réponses, relances), « Réglage général (…) » par défaut. Passer un type en **Automatique, sans
+      validation** passe par un `ConfirmDialog` qui dit que les messages partiront sans relecture.
+    - *Relances prévues* (`followups/FollowUps.tsx`) : la prochaine relance s'affiche sur la conversation et la
+      fiche, avec l'heure réelle de départ ; **Décaler** (menu) et **Annuler** (`ConfirmDialog`).
+    - *Régénérer un brouillon* (`todo/DraftPanel.tsx`) : `ConfirmDialog` avec une consigne facultative et des
+      consignes rapides (puces) ; la nouvelle version rappelle la consigne utilisée. Une consigne ne lève jamais une
+      règle de l'agent, ce que l'écran dit.
+
+**Information en direct** (`components/agent/useAgentActivity.ts`, `shell/AgentBubble.tsx`)
+
+38. **Relire sans surcharger** : une donnée qui change sans action de l'utilisateur est relue par `usePolling`, vite
+    (2 à 3 s) seulement pendant un traitement de l'agent, lentement sinon (15 à 30 s), et jamais quand l'onglet est
+    masqué. Un changement important est annoncé poliment (`aria-live="polite"` ou Toast), jamais par un
+    `alert`. Un affichage en direct ne montre que des libellés fixes et des nombres : jamais le texte du modèle
+    ni le contenu d'un message (la trace complète reste dans « Décisions de l'agent »). Une durée qui avance
+    (« depuis 8 s ») est calculée dans le navigateur entre deux relectures, sans requête de plus.
+
+**Vocabulaire**
+
+39. **Les mêmes mots partout** (console, emails, documentation destinée aux utilisateurs) :
+    - **l’agent** pour le système qui lit, rédige et décide, jamais « l'assistant », « le bot » ni « le robot » ;
+      **Agent IA** seulement comme auteur d'un message dans un fil (« Agent IA · validé par un conseiller ») ; la
+      **mention IA** pour la phrase ajoutée sous les emails.
+    - **conseiller** pour la personne qui valide (jamais « commercial » ni « opérateur »), **prospect** pour la
+      personne contactée, **brouillon** pour un message de l'agent pas encore validé, **transfert** quand l'agent
+      passe la main, **relance** pour un message à un prospect resté sans réponse.
+    - Modes : **Assisté** (« À valider par un conseiller »), **Automatique** (« sans validation »), **Arrêté**.
+    - Typographie : apostrophe courbe (’) dans tout texte visible ou lu (libellés, `aria-label`, titres) ; l'apostrophe
+      droite reste réservée au code et aux commentaires.
+
+**Données fictives**
+
+40. **Toujours marquées** : une personne, un document ou un échange fictif (adresse `@demo.example.com`, document
+    `is_demo`) porte la pastille **Fictif** (`DemoBadge`, `DemoChip`, famille « marque » de la règle 10) partout où
+    il apparaît : listes et tableaux (prospects, conversations, file « À traiter », rendez-vous, documents), en-tête
+    de fiche, et aussi dans les résumés (Aujourd'hui, « En cours maintenant » de la page Agent, tableau de bord).
+    Le Simulateur et l'Évaluation, outils de test, l'annoncent en plus en `Alert` ou en puce dans la barre du haut
+    (règle 34). Une capture ou une vidéo de démonstration ne montre que des données fictives ou celles de la
+    personne qui la tourne.
 
 **Vérification** : chaque nouvel état a son test Playwright et son audit axe (WCAG 2.2 A et AA, aucune violation grave ou critique ; sur les écrans des captures de référence, aucune violation modérée ni écart aux bonnes pratiques axe), et
 le parcours est capturé avant / après.

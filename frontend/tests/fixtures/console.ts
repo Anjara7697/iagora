@@ -243,13 +243,58 @@ const members = [
 const page = (items: unknown[], limit: number, offset = 0) => ({ items, total: items.length, limit, offset });
 
 /** Réponse de l'API simulée pour une requête GET, ou `undefined` si rien n'est prévu. */
+const followUps = [
+  {
+    id: 1,
+    prospect_id: 2,
+    prospect_name: "Ahmed Belkacem",
+    channel: "email",
+    scheduled_at: "2026-11-20T09:00:00Z",
+    expected_at: "2026-11-20T09:00:00Z",
+    reason: "Relance J+7",
+  },
+];
+
 function respond(path: string, query: URLSearchParams): unknown {
   const limit = Number(query.get("limit") ?? 50);
+  // Relances prévues d'un prospect : aucune dans ce jeu (leur carte a ses propres tests, follow-ups.spec.ts).
+  if (/^\/prospects\/\d+\/follow-ups$/.test(path)) return [];
+  // Autonomie de l'agent par campagne (D-51) : la campagne suit le réglage général.
+  if (/^\/campaigns\/\d+\/agent-modes$/.test(path))
+    return {
+      campaign_id: Number(path.split("/")[2]),
+      overrides: { first_contact: null, reply: null, follow_up: null },
+      effective: { first_contact: "assisted", reply: "assisted", follow_up: "assisted" },
+      global_mode: "assisted",
+      auto_allowed: true,
+      updated_by: null,
+      updated_at: null,
+    };
   switch (path) {
     case "/auth/me":
       return advisor;
+    case "/follow-ups":
+      return page(followUps, limit);
     case "/agent/mode":
       return { mode: "assisted" };
+    case "/agent/activity":
+      return [];
+    case "/settings/llm-prices":
+      return { prices: { "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 } }, updated_by: 1, updated_at: "2026-11-13T10:00:00Z" };
+    case "/analytics/llm-usage":
+      return {
+        days: 90, runs: 40, replies: 30, calls: 80, failed: 1, without_tokens: 0, input_tokens: 120000, output_tokens: 9000,
+        cost: 0.0156, cost_per_reply: 0.00052, per_day: [],
+        models: [{ model: "gemini-3.5-flash-lite", calls: 80, failed: 1, input_tokens: 120000, output_tokens: 9000, without_tokens: 0, priced: true, cost: 0.0156 }],
+      };
+    case "/agent/background":
+      return {
+        email: { enabled: true, phase: null, last_run_at: "2026-11-13T11:59:00Z", next_run_at: "2026-11-13T12:00:00Z", failed: false },
+        outbox: { waiting: 0, sending: 0 },
+        follow_ups: { running: 0, started_at: null },
+      };
+    case "/conversations/c1/agent-activity":
+      return null;
     case "/dashboard/summary":
       return {
         agent_mode: "assisted",
@@ -321,6 +366,8 @@ function respond(path: string, query: URLSearchParams): unknown {
       return conversationSummary;
     case "/prospects":
       return query.get("pending_campaign") ? page([], limit) : page(prospects.slice(0, limit), limit);
+    case "/duplicates":
+      return page([], limit);
     case "/prospects/1":
       return prospect;
     case "/prospects/1/conversation":

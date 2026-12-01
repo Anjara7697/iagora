@@ -53,6 +53,8 @@ function Import() {
   const [consent, setConsent] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Aperçu ou import en cours : indicateur dans son seul bouton (règle 9). */
+  const [sending, setSending] = useState<"preview" | "import" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Après l'import dans une campagne : ses premiers contacts se préparent ici, sans changer d'écran.
@@ -78,6 +80,7 @@ function Import() {
       return;
     }
     setBusy(true);
+    setSending(dryRun ? "preview" : "import");
     setError(null);
     const form = new FormData();
     form.append("file", file);
@@ -98,6 +101,7 @@ function Import() {
       setError(e instanceof ApiError ? e.message : "Échec");
     } finally {
       setBusy(false);
+      setSending(null);
     }
   }
 
@@ -194,17 +198,18 @@ function Import() {
           }
         />
         <ActionsBar className="border-t border-separator pt-4">
-          <Btn variant="outline" onClick={() => send(true)} disabled={busy || !file}>
-            <Eye className="size-4" aria-hidden="true" />
+          <Btn variant="outline" onClick={() => send(true)} disabled={busy || !file} pending={sending === "preview"}>
+            {sending !== "preview" && <Eye className="size-4" aria-hidden="true" />}
             Aperçu
           </Btn>
           <Btn
             variant="primary"
             onClick={() => send(false)}
             disabled={busy || !file || !report?.dry_run}
+            pending={sending === "import"}
             aria-describedby={report?.dry_run ? undefined : "import-hint"}
           >
-            <Upload className="size-4" aria-hidden="true" />
+            {sending !== "import" && <Upload className="size-4" aria-hidden="true" />}
             Importer
           </Btn>
           {!report?.dry_run && (

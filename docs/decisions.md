@@ -497,3 +497,308 @@ règlent par campagne (D-39), et l'agent décide quand les utiliser.
 
 **Suite.** Mesurer le premier contact avec la brochure ; retirer une pièce jointe depuis le brouillon si le besoin
 apparaît.
+
+## D-43 — Recherche documentaire avec le contexte du prospect
+
+**Contexte.** La recherche (RAG) n'utilisait que le dernier message du prospect. Une question de suivi très courte
+(« et le prix ? ») n'a pas de sens seule : rien n'était trouvé et l'agent transférait au conseiller à tort.
+
+**Décision.**
+- Quand le prospect pose une question de moins de six mots, la requête de recherche est complétée par ses deux
+  messages précédents. Une question plus longue est cherchée seule.
+- Sans appel supplémentaire au modèle : règle déterministe (`policy.retrieval_query`), donc sans coût ni latence en plus.
+- Seuls les messages du prospect sont ajoutés : ce que l'agent a écrit n'est pas une source. Le seuil de pertinence et
+  les garde-fous (D-34, NF-10) ne changent pas.
+
+**Suite.** Mesurer l'effet avec `eval-conversations` sur des questions de suivi ; une réécriture de la requête par le
+modèle reste possible si la règle ne suffit pas.
+
+## D-44 — Prospects simulés par un second modèle (`eval-simulation`)
+
+**Contexte.** `eval-conversations` rejoue des messages écrits d'avance : le prospect dit toujours la même chose et la
+mesure ne montre ni la variation du modèle ni l'imprévu (limite écrite dans le mémoire : un passage par mesure, des
+messages de prospect écrits d'avance). D-35 prévoyait ces prospects simulés comme suite de l'évaluation.
+
+**Décision.**
+- Un second modèle joue le prospect à partir d'un profil (objectif, style, ce qu'il sait de lui, messages au plus),
+  six profils au départ ; il met fin à la conversation par `[FIN]` ; plafond de 12 messages.
+- Les mesures sont celles de `eval-conversations` (mêmes fonctions, mêmes rapports) : les chiffres restent comparables.
+  Plusieurs passages par profil (`--passes`) pour mesurer la variation.
+- Le prospect simulé ne connaît pas la formation : il ne peut ni inventer ni affirmer un fait (NF-10) ; seul l'agent
+  répond, avec ses sources.
+- Hors ligne, le prospect rejoue un script et l'agent utilise le faux modèle (tests et CI sans réseau). Données
+  fictives uniquement (`evalsim.*@demo.example.com`), outil refusé en production.
+- Même modèle pour l'agent et le prospect pour l'instant ; choisir un modèle différent pour le prospect reste possible.
+
+**Suite.** Afficher la suite dans la page Évaluation (indicateurs normalisés, comparaison des passages) ; mesurer
+l'agent corrigé avec plusieurs passages par profil.
+
+## D-45 — Prospects simulés dans la page Évaluation
+
+**Contexte.** `eval-simulation` (D-44) n'existait qu'en ligne de commande ; D-35 prévoyait de la brancher sur la page
+Évaluation « comme une suite supplémentaire ».
+
+**Décision.**
+- Une quatrième suite, **Prospects simulés**, avec les mêmes passages, le même historique, la même comparaison et la
+  même évolution que les autres. Ses indicateurs sont ceux des conversations (mêmes mesures, D-44) : les passages
+  restent comparables.
+- Réglages : profils joués, passages par profil (1 à 5), faux ou vrai modèle, vraie recherche, pause, nettoyage.
+  L'estimation de quota compte trois appels par message : lecture, rédaction, et le prospect simulé.
+- Un rapport `--json` de `eval-simulation` s'importe comme une simulation (`meta.suite`), pas comme des conversations.
+- Mêmes garde-fous que la page : administrateurs seulement, refusée en production, un seul passage à la fois,
+  prospects fictifs `@demo.example.com`.
+
+**Suite.** Mesurer l'agent avec plusieurs passages par profil ; un indicateur de variation entre passages, si la
+comparaison des moyennes ne suffit pas.
+
+## D-46 — Brochure fictive dans le parcours guidé du simulateur
+
+**Contexte.** Les documents de campagne (D-42) étaient testés, mais le parcours guidé ne montrait pas la brochure :
+le prospect fictif n'était rattaché à aucune campagne qui en porte une, et la boîte du prospect n'affichait pas les
+pièces jointes.
+
+**Décision.**
+- Le parcours guidé utilise sa propre campagne « [DÉMO] Parcours guidé », qui porte une **brochure fictive**
+  (PDF généré dans le code, aucun fichier réel : D-28). Les scénarios de recette et les évaluations gardent leur campagne,
+  sans brochure : leurs mesures ne changent pas.
+- Une sixième suggestion, « Pouvez-vous m'envoyer la brochure du programme ? », après la qualification.
+- La vue du prospect (`/exchange`, `/report`) indique le nom du document joint, jamais son contenu ; la console l'affiche
+  sous le message (« Pièce jointe : … »). Le texte du message ne porte plus la ligne « Pièce jointe : ».
+- La remise à zéro de la démonstration supprime aussi les documents des campagnes de démonstration.
+
+**Suite.** Mesurer, avec le vrai modèle, si l'agent joint la brochure à bon escient (seulement quand elle répond au besoin).
+
+## D-47 — Rappel la veille du rendez-vous et invitation Google du prospect
+
+**Contexte.** Après la réservation, le prospect ne recevait que le lien dans la réponse de l'agent : aucun rappel,
+et l'événement Google était créé sans invité (`sendUpdates=none`).
+
+**Décision** (responsable du projet, 25/11/2026).
+- **Un seul rappel, environ 24 h avant**, sur la conversation ouverte du prospect. Texte écrit par le code (date,
+  heure, fuseau, lien), sans contenu commercial : il part sans validation, même en mode assisté (comme l'accusé de
+  transfert). Mêmes garde-fous que les relances : mode manuel, fenêtre d'envoi, désinscription, prospects fictifs.
+  Pas de rappel pour un rendez-vous réservé moins de 24 h avant (la confirmation vient de partir).
+- **Invitation Google** du prospect quand l'agenda est connecté par OAuth ; Google envoie l'invitation depuis
+  l'agenda du conseiller. Le compte de service reste sans invité (délégation de domaine nécessaire).
+- Rappels réclamés dans MongoDB (`appointment_reminders`) : pas de migration, pas de doublon entre instances.
+
+**Suite.** Un second rappel (1 h avant) si les absences restent fréquentes ; synchroniser les annulations faites
+dans Google pour ne pas rappeler un rendez-vous annulé hors d'IAGORA.
+
+## D-48 — Relances prévues visibles, annulables et décalables
+
+**Contexte.** L'agent programmait des relances (`follow_ups`) qu'aucun écran ne montrait en détail : seule une liste
+de cinq, sans action, figurait sur Aujourd'hui. Un conseiller ne pouvait ni arrêter ni repousser une relance.
+
+**Décision** (responsable du projet, 25/11/2026).
+- « Prochaine relance : lundi 16 novembre à 10 h » sur la conversation et la fiche prospect ; liste complète,
+  5 par 5, sur Aujourd'hui. L'heure montrée est celle du **départ prévu** (`expected_at`) : une relance programmée
+  hors des heures d'envoi part à leur ouverture, et l'heure demandée est rappelée.
+- **Annuler** arrête cette relance seulement : si l'agent écrit de nouveau au prospect, il pourra en programmer une
+  autre. Le motif garde « annulée par <utilisateur> ».
+- **Décaler** : 1 jour, 3 jours, une semaine, ou une date et une heure au choix (dans le futur, 90 jours au plus).
+  Les garde-fous d'exécution restent appliqués à la nouvelle heure.
+- Une relance déjà partie ou annulée entre l'affichage et le clic répond 409 : rien n'est prétendu arrêté.
+- API : `GET /follow-ups`, `GET /prospects/{id}/follow-ups`, `POST /follow-ups/{id}/cancel`,
+  `POST /follow-ups/{id}/reschedule`. Conseillers et administrateurs agissent, l'observateur consulte ; périmètre D-23.
+
+**Suite.** « Ne plus relancer ce prospect » (réglage par prospect, migration) si le besoin apparaît.
+
+## D-49 — Alertes du conseiller hors de la console (email immédiat + récapitulatif)
+
+**Contexte.** Une escalade ou un prospect devenu chaud n'apparaissait que dans la console (À traiter, Aujourd'hui) :
+un conseiller qui ne l'ouvrait pas l'apprenait tard.
+
+**Décision** (responsable du projet, 25/11/2026) : **email immédiat pour les urgences, récapitulatif pour le reste.**
+- **Urgent** (email dans les 5 minutes, à toute heure) : transfert pour situation sensible ou demande sur les données
+  personnelles, transfert d'un prospect très chaud, prospect qui devient très chaud.
+- **Récapitulatif** (un email par destinataire, jours ouvrés, à partir de 8 h par défaut, fuseau de l'agenda) : les autres
+  transferts (lacune, incident, inscription, demande de conseiller…) et les prospects devenus chauds, **encore
+  d'actualité** : un transfert déjà repris ou un prospect redescendu n'y figure plus.
+- **Destinataires** : le conseiller affecté au prospect, à défaut le responsable de la campagne, à défaut les
+  administrateurs. Le conseiller qui a lui-même relevé le score n'est pas prévenu de son geste.
+- **Désabonnement** : chacun coupe ses alertes dans Mon compte ; l'administrateur les coupe pour tous dans Paramètres
+  (Agent et relances), où se règlent aussi l'heure du récapitulatif et l'adresse de la console (liens).
+- **Contenu** écrit par le code : motif, prénom et initiale, campagne, niveau, lien vers la fiche. Jamais le message
+  du prospect ni le résumé du modèle. Rien pour un prospect fictif (`@demo.example.com`) ; le bac à sable email
+  s'applique aussi aux conseillers.
+- **Fonctionnement** : la boucle des relances repère les transferts et les variations du score total qui franchissent
+  un seuil, et enregistre chaque alerte une fois (`advisor_alerts`, identifiant unique). Rien d'antérieur à la première
+  activation n'est envoyé. Envoi par la boîte email de l'agent, seulement si son envoi est activé ; sinon les alertes
+  attendent, 3 jours au plus. Elles sont effacées avec la fiche du prospect (droit à l'effacement).
+- Un prospect qui atteint « chaud » ou « très chaud » n'est signalé qu'une fois par niveau et par campagne.
+
+**Suite.** Autres canaux (Slack, Teams, SMS) si le besoin apparaît.
+
+## D-50 — Apprendre des questions sans réponse
+
+**Contexte.** Une question absente de la base est transférée au conseiller (`question_hors_base`), qui répond au
+prospect ; mais la réponse n'était pas réutilisée : la même question repartait en transfert au prospect suivant.
+
+**Décision** (responsable du projet, 25/11/2026).
+- Sur la demande « Réponses à compléter », **Ajouter à la base** : le conseiller propose la question (reformulée) et
+  la réponse, pré-remplies depuis la conversation, avec le programme du prospect.
+- **Validation par un administrateur** obligatoire (correction possible, ou refus avec motif) ; un administrateur
+  qui ajoute la réponse lui-même la valide en même temps.
+- **Une FAQ par programme** : la réponse validée devient une section du document « Questions des prospects » de son
+  programme, ou du document commun. Même intitulé : la section est remplacée.
+- La fiche de transfert porte désormais le programme (`target_code`) du prospect.
+
+**Suite.** Regrouper les questions proches avant de proposer (plusieurs prospects, même lacune) ; montrer combien de
+transferts une réponse a évités.
+
+
+## D-51 — Autonomie de l'agent par campagne et par type de message
+
+**Contexte.** L'agent n'avait qu'un réglage global (assisté, automatique ou arrêté) : impossible de laisser partir
+seules les relances d'une campagne rodée tout en relisant chaque premier contact d'une campagne nouvelle, ou d'arrêter
+l'agent sur une seule campagne sensible.
+
+**Décision** (responsable du projet, 25/11/2026).
+- Sur chaque campagne (onglet Réglages, administrateurs), un réglage pour **les premiers contacts, les réponses et les
+  relances** : réglage général (défaut), à valider, automatique, ou arrêté sur cette campagne.
+- **L'arrêt d'urgence général prime toujours** ; les réglages de campagne sont gardés et s'appliquent à la reprise.
+- **Le mode automatique reste refusé en production** pendant le pilote (D-16), même réglé sur une campagne : il y
+  retombe sur « à valider » et n'est pas proposé à l'écran.
+- La campagne d'un message est celle du dernier rattachement du prospect. Les textes fixes (accusé de transfert,
+  rappel de rendez-vous) ne suivent que le réglage général.
+- Campagne arrêtée : les réponses attendent dans la file (« En attente : l'agent est arrêté sur la campagne »), les
+  relances restent programmées, les emails déjà validés restent en attente ; tout repart à la reprise. Une campagne
+  repassée en validation remet en brouillon ses anciens messages automatiques non envoyés.
+- Stockage : collection MongoDB `campaign_agent_modes` (pas de migration). API `GET/PUT /campaigns/{id}/agent-modes`.
+
+**Suite.** Afficher le réglage de chaque campagne sur l'écran Agent ; un réglage par source si le besoin apparaît.
+
+## D-52 — Fiche de campagne donnée à l'agent
+
+**Contexte.** Une campagne ne portait aucune information propre : l'agent ne recevait que son nom, ses liens et la
+liste de ses documents, et ne citait que la base de connaissances, filtrée par programme. Deux campagnes sur le même
+programme (rentrée de janvier, webinaire de mars) faisaient écrire la même chose, sans date limite ni offre.
+
+**Décision** (responsable du projet, 25/11/2026 : « fiche campagne dans le prompt », plutôt que des documents de base
+de connaissances par campagne).
+- Sur chaque campagne (onglet Réglages, administrateurs), une **fiche** de quatre champs : offre et message clé
+  (800 caractères), dates importantes (600), conditions particulières (800), à ne pas dire (600).
+- Offre, dates et conditions sont **des faits validés** : donnés à l'agent à chaque message, ils **l'emportent sur la
+  base de connaissances** en cas de désaccord et justifient un prix, une date ou une condition au contrôle après coup
+  (NF-10). « À ne pas dire » est une consigne, jamais une source.
+- Une question sans extrait de la base n'est plus transférée d'office quand la fiche contient des faits **et que la
+  question en relève** (date, prix, frais, places, conditions, inscription, ou un mot de la fiche) : le modèle répond
+  avec la fiche ou signale lui-même la question sans réponse. Toute autre question sans extrait (logement, débouchés…)
+  reste transférée par le code (correctif de l'audit I3, 26/11/2026).
+- **Après la date de fin de la campagne**, la fiche n'est plus donnée à l'agent. Le jour de fin est inclus, en heure de
+  Paris (correctif de l'audit I2, 26/11/2026). La date du jour lui est donnée pour ne
+  jamais présenter une date passée comme à venir.
+- Stockage : colonne JSON `campaigns.brief` (migration 0018), champ `brief` de `PATCH /campaigns/{id}`.
+
+**Suite.** Des documents de base de connaissances rattachés à une campagne, si une campagne a besoin de contenus longs
+(règlement, programme d'un événement).
+
+## D-53 — Consignes maison modifiables par l'administrateur
+
+**Contexte.** Le ton et les règles de style de l'agent étaient écrits dans le code (`prompts.RULES`) : changer une
+formule ou bannir une expression demandait un développeur. Les motifs de refus des brouillons étaient seulement
+comptés dans Pilotage, sans moyen d'en faire une règle.
+
+**Décision** (responsable du projet, 25/11/2026 : « Style + formules interdites »).
+- Dans Paramètres, section **Consignes maison** (administrateurs) : un texte libre (ton, règles de style, formules à
+  privilégier, une consigne par ligne, 2 000 caractères) et une liste d'**expressions interdites** (30 au plus,
+  80 caractères chacune).
+- Les consignes sont données à l'agent **après ses règles absolues**, qui priment toujours : vouvoiement, une question
+  au plus, pas de rendez-vous proposé par le modèle, transparence sur l'IA, faits seulement tirés des sources. Elles
+  ne sont **jamais une source** : un prix ou une date écrit dans les consignes ne justifie rien au contrôle NF-10.
+- Les expressions interdites sont **vérifiées par le code** dans chaque message rédigé (sans accents, majuscules ni
+  différence d'apostrophe, en mots entiers) : un nouvel essai est demandé, puis le message est transféré au conseiller
+  (`reponse_non_verifiable`) si l'expression revient. Elles s'appliquent aussi aux régénérations avec consigne.
+- Chaque enregistrement crée une **version** numérotée (les 20 dernières sont gardées, `house_rules_history`) ; la
+  version utilisée est enregistrée dans la trace de chaque exécution (`house_rules_version`, 0 : aucune). L'écran
+  affiche les motifs de refus des 30 derniers jours pour aider à écrire les consignes.
+- Stockage : document `house_rules` de la collection Mongo `settings` (pas de migration) ; API
+  `GET/PUT /settings/house-rules` et `GET /settings/house-rules/history`.
+
+## D-54 — L'activité de l'agent visible sur tous les écrans
+
+**Contexte.** Le journal en direct de l'agent n'était visible que dans une conversation ouverte, la liste des
+conversations et la page Agent. Ailleurs, le conseiller ne savait pas que l'agent travaillait, ni qu'un brouillon
+venait d'arriver : le compteur « à traiter » n'était relu qu'au changement d'écran.
+
+**Décision** (responsable du projet, 01/12/2026 : « fais les trois dans une PR »).
+- Barre du haut : indicateur « L’agent travaille sur N conversations » (traitement en cours, en file, nouvel essai,
+  regroupement des emails), lien vers la page Agent ; masqué quand rien n'est en cours. Il s'appuie sur
+  `GET /agent/activity` existant (périmètre de l'utilisateur), relu toutes les 3 s pendant un traitement, 15 s sinon.
+- Message dans la console quand la file « À traiter » grandit, avec un bouton vers la file. Le compteur est relu à la
+  fin d'un traitement (une conversation qui sort de la liste) et toutes les 30 s, onglet visible seulement.
+- Lien « Pourquoi ce choix ? » depuis l'étape « Choix de la suite » du journal, et lien vers « Décisions de
+  l'agent » à la fin d'un traitement.
+- Aucun changement du serveur ni de l'API ; relecture périodique conservée (pas de canal poussé) à cette échelle.
+
+## D-55 — Bulle de l'agent et retours visuels
+
+**Contexte.** Après D-54, une action longue (régénérer un brouillon, lancer l'agent, importer, enregistrer) ne
+montrait qu'un bouton grisé ; une régénération annonçait « reviendra dans la file » alors que la nouvelle version était
+déjà prête ; l'état d'envoi d'un message validé ne bougeait qu'avec « Actualiser ».
+
+**Décision** (responsable du projet, 01/12/2026, après un inventaire des parcours).
+- **Bulle de l'agent** en bas à gauche, sur toutes les pages, seulement quand l'agent agit ; elle **remplace**
+  l'indicateur de la barre du haut de D-54. Trois points « l'agent écrit », « Terminé » quelques secondes, panneau
+  avec chaque conversation et son étape.
+- **Régénération visible** : brouillon estompé et étape en direct pendant la réécriture ; la nouvelle version s'ouvre
+  dans la file, marquée et surlignée ; si l'agent passe la main, le message le dit.
+- **Indicateur dans les boutons** (`Btn pending`) pour les actions principales qui attendent le serveur.
+- **Envoi suivi** : dans « Traités », relecture toutes les 3 s tant que l'envoi n'est pas fini, coche à « Envoyée ».
+- **Surlignage** d'un élément arrivé dans « À traiter » ou d'une conversation nouvelle ou mise à jour.
+- Règle 9 élargie en conséquence (une seconde au plus, rien de décoratif, tout coupé quand l'utilisateur demande
+  moins de mouvement). À suivre : tâches de fond (relève, envoi, relances) dans la bulle, côté serveur.
+
+## D-56 — Tâches de fond dans la bulle de l'agent
+
+**Contexte.** La bulle (D-55) ne montrait que les traitements de l'agent par conversation. La relève de la boîte
+email, l'envoi des messages validés et les relances programmées tournaient sans trace visible : un conseiller ne
+savait ni quand la boîte avait été relevée, ni qu'un envoi était en cours.
+
+**Décision** (responsable du projet, 01/12/2026 : « fais la PR 2 pour les tâches de fond »).
+- Chaque passage écrit son état dans la collection Mongo `background_activity` (un document par tâche : `email`,
+  `follow_ups`) au début et à la fin, en best effort : une écriture ratée n'arrête jamais la tâche ; un passage
+  interrompu n'est plus montré en cours après 5 minutes.
+- `GET /agent/background`, pour tous les rôles : phase de la boîte (réception, envoi), dernier et prochain passage,
+  échec du dernier passage (sans détail), messages validés en attente ou en cours d'envoi, relances en cours.
+  Nombres seulement, sans nom, destinataire ni contenu. **Périmètre** (responsable du projet : « le conseiller ne
+  verra que les siens ») : les messages en attente et les relances en cours d'un conseiller ne comptent que ses
+  prospects (SEC-006) ; l'administrateur et l'observateur voient toute l'équipe, comme ailleurs. La boîte email,
+  celle de l'école, reste commune (relève, prochain passage, échec sans détail) ; le détail d'un échec reste dans
+  Intégrations (administrateur).
+- Bulle : visible pendant un envoi, des relances ou après un échec de la boîte ; section « Tâches de fond » dans
+  le panneau. Pas de migration (MongoDB).
+
+## D-57 — Retours visuels, suite : Simulateur, premiers contacts, derniers boutons
+
+**Contexte.** Fin de l'inventaire des retours visuels (D-55) : trois points restaient sans retour pendant l'attente.
+
+**Décision** (responsable du projet, 01/12/2026).
+- **Simulateur** (libre et guidé) : bulle « L’agent écrit » avec les trois points et l'étape en direct dans le fil,
+  le temps que l'agent rédige (`AgentTyping`).
+- **Premiers contacts** : progression lue sur `in_progress` (déjà fourni par `GET /campaigns/{id}/first-contacts`),
+  relue toutes les 3 s pendant la préparation ; barre et compte « N / M préparés » pour un lot lancé depuis l'écran,
+  puis « prêts dans À traiter » et relecture de la file. Aucun changement du serveur.
+- **Indicateur d'attente** (`Btn pending`) sur les actions principales restantes : réglages et fiche de campagne,
+  création de campagne et de source, documents, équipe, envoi dans une conversation et dans le Simulateur,
+  connexion de l'agenda et de Zoom, test du modèle, aperçu des emails, étape et inscription d'un prospect. Un bouton
+  dont l'état « occupé » est partagé avec d'autres actions ne tourne que pour la sienne.
+
+## D-58 — Consommation et coût du modèle
+
+**Contexte.** Chaque exécution de l'agent garde ses appels au modèle (`llm_calls`, AUDIT-AI-004), mais sans écran qui
+les additionne ni prix : impossible de dire combien coûte l'agent. L'analyse du message (sortie structurée) ne
+remontait pas ses jetons.
+
+**Décision** (responsable du projet, 01/12/2026 : « pouvoir savoir combien l'agent coûte » ; résumé sur la page
+Agent et détail dans Analyses ; prix saisis dans Paramètres).
+- Jetons de l'analyse du message récupérés (`with_structured_output(include_raw=True)`, réponse brute) ; une erreur
+  d'analyse est levée comme avant.
+- `GET /analytics/llm-usage?days=7|30|90` (administrateur) : traitements, réponses rédigées, appels, échecs, appels
+  sans jetons renvoyés, jetons en entrée et en sortie, par modèle et par jour, coût estimé et coût moyen par réponse.
+  Prospects fictifs exclus.
+- Prix : document `llm_prices` de la collection `settings`, `GET/PUT /settings/llm-prices` (administrateur), en euros
+  par million de jetons. **Aucun tarif dans le code** : sans prix, « prix non renseigné » et total « — ».
+- Hors périmètre : la recherche documentaire (embeddings, non mesurés par l'agent) et les outils
+  d'évaluation, qui ne passent pas par les exécutions de l'agent. Pas de migration.

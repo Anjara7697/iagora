@@ -99,7 +99,7 @@ export default function ProspectOverview({
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <Panel label="Profil collecté" title="Profil collecté">
           {Object.keys(p.profile).length === 0 ? (
-            <EmptyText>Rien de collecté pour l&apos;instant.</EmptyText>
+            <EmptyText>Rien de collecté pour l’instant.</EmptyText>
           ) : (
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {Object.entries(p.profile).map(([k, v]) => (
@@ -121,7 +121,7 @@ export default function ProspectOverview({
               ["Créé le", formatDate(p.created_at)],
               ["Canal de l’échange", conv ? label(CHANNELS, conv.channel) : "Non renseigné"],
             ].map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[140px_minmax(0,1fr)] gap-3">
+              <div key={k} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-3">
                 <dt className="type-body-sm text-muted">{k}</dt>
                 <dd className="type-body break-words text-foreground">{v}</dd>
               </div>

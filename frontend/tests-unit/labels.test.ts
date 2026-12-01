@@ -32,11 +32,11 @@ describe("libellés", () => {
 
   test("relativeTime : minutes, heures, jours", () => {
     const now = Date.parse("2026-11-13T12:00:00Z");
-    assert.equal(relativeTime("2026-11-13T11:59:50Z", now), "à l'instant");
+    assert.equal(relativeTime("2026-11-13T11:59:50Z", now), "à l’instant");
     assert.equal(relativeTime("2026-11-13T11:15:00Z", now), "il y a 45 min");
     assert.equal(relativeTime("2026-11-13T10:00:00Z", now), "il y a 2 h");
     assert.equal(relativeTime("2026-11-10T12:00:00Z", now), "il y a 3 j");
-    assert.equal(relativeTime("2026-11-13T13:00:00Z", now), "à l'instant", "une date future ne donne pas de durée négative");
+    assert.equal(relativeTime("2026-11-13T13:00:00Z", now), "à l’instant", "une date future ne donne pas de durée négative");
     assert.equal(relativeTime(null, now), "-");
   });
 });

@@ -116,7 +116,7 @@ export function MyCalendar() {
           )}
           <ActionsBar>
             {status.last_error && (
-              <Btn variant="primary" onClick={connect} disabled={busy}>
+              <Btn variant="primary" onClick={connect} disabled={busy} pending={busy}>
                 Reconnecter mon agenda Google
               </Btn>
             )}
@@ -132,7 +132,7 @@ export function MyCalendar() {
             Connectez votre Google Agenda pour que l’agent propose vos créneaux
             réellement libres et y réserve les rendez-vous.
           </p>
-          <Btn variant="primary" onClick={connect} disabled={busy}>
+          <Btn variant="primary" onClick={connect} disabled={busy} pending={busy}>
             Connecter mon agenda Google
           </Btn>
         </>

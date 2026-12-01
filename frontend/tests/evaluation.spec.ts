@@ -73,12 +73,21 @@ const CATALOG = {
         { id: "sans_redemande", title: "Sans redemande", turns: 3, live_only: false },
       ],
     },
+    {
+      key: "simulation",
+      label: "Prospects simulés",
+      items: [
+        { id: "etudiant_m1_hesitant", title: "Étudiant en M1, hésitant", turns: 6 },
+        { id: "presse_rendez_vous", title: "Prospect pressé", turns: 5 },
+      ],
+    },
     { key: "kb", label: "Base de connaissances", items: [{ id: "0", title: "Durée ?", group: "ebihar_students" }] },
   ],
   model: { available: true, name: "gemini/gemini-3.1-flash-lite" },
   embeddings: { available: true, name: "gemini/gemini-embedding-001" },
   rag_min_score: 0.6,
   llm_calls_per_turn: 2,
+  simulation_calls_per_turn: 3,
   running: null,
 };
 
@@ -183,7 +192,22 @@ test("lancer avec le vrai modèle demande une confirmation qui annonce les appel
   await expect(page).toHaveURL(new RegExp(`/evaluation/${NEW}$`));
   expect(calls.posts[0].body).toMatchObject({ suite: "conversations", label: "Mesure D-34", live: true, pause: 4, ids: [], cleanup: true });
   await expect(page.getByText("1 sur 2 joués, 1 conformes.")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Avancement du passage" })).toHaveAttribute("aria-valuetext", /^50\s%$/);
   await expect(page.getByRole("button", { name: "Annuler le passage" })).toBeVisible();
+});
+
+test("prospects simulés : passages par profil et appels annoncés (un de plus par message)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=launch");
+  await page.getByRole("tab", { name: "Prospects simulés" }).click();
+  await page.getByLabel("Nom du passage").fill("Simulation D-44");
+  await page.getByLabel("Passages par profil").fill("2");
+  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
+  await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
+  // (6 + 5) messages au plus × 2 passages × 3 appels (le prospect simulé en ajoute un).
+  await expect(page.getByRole("alertdialog")).toContainText("2 éléments, environ 66 appels");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Lancer" }).click();
+  expect(calls.posts[0].body).toMatchObject({ suite: "simulation", label: "Simulation D-44", live: true, passes: 2, ids: [] });
 });
 
 test("détail d’un passage : indicateurs, puis l’échange complet d’une conversation", async ({ page }) => {
@@ -220,4 +244,32 @@ test("réservée aux administrateurs", async ({ page }) => {
   await open(page);
   await expect(page.getByText("L’évaluation de l’agent est réservée aux administrateurs.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Évaluation" })).toHaveCount(0);
+});
+
+test("normalisation : un seul bouton primaire, titres hiérarchisés, audit strict sur chaque écran", async ({ page }) => {
+  await mockApi(page);
+  const primaries = () => page.getByRole("main").locator(".button--primary").filter({ visible: true });
+  await open(page);
+  for (const [tab, name] of [["history", "Historique"], ["launch", "Lancer"], ["compare", "Comparer"], ["evolution", "Évolution"]] as const) {
+    await page.goto(tab === "history" ? "/evaluation" : `/evaluation?tab=${tab}`);
+    await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.waitForLoadState("networkidle");
+    // Une seule action principale par écran ; dans Lancer, c'est le bouton du formulaire.
+    await expect(primaries()).toHaveCount(1);
+    if (tab === "launch") await expect(primaries()).toHaveText("Lancer l’évaluation");
+    await auditA11y(page, `évaluation : ${name}`, [], { strict: true });
+  }
+  // Évolution : tableau de la console, la ligne ouvre le passage.
+  await page.getByRole("row", { name: /conv-avant-2/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/evaluation/${A}$`));
+  // Détail d'un passage (servi par l'API simulée pour B) : titre, indicateurs en h2, audit strict.
+  await page.goto(`/evaluation/${B}`);
+  await expect(page.getByRole("heading", { level: 1, name: /conv-apres-1/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await auditA11y(page, "évaluation : passage", [], { strict: true });
+  // Passage introuvable : titre de page, retour à l'historique.
+  await page.goto(`/evaluation/${"e".repeat(32)}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Passage introuvable" })).toBeVisible();
+  await auditA11y(page, "évaluation : passage introuvable", [], { strict: true });
 });

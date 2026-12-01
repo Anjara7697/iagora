@@ -251,6 +251,62 @@
 }
 
 @layer components {
+  /* Retours visuels (règle 9) : courts, utiles, coupés quand l'utilisateur demande moins de mouvement (ci-dessus). */
+  /* « L'agent écrit » : trois points qui montent l'un après l'autre (`TypingDots`). */
+  .typing-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .typing-dots > span {
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: currentColor;
+    opacity: 0.35;
+    animation: typing-dot 1s ease-in-out infinite;
+  }
+  .typing-dots > span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .typing-dots > span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  /* Contenu nouveau ou mis à jour : fond de l'agent qui s'efface en une seconde, une seule fois. */
+  .flash-new {
+    animation: flash-new 1s ease-out 1;
+  }
+  /* Réussite : la coche apparaît en grandissant légèrement. */
+  .pop-in {
+    animation: pop-in 0.3s ease-out 1;
+  }
+}
+
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@keyframes flash-new {
+  from {
+    background-color: var(--agent-soft);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@layer components {
   /* Étapes portées par l’agent (« En conversation », « Qualifié »). */
   .chip--agent.chip--soft {
     background: var(--agent-soft);
@@ -276,6 +332,17 @@
      le filet du conteneur reste sur toute la largeur. */
   .tabs--secondary .tabs__tab {
     width: auto;
+  }
+  /* Un onglet ou un segment tient sur une ligne (« 30 jours », « À venir ») : faute de place, la liste défile. */
+  .tabs__tab {
+    white-space: nowrap;
+  }
+  /* Onglets d'une fiche sur mobile : ils passent à la ligne plutôt que de cacher le dernier derrière une flèche. */
+  @media (width < 40rem) {
+    .tabs--secondary .tabs__list[data-orientation="horizontal"] {
+      flex-wrap: wrap;
+      width: 100%;
+    }
   }
   /* Les alertes ont déjà un fond coloré : ni ombre ni filet. */
   .alert {

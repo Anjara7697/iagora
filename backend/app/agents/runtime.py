@@ -25,11 +25,13 @@ from app.models.enums import ConversationStatus, SenderType
 from app.schemas.agent import AgentRunResult, TraceRead
 from app.schemas.conversation import ConversationCreate
 from app.services import (
+    agent_activity,
     agent_settings,
     commercial_context,
     conversations,
     drafts,
     follow_ups,
+    house_rules,
     lease,
     runtime_settings,
 )
@@ -46,6 +48,8 @@ async def ensure_run_indexes(db: Any) -> None:
     await db[RUNS].create_index([("conversation_id", 1), ("started_at", DESCENDING)])
     await db[RUNS].create_index("event_id", sparse=True)
     await db["agent_events"].create_index([("completed", 1), ("next_attempt_at", 1)])
+    await db["agent_events"].create_index([("conversation_id", 1), ("completed", 1)])
+    await agent_activity.ensure_indexes(db)
 
 
 async def _resolve_conversation(
@@ -83,6 +87,23 @@ def _conversation_lock(conversation_id: str) -> asyncio.Lock:
         lock = asyncio.Lock()
         _locks[conversation_id] = lock
     return lock
+
+
+MAX_INBOUND_CHARS = 20_000
+
+
+def unanswered_text(messages: list[dict[str, Any]]) -> str:
+    """Messages du prospect arrivés depuis la dernière réponse (agent ou conseiller), réunis.
+
+    Plusieurs emails rapprochés reçoivent ainsi une seule réponse qui les traite tous. Un brouillon
+    en attente ne compte pas comme une réponse : il est remplacé par la nouvelle."""
+    unanswered: list[str] = []
+    for message in reversed(messages):
+        if message["role"] == SenderType.PROSPECT.value:
+            unanswered.append(message["content"])
+        elif not drafts.is_pending(message):
+            break
+    return "\n\n".join(reversed(unanswered))[-MAX_INBOUND_CHARS:]
 
 
 async def run_agent(
@@ -124,9 +145,12 @@ async def _run_agent(
     follow_up_membership_id: int | None = None,
     simulation: bool = False,
     event_id: str | None = None,
+    instruction: str | None = None,
 ) -> AgentRunResult:
     """`mode` : à fournir pour ignorer le réglage global (recette hors ligne, tests).
-    `follow_up` : relance d'un prospect resté silencieux (dernier message : celui de l'agent)."""
+    `follow_up` : relance d'un prospect resté silencieux (dernier message : celui de l'agent).
+    `instruction` : consigne d'un conseiller qui régénère un brouillon ; elle guide la rédaction
+    du message, jamais la décision ni les garde-fous."""
     started_at = datetime.now(UTC)
     doc = await _resolve_conversation(session, db, conversation_id, prospect_id, channel)
     conv_id = str(doc["_id"])
@@ -148,8 +172,7 @@ async def _run_agent(
         )
         if previous:
             return to_result(previous, str(previous["_id"]))
-    mode = mode or await agent_settings.get_mode(db)
-    if mode is AgentMode.MANUAL:
+    if (mode or await agent_settings.get_mode(db)) is AgentMode.MANUAL:
         raise ConflictError("Agent en mode manuel (arrêt d'urgence) : aucune réponse automatique")
     if doc["status"] == ConversationStatus.CLOSED.value:
         raise ConflictError("La conversation est clôturée")
@@ -157,6 +180,7 @@ async def _run_agent(
         raise ConflictError("Conversation transférée à un conseiller : l'agent n'intervient plus")
     if not await commercial_context.memberships(session, [pid]):
         raise ConflictError("Attribuer une campagne et une source avant de lancer l'agent")
+    supersede_pending = False
     if follow_up:
         await follow_ups.eligible_membership(session, pid, follow_up_membership_id)
         if not messages or drafts.is_pending(messages[-1]):
@@ -166,8 +190,8 @@ async def _run_agent(
         trigger, inbound_text = "follow_up", ""
     elif event_id is not None and inputs:
         # Un message peut arriver pendant une autre réponse : son événement reste distinct.
-        await drafts.supersede_pending(db, conv_id, "Nouvelle entrée à traiter")
-        trigger, inbound_text = "inbound_message", inputs[-1]["content"]
+        supersede_pending = True
+        trigger, inbound_text = "inbound_message", unanswered_text(messages)
     elif not messages:
         # L'agent écrit en premier : seulement à une personne qui a consenti (import coché, case de
         # formulaire, accord recueilli par un conseiller). Une personne qui écrit d'elle-même reçoit
@@ -179,12 +203,27 @@ async def _run_agent(
             )
         trigger, inbound_text = "first_contact", ""
     elif messages[-1]["role"] == SenderType.PROSPECT.value:
-        trigger, inbound_text = "inbound_message", messages[-1]["content"]
+        trigger, inbound_text = "inbound_message", unanswered_text(messages)
     elif drafts.is_pending(messages[-1]):
         raise ConflictError("Un brouillon est en attente de validation")
     else:
         raise ConflictError("Aucun message du prospect à traiter")
 
+    # Autonomie de la campagne pour ce type de message (D-51) : elle peut arrêter l'agent sur
+    # cette campagne, ou se passer de validation là où le mode automatique est permis.
+    if mode is None:
+        mode = await agent_settings.prospect_mode(
+            session, db, pid, agent_settings.kind_of_trigger(trigger)
+        )
+    if mode is AgentMode.MANUAL:
+        raise ConflictError(
+            "Agent arrêté pour ce type de message sur cette campagne : un conseiller répond"
+        )
+    if supersede_pending:
+        await drafts.supersede_pending(db, conv_id, "Nouvelle entrée à traiter")
+
+    recorder = agent_activity.ActivityRecorder(db, conv_id, pid, mode=mode, trigger=trigger)
+    rules = await house_rules.get_rules(db)
     deps = Deps(
         llm=llm,
         gateway=DbGateway(session, db),
@@ -192,6 +231,8 @@ async def _run_agent(
         calendar=calendar,
         knowledge=knowledge,
         tuning=runtime_settings.tuning(await runtime_settings.effective(db, get_settings())),
+        house_rules=rules,
+        reporter=recorder,
     )
     graph = build_workflow(deps)
     initial: SalesAgentState = {
@@ -199,6 +240,7 @@ async def _run_agent(
         "conversation_id": conv_id,
         "trigger": trigger,  # type: ignore[typeddict-item]
         "inbound_text": inbound_text,
+        "instruction": instruction,
         "trace": [],
     }
     run_doc: dict[str, Any] = {
@@ -210,13 +252,18 @@ async def _run_agent(
         "started_at": started_at,
         "llm": {"provider": llm.provider, "model": llm.model},
         "prompt_version": prompts.PROMPT_VERSION,
+        # D-53 : version des consignes maison qui ont guidé la rédaction (0 : aucune).
+        "house_rules_version": rules.version,
+        **({"instruction": instruction} if instruction else {}),
     }
     # Appels réels au modèle (dont le modèle de secours), durées et jetons (AUDIT-AI-004).
     with usage.recording() as llm_calls:
+        await recorder.begin()
         try:
             state: SalesAgentState = await graph.ainvoke(initial)
         except Exception as exc:
             logger.exception("Exécution de l'agent en erreur (prospect %s)", pid)
+            await recorder.fail()
             await db[RUNS].insert_one(
                 {**run_doc, "status": "error", "error": type(exc).__name__, "llm_calls": llm_calls}
             )
@@ -242,10 +289,27 @@ async def _run_agent(
             "total": state.get("total_score"),
             "level": state.get("interest_level"),
         },
-        "trace": [{"node": t.node, "summary": t.summary, "at": t.at} for t in trace],
+        "trace": _instruction_trace(instruction, state, started_at)
+        + [{"node": t.node, "summary": t.summary, "at": t.at} for t in trace],
     }
     inserted = await db[RUNS].insert_one(result_doc)
+    await recorder.end(result_doc["outcome"])
     return to_result(result_doc, str(inserted.inserted_id))
+
+
+def _instruction_trace(
+    instruction: str | None, state: SalesAgentState, at: datetime
+) -> list[dict[str, Any]]:
+    """Première étape de la trace quand un conseiller a régénéré avec une consigne : elle dit
+    laquelle, et si la rédaction l'a reçue (une proposition de créneaux seule, un transfert ou
+    une désinscription ne passent pas par la rédaction)."""
+    if not instruction:
+        return []
+    used = bool((state.get("reply_metadata") or {}).get("instruction"))
+    summary = f"nouvelle version demandée avec la consigne : « {instruction} »" + (
+        "" if used else " (non utilisée : aucun message rédigé par le modèle)"
+    )
+    return [{"node": "regenerate", "summary": summary, "at": at}]
 
 
 def to_result(doc: dict[str, Any], run_id: str) -> AgentRunResult:
@@ -265,6 +329,7 @@ def to_result(doc: dict[str, Any], run_id: str) -> AgentRunResult:
         llm=doc.get("llm", {}),
         trace=[TraceRead(**t) for t in doc.get("trace", [])],
         started_at=doc["started_at"],
+        instruction=doc.get("instruction"),
     )
 
 

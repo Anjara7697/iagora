@@ -16,6 +16,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { canUseSimulator } from "@/lib/access";
 import { useSession } from "@/lib/session";
+import { useNewWorkToast } from "@/lib/useNewWorkToast";
 import { useWorkQueueCount } from "@/lib/useWorkQueueCount";
 import { Button, Card, Chip, Drawer, Spinner, Tooltip } from "@heroui/react";
 import AccountMenu from "./AccountMenu";
@@ -24,6 +25,7 @@ import { visibleGroups } from "./navigation";
 import { LinkButton } from "../ds/controls";
 import { Brand } from "../ds/Brand";
 import { CommandPalette, type Command } from "../ds/CommandPalette";
+import { AgentBubble } from "./AgentBubble";
 import { ReplyDraftsProvider } from "./ReplyDrafts";
 
 const NAV_COLLAPSED_KEY = "iagora.nav.collapsed";
@@ -37,6 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, error, retry, blocked, signOut } = useSession();
   const [navOpen, setNavOpen] = useState(false);
   const waiting = useWorkQueueCount(user, pathname);
+  useNewWorkToast(waiting);
   const isLogin = pathname === "/login";
   const mustChange = !!user?.must_change_password;
 
@@ -239,6 +242,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </main>
         </div>
       </div>
+      <AgentBubble enabled={!mustChange} navWidth={collapsed ? 64 : 240} />
     </ReplyDraftsProvider>
   );
 }

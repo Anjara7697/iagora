@@ -69,6 +69,10 @@ async def test_complete_guided_journey_memory_delivery_and_booking(client, model
             "Merci pour ces précisions. Avez-vous des questions sur le master ?",
         ),
         (
+            Qualification(intent="interested"),
+            "Avec plaisir.\nPièce jointe : Brochure du programme (démonstration)",
+        ),
+        (
             Qualification(intent="question"),
             "Le Master eBIHAR de démonstration coûte 6200 euros par an.",
         ),
@@ -91,13 +95,18 @@ async def test_complete_guided_journey_memory_delivery_and_booking(client, model
     assert report["appointments"][0]["simulated"] is True
     assert "zoom.example" in report["appointments"][0]["meeting_url"]
     assert all(
-        set(m) == {"id", "role", "content", "created_at"} for m in report["exchange"]["messages"]
+        set(m) - {"attachments"} == {"id", "role", "content", "created_at"}
+        for m in report["exchange"]["messages"]
     )
     # Rejeu n8n du dernier message : ni doublon de message, ni nouveau rendez-vous.
-    again = await send(client, cid, s["guide"][-1], "turn-4")
+    again = await send(client, cid, s["guide"][-1], "turn-5")
     assert again.status_code == 200
     assert len(again.json()["appointments"]) == 1
-    assert len(again.json()["exchange"]["messages"]) == 10
+    assert len(again.json()["exchange"]["messages"]) == 12
+    # La brochure fictive est jointe à la réponse : le prospect en voit le nom, jamais le contenu.
+    mails = [m for m in again.json()["exchange"]["messages"] if m.get("attachments")]
+    assert [m["attachments"] for m in mails] == [["Brochure du programme (démonstration)"]]
+    assert "Pièce jointe" not in mails[0]["content"]  # la ligne est retirée du texte
 
 
 async def test_pending_draft_stop_and_replay(client, model):
@@ -277,3 +286,22 @@ async def test_dispatch_after_todo_approval_does_not_generate_or_approve(
     assert len(model.extract_calls) == calls
     await agent_settings.set_mode(mongo_db, AgentMode.MANUAL, None)
     assert (await client.post(f"/api/v1/simulation/{cid}/dispatch")).status_code == 200
+
+
+async def test_guided_campaign_has_its_fictitious_brief_and_weekday_slots(
+    client, model, session_factory
+):
+    """Démo de soutenance : la campagne du parcours guidé porte une fiche fictive (D-52), et les
+    créneaux fictifs ne tombent jamais un samedi ni un dimanche."""
+    from app.devtools.runner import DEMO_BRIEF, GUIDED_CAMPAIGN
+    from app.models import Campaign
+
+    await start(client)
+    async with session_factory() as s:
+        campaign = await s.scalar(select(Campaign).where(Campaign.name == GUIDED_CAMPAIGN))
+        assert campaign is not None and campaign.brief == DEMO_BRIEF
+    for weekday in range(7):  # session créée chaque jour de la semaine
+        created = datetime(2026, 11, 23, 10, tzinfo=UTC) + timedelta(days=weekday)
+        doc = {"_id": "x", "simulation": {"created_at": created}}
+        slots = simulation.calendar_for(doc).slots
+        assert len(slots) == 3 and all(sl.start.weekday() < 5 for sl in slots)
