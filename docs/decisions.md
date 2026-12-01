@@ -769,3 +769,18 @@ savait ni quand la boîte avait été relevée, ni qu'un envoi était en cours.
   Intégrations (administrateur).
 - Bulle : visible pendant un envoi, des relances ou après un échec de la boîte ; section « Tâches de fond » dans
   le panneau. Pas de migration (MongoDB).
+
+## D-57 — Retours visuels, suite : Simulateur, premiers contacts, derniers boutons
+
+**Contexte.** Fin de l'inventaire des retours visuels (D-55) : trois points restaient sans retour pendant l'attente.
+
+**Décision** (responsable du projet, 01/12/2026).
+- **Simulateur** (libre et guidé) : bulle « L’agent écrit » avec les trois points et l'étape en direct dans le fil,
+  le temps que l'agent rédige (`AgentTyping`).
+- **Premiers contacts** : progression lue sur `in_progress` (déjà fourni par `GET /campaigns/{id}/first-contacts`),
+  relue toutes les 3 s pendant la préparation ; barre et compte « N / M préparés » pour un lot lancé depuis l'écran,
+  puis « prêts dans À traiter » et relecture de la file. Aucun changement du serveur.
+- **Indicateur d'attente** (`Btn pending`) sur les actions principales restantes : réglages et fiche de campagne,
+  création de campagne et de source, documents, équipe, envoi dans une conversation et dans le Simulateur,
+  connexion de l'agenda et de Zoom, test du modèle, aperçu des emails, étape et inscription d'un prospect. Un bouton
+  dont l'état « occupé » est partagé avec d'autres actions ne tourne que pour la sienne.

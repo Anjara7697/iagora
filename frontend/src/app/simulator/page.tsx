@@ -9,6 +9,7 @@ import SimulationNotice from "@/components/simulator/SimulationNotice";
 import { canUseSimulator } from "@/lib/access";
 import GuidedSimulation from "@/components/simulator/GuidedSimulation";
 import ConversationView from "@/components/conversations/ConversationView";
+import { AgentTyping } from "@/components/agent/AgentTyping";
 import { Btn, ErrorText, Field, LinkButton, SelectBox, Notice, Tag, TextInput, TextLink } from "@/components/ds/controls";
 import { EmptyPanel, ErrorState, PageHeader, Screen, cx, initialsOf } from "@/components/ds/layout";
 import { reveal } from "@/components/ds/motion";
@@ -65,6 +66,8 @@ function Simulator() {
   const [shown, setShown] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  /** L'agent rédige sa réponse : « L’agent écrit… » dans le fil (règle 9). */
+  const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Un message préparé et non envoyé n'est pas perdu en quittant l'écran (règle 14).
   const { dialog: discardDialog } = useDiscardGuard(() => !guided && text.trim() !== "");
@@ -142,6 +145,15 @@ function Simulator() {
     });
 
   async function runAgent(s: Session) {
+    setWriting(true);
+    try {
+      await runAgentNow(s);
+    } finally {
+      setWriting(false);
+    }
+  }
+
+  async function runAgentNow(s: Session) {
     let run: AgentRun;
     try {
       run = await api<AgentRun>("/agent/runs", {
@@ -448,6 +460,7 @@ function Simulator() {
             <>
               <div className="flex flex-1 flex-col gap-4 bg-background/60 px-5 py-5">
                 <ConversationView messages={messages} prospectName={session.name} channel="email" />
+                {writing && <AgentTyping conversationId={session.conversationId} />}
                 {draft && (
                   <div className="flex flex-col gap-3 rounded-lg border border-dashed border-agent/50 bg-agent-soft/60 px-4 py-3 type-body text-foreground" role="status">
                     Brouillon de l’agent en attente de validation.
@@ -500,6 +513,7 @@ function Simulator() {
                 <Btn
                   variant="primary"
                   disabled={busy || closed || !text.trim()}
+                  pending={writing}
                   onClick={send}
                 >
                   <Send className="size-4" aria-hidden="true" />

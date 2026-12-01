@@ -6,6 +6,7 @@ import { toast } from "@heroui/react";
 import { useState } from "react";
 import SimulationNotice from "./SimulationNotice";
 import ConversationView from "@/components/conversations/ConversationView";
+import { AgentTyping } from "@/components/agent/AgentTyping";
 import RunView from "@/components/agent/TraceView";
 import { Btn, ErrorText, Field, Notice, Tag, TextBox, TextLink } from "@/components/ds/controls";
 import { PageHeader, Screen } from "@/components/ds/layout";
@@ -42,6 +43,8 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
     id: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** L'agent rédige sa réponse : « L’agent écrit… » dans le fil (règle 9). */
+  const [writing, setWriting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Un message préparé et non envoyé n'est pas perdu en quittant le parcours (règle 14).
@@ -91,6 +94,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
         ? outbound
         : { content, id: crypto.randomUUID() };
     setOutbound(message);
+    setWriting(true);
     await guard("Envoi du message impossible", async () => {
       try {
         await api(`/simulation/${session.conversation_id}/messages`, {
@@ -100,6 +104,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
         setText("");
         setOutbound(null);
       } finally {
+        setWriting(false);
         await refresh(session);
       }
     });
@@ -211,6 +216,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
                 prospectName="Camille"
                 channel="email"
               />
+              {writing && session && <AgentTyping conversationId={session.conversation_id} />}
               {pending && (
                 <div className="flex flex-col gap-3 rounded-lg border border-dashed border-agent/50 bg-agent-soft/60 px-4 py-3 type-body text-foreground" role="status">
                   Brouillon invisible pour le prospect tant qu’il n’est pas
@@ -284,7 +290,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Btn
                   variant="primary"
-                  disabled={busy || stopped || !text.trim()}
+                  disabled={busy || stopped || !text.trim()} pending={writing}
                   onClick={() => void send()}
                 >
                   <Send className="size-4" aria-hidden="true" />

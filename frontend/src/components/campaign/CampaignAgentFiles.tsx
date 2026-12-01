@@ -153,7 +153,7 @@ export default function CampaignAgentFiles({ campaignId, canEdit }: { campaignId
             <Btn
               variant="secondary"
               className="w-fit"
-              disabled={busy || !file || !!fileProblem || !name.trim()}
+              disabled={busy || !file || !!fileProblem || !name.trim()} pending={busy}
               onClick={() => void upload()}
             >
               Ajouter le document

@@ -7,19 +7,23 @@
  * de la campagne et à la fin d'un import.
  */
 
-import { Skeleton, toast } from "@heroui/react";
-import { Send, Upload } from "lucide-react";
+import { ProgressBar, Skeleton, toast } from "@heroui/react";
+import { CircleCheck, Send, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCurrentUser } from "@/lib/session";
 import { Box } from "@/components/ds/card";
 import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
-import { Btn, LinkButton, Notice } from "@/components/ds/controls";
+import { Btn, LinkButton, Notice, TextLink } from "@/components/ds/controls";
+import { TypingDots } from "@/components/ds/motion";
+import { usePolling } from "@/components/agent/useAgentActivity";
+import { notifyWorkQueueChanged } from "@/lib/workQueue";
 import { ErrorState } from "@/components/ds/layout";
 import { api, failure, qs } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import type { AgentMode, Campaign, CampaignAgentModes, FirstContacts as Plan } from "@/lib/types";
 
+const NOOP = () => {};
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const contacts = (n: number) => (n > 1 ? `${n} premiers contacts` : `${n} premier contact`);
 
@@ -30,6 +34,8 @@ export function FirstContacts({ campaign, showImport = true }: { campaign: Campa
   const modes = useApi<CampaignAgentModes>(`/campaigns/${campaign.id}/agent-modes`);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Lot lancé depuis cet écran : sa taille, pour « 12 / 40 préparés » (règle 9). */
+  const [batch, setBatch] = useState<number | null>(null);
   const canWrite = user?.role === "ADMIN" || user?.role === "ADVISOR";
   const importSource = campaign.sources.find((s) => s.type === "import") ?? campaign.sources[0];
   const p = plan.data;
@@ -51,6 +57,7 @@ export function FirstContacts({ campaign, showImport = true }: { campaign: Campa
           ? undefined
           : { children: "Ouvrir À traiter", onPress: () => router.push("/todo?kind=first_contact") },
       });
+      setBatch(result.queued);
       plan.reload();
     } catch (e) {
       toast.danger(failure("Préparation des premiers contacts impossible", e));
@@ -60,13 +67,25 @@ export function FirstContacts({ campaign, showImport = true }: { campaign: Campa
     }
   }
 
+  // Préparation en cours : relue toutes les 3 s jusqu'à la fin ; la file « À traiter » suit (règle 38).
+  const preparing = p?.in_progress ?? 0;
+  usePolling(preparing > 0 ? plan.reload : NOOP, preparing > 0 ? 3000 : 60_000);
+  const wasPreparing = useRef(false);
+  useEffect(() => {
+    if (wasPreparing.current && preparing === 0) notifyWorkQueueChanged();
+    wasPreparing.current = preparing > 0;
+  }, [preparing]);
+  const total = Math.max(batch ?? 0, preparing);
+  const done = total - preparing;
+  const finished = batch !== null && preparing === 0 && batch > 0;
+
   const excluded = p
     ? [
         p.without_consent &&
           `${plural(p.without_consent, "personne")} sans consentement (l’agent ne ${p.without_consent > 1 ? "leur" : "lui"} écrit pas)`,
         p.without_email && `${p.without_email} sans adresse email`,
         p.already_contacted && `${p.already_contacted} déjà en échange`,
-        p.in_progress && `${p.in_progress} en préparation`,
+
         p.opted_out && `${p.opted_out} désinscrit${p.opted_out > 1 ? "s" : ""}`,
       ].filter(Boolean)
     : [];
@@ -107,6 +126,34 @@ export function FirstContacts({ campaign, showImport = true }: { campaign: Campa
           )}
         </div>
       </div>
+      {preparing > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg bg-agent-soft px-4 py-3 text-agent-soft-foreground" role="status">
+          <span className="flex items-center gap-2 type-body-sm font-medium">
+            <TypingDots />
+            {batch !== null
+              ? `L’agent rédige les premiers contacts · ${done} / ${total} préparé${done > 1 ? "s" : ""}`
+              : `L’agent rédige ${contacts(preparing)}…`}
+          </span>
+          {batch !== null && (
+            <ProgressBar aria-label="Premiers contacts préparés" value={total ? (done / total) * 100 : 0} size="sm">
+              <ProgressBar.Track>
+                <ProgressBar.Fill />
+              </ProgressBar.Track>
+            </ProgressBar>
+          )}
+        </div>
+      )}
+      {finished && (
+        <p className="flash-new flex items-center gap-2 rounded-lg px-4 py-3 type-body-sm text-foreground" role="status">
+          <CircleCheck className="pop-in size-4 text-success" aria-hidden="true" />
+          {auto ? `${contacts(batch)} prêts : ils partent dans la fenêtre d’envoi.` : `${contacts(batch)} prêts dans « À traiter ».`}
+          {!auto && (
+            <TextLink href="/todo?kind=first_contact" className="type-body-sm">
+              Les relire
+            </TextLink>
+          )}
+        </p>
+      )}
       {plan.error && (
         <ErrorState message={`Premiers contacts indisponibles : ${plan.error.message}`} onRetry={plan.reload} />
       )}

@@ -136,7 +136,7 @@ export function CreateMemberPanel({
             </SelectBox>
           </Field>
           <div className="flex flex-wrap gap-2 border-t border-separator pt-4">
-            <Btn variant="primary" type="submit" disabled={busy || username.trim().length < 3 || !email}>
+            <Btn variant="primary" type="submit" disabled={busy || username.trim().length < 3 || !email} pending={busy}>
               <UserPlus className="size-4" aria-hidden="true" />
               Créer le membre
             </Btn>
@@ -294,7 +294,7 @@ function MemberForm({
           </SelectBox>
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="primary" type="submit" disabled={busy || !dirty || username.trim().length < 3 || !email}>
+          <Btn variant="primary" type="submit" disabled={busy || !dirty || username.trim().length < 3 || !email} pending={busy}>
             Enregistrer
           </Btn>
         </div>

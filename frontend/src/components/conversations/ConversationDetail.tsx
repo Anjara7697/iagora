@@ -395,7 +395,7 @@ export function ConversationDetail({
           <div className="flex flex-wrap items-center gap-3">
             <Btn
               variant="primary"
-              disabled={busy || syncing || !p || optedOut || !text.trim()}
+              disabled={busy || syncing || !p || optedOut || !text.trim()} pending={pending === "send"}
               onClick={send}
             >
               <Send className="size-4" aria-hidden="true" />

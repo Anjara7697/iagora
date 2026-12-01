@@ -502,3 +502,21 @@ test("menu : le Simulateur a son entrée, surlignée sur sa page", async ({ page
   await expect(nav.getByRole("link", { name: "Paramètres" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Simulateur" })).not.toHaveAttribute("aria-current", "page");
 });
+
+test("l'agent écrit : bulle animée dans le fil pendant qu'il rédige sa réponse (règle 9)", async ({ page }) => {
+  await mockApi(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/agent/runs", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await start(page);
+  await page.getByRole("button", { name: "Durée", exact: true }).click();
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "L’agent écrit" })).toBeVisible();
+  await auditA11y(page, "simulateur : l'agent écrit");
+  release();
+  await expect(page.getByText("Brouillon de l’agent en attente de validation")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "L’agent écrit" })).toHaveCount(0);
+});
