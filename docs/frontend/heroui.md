@@ -148,7 +148,11 @@ un écran connu de la console, jamais une adresse externe).
     l'écran (les Toasts restent en bas à droite), sur toutes les pages, seulement quand l'agent agit. Fermée, elle dit
     ce qu'il fait avec les trois points (« L’agent rédige… », « L’agent travaille · 2 »), puis « Terminé » quelques
     secondes ; ouverte (`Popover`), chaque conversation traitée avec son étape et un lien, puis « Tout voir sur la page
-    Agent ». Une fin de traitement est annoncée poliment.
+    Agent ». Une fin de traitement est annoncée poliment. Elle montre aussi les **tâches de fond** (D-56) :
+    « Envoi de N messages… » et « Relance de N prospects… » la rendent visible, comme un échec du dernier passage
+    sur la boîte email (en orange) ; ouverte, une section « Tâches de fond » donne la relève (en cours, ou « Boîte
+    relevée il y a… · prochaine relève dans… »), les messages validés en attente ou en cours d'envoi et les relances
+    en cours. Nombres seulement ; le détail d'un échec reste dans Intégrations (lien pour l'administrateur).
 17. **Menu du compte** (`shell/AccountMenu.tsx`, `Popover` HeroUI car il contient des contrôles) : identité,
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé

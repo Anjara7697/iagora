@@ -80,6 +80,10 @@ requête agrégée et des compteurs exhaustifs avant exploitation à cette éche
   clic l'ouvre : chaque conversation traitée, son étape, un lien vers elle et vers la page Agent. Une attente qui
   demande un conseiller (mode manuel, campagne à attribuer) n'y figure pas : elle reste sur la page Agent. Rien ne
   s'affiche quand l'agent ne traite rien.
+- **Tâches de fond** (même bulle) : l'envoi des messages validés (« Envoi de 2 messages… ») et les relances en
+  cours la font apparaître ; un échec du dernier passage sur la boîte email aussi, en orange. Ouverte, elle dit
+  quand la boîte a été relevée et quand elle le sera, combien de messages validés attendent leur envoi et combien
+  de relances sont en cours (`GET /agent/background`, nombres seulement, pour tous les rôles).
 - **Régénérer un brouillon** : pendant la réécriture, le brouillon s'estompe et « L’agent réécrit la réponse » donne
   l'étape en cours ; la nouvelle version s'ouvre ensuite dans la file, marquée « Nouvelle version » et surlignée.
 - **Après validation** : dans « Traités », l'état d'envoi se relit tout seul (toutes les 3 s) jusqu'à « Envoyée »,
