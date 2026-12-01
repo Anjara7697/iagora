@@ -1,6 +1,7 @@
 """Déclenchement automatique de l'agent (F-06) et exécution des relances (F-16)."""
 
 import asyncio
+import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -168,6 +169,12 @@ async def test_a_due_follow_up_writes_a_reminder_and_schedules_the_next(
     assert await statuses(session_factory, pid) == ["executed", "scheduled"]  # prochaine relance
 
 
+@pytest.mark.skipif(
+    not os.environ.get("TEST_DATABASE_URL", "").startswith("postgresql"),
+    # SQLite en mémoire : une seule connexion partagée par toutes les sessions, donc pas
+    # d'isolation entre processus concurrents à vérifier (la CI le lance sur PostgreSQL).
+    reason="Transactions concurrentes PostgreSQL réelles",
+)
 async def test_a_follow_up_is_executed_only_once_even_with_concurrent_workers(
     client,
     env,

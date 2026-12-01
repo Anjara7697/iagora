@@ -1247,7 +1247,15 @@ test("vue par défaut selon la largeur : pipeline sur grand écran, lignes lisib
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // La taille de page suit la vue, sans requête perdue à l'ouverture.
   expect(lists.at(-1)).toBe("25");
-  expect(lists.filter((limit) => limit === "100")).toHaveLength(narrow ? 0 : 1);
+  // Grand écran : le pipeline est lu une fois. Le serveur de développement peut le lire deux fois, car React y
+  // rejoue chaque effet au montage ; la console construite (CI) ne le lit qu'une fois.
+  const pipelineReads = lists.filter((limit) => limit === "100").length;
+  if (narrow) expect(pipelineReads).toBe(0);
+  else if (process.env.PLAYWRIGHT_PRODUCTION === "1") expect(pipelineReads).toBe(1);
+  else {
+    expect(pipelineReads).toBeGreaterThanOrEqual(1);
+    expect(pipelineReads).toBeLessThanOrEqual(2);
+  }
   await expect(page).toHaveURL(/\/prospects$/);
   // Un choix explicite reste prioritaire.
   await page.getByRole("tab", { name: "Pipeline", exact: true }).click();
