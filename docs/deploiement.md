@@ -274,6 +274,11 @@ lus dans la boîte ne sont pas relus.
 - Les mots de passe des bases sont en hexadécimal pour éviter tout échappement dans les URL de connexion.
 - `EMAIL_ENABLED` et `EMAIL_SEND_ENABLED` restent à `false` jusqu'à la recette sur boîte de test
   (`docs/email.md`), puis ouverture progressive avec `EMAIL_SANDBOX_RECIPIENTS`.
+- `EMAIL_REPLY_GROUPING_SECONDS` (120 par défaut) : l'agent attend ce délai après le dernier email d'un même
+  prospect avant de répondre, en une seule fois. 0 = réponse immédiate. À garder pour une démonstration en
+  direct en sachant que la réponse arrive environ deux minutes après l'email (`docs/email.md`).
+- Coût du modèle : les prix par million de jetons se saisissent dans Paramètres → Coût du modèle après la mise
+  en service ; sans prix, Analyses montre les jetons et « prix non renseigné » (D-58).
 - La CI valide la construction des deux images et la syntaxe du compose ; elle ne déploie rien.
 - Vérifié sur `dev` : construction des images, migrations, démarrage, HTTPS derrière Caddy, déploiement
   automatique par GitHub Actions. Non vérifié : quotas Gemini en usage réel, restauration d'une sauvegarde
