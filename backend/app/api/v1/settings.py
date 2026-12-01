@@ -11,13 +11,14 @@ from app.config import Settings, get_settings
 from app.graph.ports import ChatMessage, LLMError
 from app.integrations.llm.factory import create_language_model
 from app.schemas.house_rules import HouseRulesRead, HouseRulesWrite
+from app.schemas.llm_usage import LlmPricesRead, LlmPricesWrite
 from app.schemas.runtime_settings import (
     EmailPreview,
     LlmTestResult,
     RuntimeSettingsRead,
     RuntimeSettingsWrite,
 )
-from app.services import email_assets, email_format, house_rules, runtime_settings
+from app.services import email_assets, email_format, house_rules, llm_pricing, runtime_settings
 from app.services.errors import ValidationFailure
 
 PREVIEW_BODY = (
@@ -172,3 +173,16 @@ async def put_house_rules(
 async def get_house_rules_history(db: MongoDb) -> list[HouseRulesRead]:
     """Dernières versions enregistrées, la plus récente d'abord."""
     return [_house_rules_read(v) for v in await house_rules.history(db)]
+
+
+@router.get("/llm-prices", response_model=LlmPricesRead)
+async def get_llm_prices(db: MongoDb) -> LlmPricesRead:
+    """Prix des modèles (euros par million de jetons) servant au coût estimé (D-58)."""
+    return LlmPricesRead.model_validate(await llm_pricing.get(db))
+
+
+@router.put("/llm-prices", response_model=LlmPricesRead)
+async def put_llm_prices(payload: LlmPricesWrite, db: MongoDb, user: CurrentUser) -> LlmPricesRead:
+    """Remplace la liste des prix ; un modèle absent n'a plus de coût estimé."""
+    prices = {name: price.model_dump() for name, price in payload.prices.items()}
+    return LlmPricesRead.model_validate(await llm_pricing.save(db, prices, user.id))

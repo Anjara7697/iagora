@@ -230,11 +230,15 @@ un écran connu de la console, jamais une adresse externe).
 
 29. **Analyses** (`app/analytics`) : même période que le tableau de bord ; quatre indicateurs en `KpiStrip`, dont
     « Escalades utiles » en `pending` (« Pas encore mesuré ») ; devenir des brouillons et conversion en `BarList`,
-    motifs de refus en liste. Une mesure sans donnée affiche « — » et sa précision dit pourquoi.
+    motifs de refus en liste. Une mesure sans donnée affiche « — » et sa précision dit pourquoi. Pour
+    l'administrateur, une section « Consommation du modèle » (D-58, `analytics/LlmUsage.tsx`) : coût estimé, coût
+    moyen par réponse, jetons et appels en `KpiStrip`, détail par modèle et jetons par jour ; un modèle sans prix
+    affiche « prix non renseigné » et le total « — », jamais un montant estimé autrement.
 30. **Agent** (`app/agent`) : état et action d'arrêt ou de reprise (`ConfirmDialog`, mêmes textes que le menu
     du compte), modes en lecture (Automatique sans bouton), règles de l'agent et réglages clés en lecture avec
     un lien vers Paramètres, activité sur 7 jours ; état des intégrations pour l'administrateur seulement
-    (masqué, pas en erreur, pour les autres rôles).
+    (masqué, pas en erreur, pour les autres rôles), comme le **coût du modèle sur 30 jours** (D-58), avec un lien
+    vers le détail dans Analyses.
 
 **Administration** (`app/settings`)
 
@@ -249,7 +253,10 @@ un écran connu de la console, jamais une adresse externe).
     Le bandeau des emails (`components/settings/EmailBanner.tsx`) s'enregistre dès le choix de l'image, à part de
     la barre : une image refusée est dite en `ErrorText` relié au champ, sans `aria-invalid` (qui bloquerait
     « Enregistrer les paramètres ») ; son retrait passe par `ConfirmDialog`, puis un Toast. L'image est lue par
-    `apiBlob` (`lib/api`) : un échec de lecture est dit, sans être confondu avec l'absence de bandeau.
+    `apiBlob` (`lib/api`) : un échec de lecture est dit, sans être confondu avec l'absence de bandeau. La catégorie **Coût du modèle** (D-58, `settings/LlmPrices.tsx`) s'enregistre à part,
+    comme les consignes maison : un prix par million de jetons (entrée, sortie) par modèle, les modèles utilisés sur
+    90 jours proposés d'office ; hors `data-section`, un prix à corriger ne bloque pas la barre commune.
+
 32. **Équipe** (`app/team`, `components/team/`) : tableau des membres (recherche et rôle dans l'adresse, compteur
     « N membres · N actifs ») ; « Ajouter un membre » et la fiche d'un membre s'ouvrent dans un panneau latéral
     (`?member=`). Réinitialiser le mot de passe, désactiver et réactiver passent par `ConfirmDialog` ; sur son propre

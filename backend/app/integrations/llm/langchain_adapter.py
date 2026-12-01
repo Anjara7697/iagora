@@ -76,11 +76,18 @@ class LangChainLanguageModel:
         return text
 
     async def extract(self, system: str, messages: Sequence[ChatMessage], schema: type[T]) -> T:
-        structured = self._chat.with_structured_output(schema)
+        # `include_raw` : la réponse brute porte les jetons consommés (D-58), la sortie structurée
+        # reste dans `parsed` ; une erreur d'analyse est levée comme avant.
+        structured = self._chat.with_structured_output(schema, include_raw=True)
         started = time.monotonic()
-        # Sortie structurée : jetons non exposés par LangChain ici, durée seulement.
         try:
-            result = await structured.ainvoke(_to_langchain(system, messages))
+            result: Any = await structured.ainvoke(_to_langchain(system, messages))
+            raw = None
+            if isinstance(result, dict) and "parsed" in result:
+                raw = result.get("raw")
+                if result.get("parsing_error") is not None:
+                    raise result["parsing_error"]
+                result = result.get("parsed")
         except Exception:
             usage.record(
                 provider=self._provider,
@@ -91,7 +98,12 @@ class LangChainLanguageModel:
             )
             raise
         usage.record(
-            provider=self._provider, model=self._model, kind="extract", started=started, ok=True
+            provider=self._provider,
+            model=self._model,
+            kind="extract",
+            started=started,
+            ok=True,
+            usage=getattr(raw, "usage_metadata", None),
         )
         if isinstance(result, schema):
             return result

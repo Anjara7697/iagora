@@ -167,7 +167,7 @@ class _StubChat:
         self.seen = messages
         return self.response
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, **kwargs):
         outer = self
 
         class _Runnable:
@@ -206,6 +206,32 @@ async def test_langchain_adapter_structured_output():
     broken = LangChainLanguageModel(_StubChat(None), provider="x", model="m")
     with pytest.raises(LLMError, match="structurée"):
         await broken.extract("s", MSGS, Qualification)
+
+
+async def test_structured_output_records_the_tokens_of_the_raw_answer():
+    """D-58 : l'analyse du message compte aussi ses jetons (réponse brute via `include_raw`)."""
+    from app.integrations.llm import usage
+
+    expected = Qualification(intent="question")
+    raw = AIMessage(
+        content="", usage_metadata={"input_tokens": 900, "output_tokens": 40, "total_tokens": 940}
+    )
+    llm = LangChainLanguageModel(
+        _StubChat({"raw": raw, "parsed": expected, "parsing_error": None}),
+        provider="gemini",
+        model="m",
+    )
+    with usage.recording() as calls:
+        assert await llm.extract("s", MSGS, Qualification) == expected
+    assert calls[0]["kind"] == "extract" and calls[0]["input_tokens"] == 900
+    failing = LangChainLanguageModel(
+        _StubChat({"raw": raw, "parsed": None, "parsing_error": ValueError("JSON invalide")}),
+        provider="gemini",
+        model="m",
+    )
+    with usage.recording() as calls, pytest.raises(ValueError):
+        await failing.extract("s", MSGS, Qualification)
+    assert calls[0]["ok"] is False
 
 
 # --- Fabrique : changer de fournisseur par configuration ---
@@ -263,7 +289,7 @@ class _Broken:
 
         raise LLMUnavailableError("503")
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, **kwargs):
         return self
 
 

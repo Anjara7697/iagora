@@ -4,6 +4,7 @@ import { Button, toast } from "@heroui/react";
 import { Bot, CircleCheck, CircleSlash, OctagonX, Play } from "lucide-react";
 import { useState } from "react";
 import { useCurrentUser } from "@/lib/session";
+import { LlmCostSummary } from "@/components/analytics/LlmUsage";
 import { AGENT_COPY, AgentDot, RESUME, STOP } from "@/components/agent/AgentStatus";
 import { CurrentActivityList } from "@/components/agent/AgentActivity";
 import { useCurrentActivity } from "@/components/agent/useAgentActivity";
@@ -192,6 +193,13 @@ export default function AgentPage() {
         <Loading loading={live.loading && !live.data} error={live.error} onRetry={live.reload} />
         {live.data && <CurrentActivityList items={live.data} />}
       </Panel>
+
+      {/* Coût du modèle sur 30 jours (D-58), détail dans Analyses : administrateur seulement. */}
+      {isAdmin && (
+        <div className={reveal(2).className}>
+          <LlmCostSummary />
+        </div>
+      )}
 
       <div className={cx("grid grid-cols-1 items-start gap-6 lg:grid-cols-2", reveal(2).className)} style={reveal(2).style}>
         <Panel label="Ce que fait l’agent" title="Ce que fait l’agent" bodyClassName="gap-3 px-5 py-4">

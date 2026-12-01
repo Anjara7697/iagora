@@ -145,3 +145,29 @@ test("agent : rien en cours", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("region", { name: "En cours maintenant" })).toContainText("L’agent ne traite rien en ce moment.");
 });
+
+test("agent : coût du modèle sur 30 jours pour l'administrateur seulement (D-58)", async ({ page }) => {
+  await mockApi(page, "ADMIN");
+  await page.route("**/api/v1/analytics/llm-usage?**", (route) =>
+    route.fulfill({
+      json: {
+        days: 30, runs: 12, replies: 10, calls: 24, failed: 0, without_tokens: 0, input_tokens: 48000, output_tokens: 3000,
+        cost: 0.0062, cost_per_reply: 0.00062, per_day: [],
+        models: [{ model: "gemini-3.5-flash-lite", calls: 24, failed: 0, input_tokens: 48000, output_tokens: 3000, without_tokens: 0, priced: true, cost: 0.0062 }],
+      },
+    }),
+  );
+  await open(page);
+  const card = page.getByRole("region", { name: "Coût du modèle" });
+  await expect(card).toContainText("0,0062 €");
+  await expect(card).toContainText("51 k");
+  await expect(card.getByRole("link", { name: "Détail dans Analyses" })).toHaveAttribute("href", "/analytics");
+  await auditA11y(page, "agent : coût du modèle");
+});
+
+test("agent : un conseiller ne voit pas le coût du modèle", async ({ page }) => {
+  await mockApi(page, "ADVISOR");
+  await open(page);
+  await expect(page.getByRole("heading", { name: "En cours maintenant" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Coût du modèle" })).toHaveCount(0);
+});

@@ -138,6 +138,9 @@ export type AgentActivity = Schemas["LiveActivity"];
 export type AgentActivityItem = Schemas["LiveActivityItem"];
 /** Tâches de fond pour la bulle de l'agent (D-56) : nombres seulement. */
 export type BackgroundActivity = Schemas["BackgroundActivity"];
+/** Consommation et coût du modèle (D-58). */
+export type LlmUsage = Schemas["LlmUsage"];
+export type LlmPrices = Schemas["LlmPricesRead"];
 export type AgentActivityState = AgentActivity["state"];
 
 export type AgentRun = {
