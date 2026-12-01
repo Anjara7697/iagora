@@ -837,7 +837,7 @@ test("journal en direct : étapes de l'agent dans la conversation et pastille da
   await auditA11y(page, "conversations-journal");
 });
 
-test("fin d'un traitement : l'indicateur disparaît et un message annonce le nouvel élément à traiter", async ({ page }) => {
+test("fin d'un traitement : l'indicateur disparaît et un message annonce le nouvel élément à traiter", { tag: ["@mobile"] }, async ({ page }) => {
   await mockApi(page);
   let finished = false;
   let todoTotal = 1;
@@ -858,12 +858,16 @@ test("fin d'un traitement : l'indicateur disparaît et un message annonce le nou
   const indicator = page.getByRole("link", { name: "L’agent travaille sur 1 conversation" });
   await expect(indicator).toBeVisible();
   await expect(page.getByRole("link", { name: "1 à traiter" })).toBeVisible();
+  // Mobile compris : la barre du haut ne déborde pas.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await auditA11y(page, "barre du haut, agent au travail");
   // L'agent termine : le brouillon arrive dans la file.
   todoTotal = 2;
   finished = true;
   await expect(indicator).toBeHidden({ timeout: 10_000 });
   await expect(page.getByText("Un nouvel élément à traiter")).toBeVisible();
   await expect(page.getByRole("link", { name: "2 à traiter" })).toBeVisible();
+  await auditA11y(page, "nouvel élément à traiter");
   await page.getByRole("button", { name: "Ouvrir À traiter" }).click();
   await page.waitForURL("**/todo");
 });
