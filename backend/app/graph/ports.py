@@ -105,6 +105,18 @@ class BookedMeeting:
 
 
 @dataclass(frozen=True)
+class EventState:
+    """État actuel, dans l'agenda, de l'événement d'un rendez-vous réservé (rappel, D-59).
+
+    `cancelled` : annulé ou supprimé par le conseiller. `start`/`end` : heure actuelle (déplacé).
+    """
+
+    cancelled: bool
+    start: datetime | None = None
+    end: datetime | None = None
+
+
+@dataclass(frozen=True)
 class Passage:
     """Extrait validé de la base de connaissances (RAG, F-14)."""
 

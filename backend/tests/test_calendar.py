@@ -102,6 +102,7 @@ class Server:
         event_statuses=(),
         freebusy_statuses=(),
         zoom_statuses=(),
+        event_reads=(),
     ):
         self.calls: list[tuple[str, str, dict]] = []
         self.params: list[dict[str, str]] = []
@@ -113,6 +114,7 @@ class Server:
         self.event_statuses = list(event_statuses)
         self.freebusy_statuses = list(freebusy_statuses)
         self.zoom_statuses = list(zoom_statuses)
+        self.event_reads = list(event_reads)  # (statut, événement) des relectures d'événement
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -129,6 +131,9 @@ class Server:
                 {"errors": [{"reason": "notFound"}]} if self.calendar_error else {"busy": self.busy}
             )
             return httpx.Response(200, json={"calendars": {cal: entry}})
+        if "/events/" in url and request.method == "GET":
+            status, event = self.event_reads.pop(0) if self.event_reads else (404, {})
+            return httpx.Response(status, json=event)
         if "/calendars/" in url and url.split("?")[0].endswith("/events"):
             if self.event_statuses:
                 return httpx.Response(self.event_statuses.pop(0), json={})
@@ -326,3 +331,36 @@ def test_a_past_slot_is_never_booked():
     with pytest.raises(CalendarError, match="passé"):
         asyncio.run(agenda(server).book(past, "Jean", advisor_email="a@b.c"))
     assert server.calls == []  # ni lecture d'agenda, ni réunion Zoom
+
+
+def test_a_booked_event_is_read_back_from_the_advisors_calendar():
+    moved = {
+        "status": "confirmed",
+        "start": {"dateTime": "2099-01-06T14:00:00+01:00"},
+        "end": {"dateTime": "2099-01-06T14:30:00+01:00"},
+    }
+    server = Server(
+        event_reads=[(200, moved), (200, {"status": "cancelled"}), (410, {}), (404, {})]
+    )
+    calendar = agenda(server)
+
+    async def read():
+        return [
+            await calendar.event_state("evt-1", advisor_email="conseil@datum.test")
+            for _ in range(4)
+        ]
+
+    state, cancelled, deleted, unknown = asyncio.run(read())
+    assert not state.cancelled
+    assert state.start == datetime(2099, 1, 6, 13, 0, tzinfo=UTC)
+    assert state.end == datetime(2099, 1, 6, 13, 30, tzinfo=UTC)
+    assert cancelled.cancelled and deleted.cancelled
+    assert unknown is None  # introuvable dans cet agenda : rien n'est conclu
+    read_url = next(c[1] for c in server.calls if c[0] == "GET")
+    assert read_url.endswith("/calendars/conseil@datum.test/events/evt-1")
+
+
+def test_a_failing_event_read_raises_a_calendar_error():
+    calendar = agenda(Server(event_reads=[(500, {})] * 3))
+    with pytest.raises(CalendarError):
+        asyncio.run(calendar.event_state("evt-1", advisor_email="conseil@datum.test"))

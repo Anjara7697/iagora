@@ -9,9 +9,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.config import Settings
-from app.graph.ports import BookedMeeting, CalendarError, Slot
+from app.graph.ports import BookedMeeting, CalendarError, EventState, Slot
 from app.integrations.calendar.availability import compute_slots
-from app.integrations.calendar.google_calendar import GoogleCalendarClient
+from app.integrations.calendar.google_calendar import GoogleCalendarClient, parse_time
 from app.integrations.calendar.zoom import ZoomClient
 
 logger = logging.getLogger(__name__)
@@ -124,6 +124,21 @@ class GoogleZoomCalendar:
             calendar_event_id=event_id, meeting_url=url, zoom_meeting_id=zoom_id, slot=slot
         )
 
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None:
+        """`None` : événement introuvable dans cet agenda, rien n'est conclu (D-59)."""
+        event = await self._google.get_event(self._calendar_id(advisor_email), event_id)
+        if event is None:
+            return None
+        if event.get("status") == "cancelled":
+            return EventState(cancelled=True)
+        start = (event.get("start") or {}).get("dateTime")
+        end = (event.get("end") or {}).get("dateTime")
+        if not (start and end):  # passé en « journée entière » : heure inconnue
+            return EventState(cancelled=False)
+        return EventState(cancelled=False, start=parse_time(start), end=parse_time(end))
+
     async def check(self, advisor_email: str | None = None) -> dict[str, str]:
         """Diagnostic : rien n'est réservé."""
         result: dict[str, str] = {}
@@ -153,6 +168,11 @@ class DemoCalendar:
         self, count: int, *, advisor_email: str | None = None, advisor_id: int | None = None
     ) -> list[Slot]:
         return compute_slots([], now=datetime.now(UTC), count=count, **_availability_args(self._s))  # type: ignore[arg-type]
+
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None:
+        return None  # rendez-vous fictifs : rien à relire
 
     async def book(
         self,

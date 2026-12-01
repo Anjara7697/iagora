@@ -802,3 +802,18 @@ Agent et détail dans Analyses ; prix saisis dans Paramètres).
   par million de jetons. **Aucun tarif dans le code** : sans prix, « prix non renseigné » et total « — ».
 - Hors périmètre : la recherche documentaire (embeddings, non mesurés par l'agent) et les outils
   d'évaluation, qui ne passent pas par les exécutions de l'agent. Pas de migration.
+
+## D-59 — Agenda relu avant le rappel de la veille
+
+**Contexte.** Le rappel de la veille (D-47) partait d'après le rendez-vous enregistré dans IAGORA. Un rendez-vous
+annulé ou déplacé par le conseiller dans Google recevait quand même son rappel, à l'ancienne heure.
+
+**Décision** (responsable du projet, 01/12/2026 : « commence par les annulations Google »).
+- Avant chaque rappel, l'événement est relu dans l'agenda du conseiller (`GET` de l'événement, API officielle,
+  lecture seule).
+- Annulé (`status: cancelled`) ou supprimé (410) : pas de rappel, rendez-vous « annulé ».
+- Déplacé : `start_at` et `end_at` suivent Google ; le rappel part la veille de la nouvelle heure.
+- Panne de Google ou événement introuvable (404, souvent un autre compte connecté depuis) : rien n'est conclu, le
+  rappel part comme avant, avec une note. On préfère un rappel de trop à un rendez-vous annulé à tort.
+- Hors périmètre : pas de synchronisation continue des agendas (pas de notifications push Google) ; un rendez-vous
+  avancé dans les 24 h depuis une date plus lointaine n'est pas repéré. Pas de migration.

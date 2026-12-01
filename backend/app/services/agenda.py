@@ -23,6 +23,7 @@ from app.graph.ports import (
     Calendar,
     CalendarError,
     CalendarNotConfiguredError,
+    EventState,
     Slot,
 )
 from app.integrations.calendar import google_oauth, zoom_oauth
@@ -184,6 +185,23 @@ class ConsoleCalendar:
         return await calendar.get_available_slots(
             count, advisor_email=advisor_email, advisor_id=advisor_id
         )
+
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None:
+        """État de l'événement dans l'agenda du conseiller ; `None` si l'agenda n'est plus branché
+        ou ne sait pas le relire (D-59)."""
+        try:
+            calendar = await self._resolve(advisor_id)
+        except CalendarNotConfiguredError:
+            return None
+        read = getattr(calendar, "event_state", None)
+        if read is None:
+            return None
+        state: EventState | None = await read(
+            event_id, advisor_email=advisor_email, advisor_id=advisor_id
+        )
+        return state
 
     async def book(
         self,
