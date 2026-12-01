@@ -80,7 +80,7 @@ Les décisions de la feuille de route d'audit ont été prises le 12 novembre 20
 Meta, sous-traitance du modèle) y sont des propositions à faire valider avant un pilote réel. Restent hors
 décision : les documents officiels de la base de connaissances (fournis par DATUM) et la double
 authentification (reportée). Les lots de la feuille de route sont tous livrés, le lot 10 (sessions et accès)
-compris. Les décisions suivantes (D-29 à D-47, jusqu'au rappel de la veille du 25 novembre) sont dans le même
+compris. Les décisions suivantes (D-29 à D-58, jusqu'au coût du modèle du 1er décembre) sont dans le même
 fichier.
 
 ## 2bis. Depuis le 12 novembre
@@ -95,6 +95,28 @@ fichier.
 | #260 | Rappel environ 24 h avant le rendez-vous, sur le canal de la conversation, texte fixe ; invitation Google du prospect quand l'agenda est connecté en OAuth (D-47). Pas de migration (état dans MongoDB, `appointment_reminders`) | [calendar.md](calendar.md), [decisions.md](decisions.md) |
 | #261 | Retouches frontend issues de l'audit avant passation : période « 30 jours » sur une ligne, onglets sur mobile, fiche prospect ou campagne en erreur, email et étapes sur mobile | [frontend/heroui.md](frontend/heroui.md) |
 | #262 | Tri côté serveur (`sort` sur `GET /prospects` : nom, date de création ; `GET /campaigns` : nom, statut), filtres des Intégrations sans défilement sur mobile, erreurs de formulaire (422) avec des noms de champs lisibles en français (`frontend/src/lib/fieldLabels.ts`) | — |
+
+### Livré (mergé dans `dev` du 25 novembre au 1er décembre 2026)
+
+| PR | Changement | Détail |
+|---|---|---|
+| #263 | Passation à jour au 25 novembre | — |
+| #264 | Journal d'étapes de l'agent en direct (conversation, liste, page Agent) ; libellés fixes, jamais le texte du modèle | [advisor-workflow.md](advisor-workflow.md) |
+| #265 | Relances prévues : voir, annuler et décaler (D-48) | [follow-ups.md](follow-ups.md) |
+| #266 | Régénérer un brouillon avec une consigne du conseiller | [advisor-workflow.md](advisor-workflow.md) |
+| #267 | Alertes du conseiller par email : escalades et prospects chauds (D-49) | [decisions.md](decisions.md) |
+| #268 | Questions sans réponse : la réponse du conseiller proposée à la base de connaissances (D-50) | [rag.md](rag.md) |
+| #269 | Autonomie de l'agent par campagne et par type de message (D-51) | [decisions.md](decisions.md) |
+| #270 | Fiche de campagne donnée à l'agent (D-52). Migration 0018 | [database/README.md](database/README.md) |
+| #271 | Consignes maison modifiables par l'administrateur (D-53) | [parametres.md](parametres.md) |
+| #272 | Fiche de campagne gardée le dernier jour ; questions hors sujet transférées | — |
+| #273 | Données et réglages pour la démo de soutenance | [demo-soutenance.md](demo-soutenance.md) |
+| #274 | Activité de l'agent visible partout ; nouvel élément à traiter annoncé ; « Pourquoi ce choix ? » (D-54) | [advisor-workflow.md](advisor-workflow.md) |
+| #275, #276 | Règles d'interface 37 à 40 (écrans récents, direct, vocabulaire, données fictives) et mise en conformité | [frontend/heroui.md](frontend/heroui.md) |
+| #277 | Bulle de l'agent, régénération visible, envoi suivi, surlignage, indicateur d'attente des boutons (D-55) | [advisor-workflow.md](advisor-workflow.md) |
+| #278 | Tâches de fond dans la bulle : relève, envoi, relances, par périmètre de conseiller (D-56) | [decisions.md](decisions.md) |
+| #279 | Simulateur « l'agent écrit », progression des premiers contacts, derniers boutons (D-57) | [frontend/heroui.md](frontend/heroui.md) |
+| #280 | Consommation et coût du modèle : Analyses, page Agent, prix dans Paramètres (D-58) | [parametres.md](parametres.md) |
 
 ### Évaluation de l'agent
 

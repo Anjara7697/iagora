@@ -32,6 +32,8 @@ Source de vérité du schéma réel : les modèles `backend/app/models/` et les 
 | Téléphones normalisés en E.164 (migration 0013) | F-05 : `06 11 22 33 44` et `+33611223344` désignent le même prospect |
 | `consent_events.reason` et `actor_user_id` (migration 0014) | Décision D-20 : motif écrit et auteur d'un consentement rétabli |
 | Table `auth_sessions` : identifiant aléatoire, utilisateur (`CASCADE`), expiration, révocation (migration 0015) | AUDIT-SEC-009 : le jeton porte l'identifiant de session ; la déconnexion la révoque côté serveur. Sessions expirées supprimées à la connexion suivante de l'utilisateur |
+| `campaigns.email_subject` et `campaigns.resources` (JSON, liens validés) (migration 0016) | Décision D-39 : objet d'email imposé et ressources que l'agent peut citer |
+| `campaigns.brief` (JSON, `{}` par défaut) (migration 0018) | Décision D-52 : fiche de campagne donnée à l'agent (offre et message clé, dates importantes, conditions particulières, à ne pas dire) |
 
 ## Conversations dans MongoDB
 
@@ -64,6 +66,14 @@ Collection `conversations`, un document par conversation :
 | `service_tokens` | Jetons de service (formulaire, n8n) : seule l'empreinte SHA-256 est gardée | unique `hash` (AUDIT-DATA-009) |
 | `settings` | Réglages de la console (mode de l'agent, paramètres, connecteurs chiffrés) | — |
 | `leases` | Baux qui sérialisent les boucles de fond et la réservation d'un créneau | — |
+| `agent_activity` | Journal en direct de l'agent, un document par conversation (libellés fixes, nombres), 24 h (D-54) | — |
+| `background_activity` | État des tâches de fond (boîte email, relances) pour la bulle de l'agent (D-56) | — |
+| `appointment_reminders` | Rappels de la veille d'un rendez-vous déjà envoyés (D-47) | — |
+| `advisor_alerts` | Alertes des conseillers (escalades, prospects chauds) et conseillers déjà prévenus, pour l'envoi immédiat ou le récapitulatif du matin sans répétition (D-49) | — |
+| `campaign_files` | Documents de campagne que l'agent peut joindre (D-42) | — |
+| `campaign_agent_modes` | Autonomie de l'agent par campagne et par type de message (D-51) | — |
+| `kb_suggestions` | Réponses proposées à la base de connaissances après une question sans réponse (D-50) | — |
+| `house_rules_history` | Versions précédentes des consignes maison (D-53) ; la version en vigueur et les prix du modèle (`llm_prices`, D-58) sont dans `settings` | — |
 
 L'authentification MongoDB est active en production (`deploy/compose.prod.yml`) ; elle reste désactivée en
 développement local.
