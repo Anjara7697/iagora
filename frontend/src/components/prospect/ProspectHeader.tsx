@@ -102,8 +102,8 @@ export default function ProspectHeader({
               </Tooltip.Content>
             </Tooltip>
           ) : (
-            <Btn variant="primary" disabled={busy} onClick={onRun}>
-              <Play className="size-4" aria-hidden="true" />
+            <Btn variant="primary" pending={busy} onClick={onRun}>
+              {!busy && <Play className="size-4" aria-hidden="true" />}
               {busy ? "L’agent réfléchit…" : "Lancer l’agent"}
             </Btn>
           ))

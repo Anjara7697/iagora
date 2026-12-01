@@ -100,7 +100,7 @@ export function FirstContacts({ campaign, showImport = true }: { campaign: Campa
             </LinkButton>
           )}
           {canWrite && n > 0 && p?.campaign_active && !stopped && (
-            <Btn variant="primary" isDisabled={busy} onClick={() => setConfirming(true)}>
+            <Btn variant="primary" pending={busy} onClick={() => setConfirming(true)}>
               <Send className="size-4" aria-hidden="true" />
               Préparer {n > 1 ? `les ${n} premiers contacts` : "le premier contact"}
             </Btn>

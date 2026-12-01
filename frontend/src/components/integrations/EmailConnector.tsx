@@ -37,9 +37,11 @@ export function EmailConnector({
   const [check, setCheck] = useState<EmailCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<"check" | "sync" | null>(null);
 
   async function run(action: "check" | "sync") {
     setBusy(true);
+    setRunning(action);
     setError(null);
     if (action === "check") setCheck(null);
     try {
@@ -64,6 +66,7 @@ export function EmailConnector({
       setError(failure(action === "check" ? "Test de la boîte impossible" : "Passage impossible", err));
     } finally {
       setBusy(false);
+      setRunning(null);
     }
   }
 
@@ -138,14 +141,14 @@ export function EmailConnector({
           </ul>
         </div>
         <ActionsBar>
-          <Btn variant="outline" disabled={busy || !s.configured} onClick={() => run("check")}>
+          <Btn variant="outline" disabled={busy || !s.configured} pending={running === "check"} onClick={() => run("check")}>
             <ShieldCheck className="size-4" aria-hidden="true" />
             Tester la boîte enregistrée
           </Btn>
           {s.send_enabled ? (
             <ConfirmDialog
               trigger={
-                <Btn variant="outline" disabled={busy || !s.configured}>
+                <Btn variant="outline" disabled={busy || !s.configured} pending={running === "sync"}>
                   <RefreshCw className="size-4" aria-hidden="true" />
                   Lancer un passage maintenant
                 </Btn>
@@ -157,7 +160,7 @@ export function EmailConnector({
               onConfirm={() => void run("sync")}
             />
           ) : (
-            <Btn variant="outline" disabled={busy || !s.configured} onClick={() => run("sync")}>
+            <Btn variant="outline" disabled={busy || !s.configured} pending={running === "sync"} onClick={() => run("sync")}>
               <RefreshCw className="size-4" aria-hidden="true" />
               Lancer un passage maintenant
             </Btn>

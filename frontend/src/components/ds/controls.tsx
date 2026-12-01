@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, TextArea, ToggleButton } from "@heroui/react";
+import { Alert, Button, buttonVariants, Checkbox, CheckboxGroup, Chip, ColorArea, ColorField, ColorPicker, ColorSlider, ColorSwatch, Description, Input, Label, Link as HeroLink, Tabs, ListBox, Select, Spinner, TextArea, ToggleButton } from "@heroui/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Children, cloneElement, isValidElement, useCallback, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode } from "react";
@@ -22,18 +22,34 @@ export function Btn({
   disabled,
   isDisabled,
   keyShortcuts,
+  pending,
+  children,
   ...rest
-}: Omit<ButtonProps, "onClick"> & { onClick?: () => void; disabled?: boolean; keyShortcuts?: string }) {
+}: Omit<ButtonProps, "onClick" | "children"> & {
+  onClick?: () => void;
+  disabled?: boolean;
+  keyShortcuts?: string;
+  /**
+   * Action en cours (règle 9) : indicateur dans le bouton, libellé conservé. `isPending` de React Aria bloque les
+   * clics, garde le focus et annonce l'attente aux lecteurs d'écran ; le bouton n'est donc pas désactivé.
+   */
+  pending?: boolean;
+  children?: ReactNode;
+}) {
   const keysRef = useKeyShortcuts(keyShortcuts);
   return (
     <Button
       ref={keysRef}
       variant={variant}
       type={type}
-      isDisabled={isDisabled ?? disabled}
+      isDisabled={pending ? false : (isDisabled ?? disabled)}
+      isPending={pending || rest.isPending}
       onPress={onClick || onPress ? (e) => { onPress?.(e); onClick?.(); } : undefined}
       {...rest}
-    />
+    >
+      {pending && <Spinner size="sm" color="current" aria-hidden="true" />}
+      {children}
+    </Button>
   );
 }
 

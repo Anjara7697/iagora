@@ -14,20 +14,24 @@ import { ListScroll } from "@/components/ds/layout";
 import { TablePagination } from "@/components/ds/table";
 import type { RefObject } from "react";
 import { FirstContactBatch } from "@/components/todo/FirstContactBatch";
+import { useNewIds } from "@/lib/useNewIds";
 import { KindFilter, revealed, PAGE_SIZE, TASK_LABELS, KIND_ORDER, itemName, KIND_TONE, PRIORITY_TONE, EXECUTION_TONE, PersonMark } from "@/components/todo/shared";
 
 function Row({
   item,
   selected,
   onSelect,
+  fresh = false,
 }: {
   item: TodoItem;
   selected: boolean;
   onSelect: () => void;
+  /** Arrivé depuis la lecture précédente : surligné une fois (règle 9). */
+  fresh?: boolean;
 }) {
   const name = itemName(item);
   return (
-    <li>
+    <li className={fresh ? "flash-new rounded-lg" : undefined}>
       <RowButton selected={selected} onClick={onSelect} className="py-2.5">
         <PersonMark name={name} incident={item.kind === "incident"} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -93,6 +97,7 @@ export function TodoQueue({
   const [showAllKinds, setShowAllKinds] = useState(false);
   const total = knownTotal ?? 0;
   const items = list.data?.items ?? [];
+  const fresh = useNewIds(list.data && !list.loading ? items.map((i) => i.id) : null, `${kind}:${page}`);
   const treatedItems = treated.data?.items ?? [];
   const pageParam = page > 1 ? page : undefined;
   return (
@@ -217,6 +222,7 @@ export function TodoQueue({
                   <Row
                     key={i.id}
                     item={i}
+                    fresh={fresh.has(i.id)}
                     selected={i.id === selectedId}
                     onSelect={() => go(`/todo${qs({ kind, page: pageParam, id: i.id })}`)}
                   />

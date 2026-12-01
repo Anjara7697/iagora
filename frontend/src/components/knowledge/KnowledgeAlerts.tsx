@@ -101,7 +101,7 @@ export default function KnowledgeAlerts({
                 </Btn>
               )}
               {isAdmin && configured && (
-                <Btn variant="secondary" size="sm" disabled={reindexing} onClick={onReindex}>
+                <Btn variant="secondary" size="sm" pending={reindexing} onClick={onReindex}>
                   <RefreshCw className="size-4" aria-hidden="true" />
                   {reindexing ? "Recalcul…" : "Recalculer"}
                 </Btn>

@@ -313,7 +313,7 @@ function Settings() {
               ni un champ qui reçoit le focus, ni la notification de confirmation. */}
           <div hidden={active === "consignes"} className="flex flex-col gap-2 rounded-lg border border-separator bg-surface px-4 py-3">
             <ActionsBar>
-              <Btn variant="primary" onClick={save} disabled={busy !== null}>
+              <Btn variant="primary" onClick={save} disabled={busy !== null} pending={busy === "save"}>
                 Enregistrer les paramètres
               </Btn>
               {form.source === "console" && (

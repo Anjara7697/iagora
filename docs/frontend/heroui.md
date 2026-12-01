@@ -102,7 +102,12 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 8. **Champs** : la même apparence partout (sur la page, dans une carte, dans un panneau latéral) : fond de
    surface et bordure, donnée par le thème ; aucune `variant` à choisir selon le fond.
 9. **Animations** : à l'entrée d'un écran, un fondu de 150 ms (`reveal`), le même pour tous les blocs, sans
-   cascade ni glissement ; désactivé quand l'utilisateur demande moins de mouvement. **Défilement** : toute zone qui défile dans l'écran
+   cascade ni glissement. **Retours visuels** (D-55), chacun pour dire quelque chose, jamais pour décorer, une seconde au
+   plus (en boucle seulement tant que l'attente dure) : indicateur dans le bouton d'une action en cours (`Btn`
+   `pending` : `Spinner`, `aria-busy`, libellé gardé) ; trois points « l'agent écrit » (`TypingDots`, `.typing-dots`)
+   tant que l'agent travaille ; surlignage bref de ce qui vient d'arriver ou de changer (`.flash-new` : une ligne de
+   liste, une nouvelle version de brouillon, un envoi devenu « Envoyée ») ; coche de réussite (`.pop-in`). Tout est
+   désactivé quand l'utilisateur demande moins de mouvement (`heroui.css`). **Défilement** : toute zone qui défile dans l'écran
    passe par `ScrollShadow` HeroUI (`SCROLL_SHADOW_SIZE`), qui fond le contenu en haut et en bas tant qu'il en reste :
    écran (`Screen scroll`), tableaux, menu latéral, résultats de recherche, listes des colonnes (`ListScroll`).
 10. **Couleurs métier** conservées : palette du projet, puces « agent » et « très chaud », niveaux `level-*`.
@@ -138,10 +143,12 @@ une session expirée renvoie à `/login?next=…`, qui ramène à la page en cou
 un écran connu de la console, jamais une adresse externe).
 
 16. **Barre du haut** : à gauche, la recherche unique (la palette `CommandPalette`, Ctrl K / ⌘ K : prospects,
-    pages, actions) ; à droite, « L’agent travaille sur N conversations » quand l'agent traite quelque chose
-    (`shell/AgentWorking.tsx`, lien vers la page Agent, masqué sinon ; sur mobile « L’agent N », la phrase complète
-    restant lue), « N à traiter » et le menu du compte. Pas de second champ de recherche dans un écran pour les
-    mêmes données (D-54).
+    pages, actions) ; à droite, « N à traiter » et le menu du compte. Pas de second champ de recherche dans un écran
+    pour les mêmes données. **Bulle de l'agent** (`shell/AgentBubble.tsx`, D-55) : en bas à gauche de la zone de
+    l'écran (les Toasts restent en bas à droite), sur toutes les pages, seulement quand l'agent agit. Fermée, elle dit
+    ce qu'il fait avec les trois points (« L’agent rédige… », « L’agent travaille · 2 »), puis « Terminé » quelques
+    secondes ; ouverte (`Popover`), chaque conversation traitée avec son étape et un lien, puis « Tout voir sur la page
+    Agent ». Une fin de traitement est annoncée poliment.
 17. **Menu du compte** (`shell/AccountMenu.tsx`, `Popover` HeroUI car il contient des contrôles) : identité,
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé
@@ -301,7 +308,7 @@ un écran connu de la console, jamais une adresse externe).
       consignes rapides (puces) ; la nouvelle version rappelle la consigne utilisée. Une consigne ne lève jamais une
       règle de l'agent, ce que l'écran dit.
 
-**Information en direct** (`components/agent/useAgentActivity.ts`, `shell/AgentWorking.tsx`)
+**Information en direct** (`components/agent/useAgentActivity.ts`, `shell/AgentBubble.tsx`)
 
 38. **Relire sans surcharger** : une donnée qui change sans action de l'utilisateur est relue par `usePolling`, vite
     (2 à 3 s) seulement pendant un traitement de l'agent, lentement sinon (15 à 30 s), et jamais quand l'onglet est

@@ -25,7 +25,7 @@ import { visibleGroups } from "./navigation";
 import { LinkButton } from "../ds/controls";
 import { Brand } from "../ds/Brand";
 import { CommandPalette, type Command } from "../ds/CommandPalette";
-import { AgentWorking } from "./AgentWorking";
+import { AgentBubble } from "./AgentBubble";
 import { ReplyDraftsProvider } from "./ReplyDrafts";
 
 const NAV_COLLAPSED_KEY = "iagora.nav.collapsed";
@@ -182,7 +182,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <CommandPalette commands={commands} />
             </div>
             <span className="flex-1" />
-            <AgentWorking enabled={!mustChange} />
             {inSimulator ? (
               <Chip
                 color="warning"
@@ -243,6 +242,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </main>
         </div>
       </div>
+      <AgentBubble enabled={!mustChange} navWidth={collapsed ? 64 : 240} />
     </ReplyDraftsProvider>
   );
 }

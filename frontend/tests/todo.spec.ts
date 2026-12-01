@@ -271,7 +271,9 @@ async function mockApi(
   opts: { role?: string; mode?: string; truncated?: boolean } = {},
 ) {
   const calls: Calls = { posts: [] };
-  let items = [draftItem, gapItem];
+  // Liste mutable (validation, refus, régénération) : types libres, comme une réponse de l'API.
+  type Item = Omit<typeof draftItem, "draft" | "handoff"> & { draft: (typeof draftItem)["draft"] & { instruction?: string | null } | null; handoff: unknown };
+  let items: Item[] = [draftItem, gapItem] as Item[];
   let suggestion: Record<string, unknown> | null = null;
   const decisions: unknown[] = [];
   let mode = opts.mode ?? "assisted";
@@ -303,18 +305,19 @@ async function mockApi(
       mode = (request.postDataJSON() as { mode: string }).mode;
       calls.posts.push({ path, method: "PUT", body: request.postDataJSON() });
       body = { mode };
-    } else if (path.startsWith("/conversations/c1/drafts/m1/")) {
+    } else if (path.startsWith("/conversations/c1/drafts/")) {
       const action = path.split("/").pop();
+      const current = items.find((i) => i.conversation_id === "c1" && i.draft) ?? draftItem;
       calls.posts.push({
         path,
         method: request.method(),
         body: request.postDataJSON(),
       });
       if (action === "approve" || action === "reject") {
-        items = items.filter((i) => i.id !== draftItem.id);
+        items = items.filter((i) => i.id !== current.id);
         const payload = request.postDataJSON() as { content?: string; reason?: string };
         decisions.push({
-          id: draftItem.id, conversation_id: "c1", prospect, channel: "email",
+          id: current.id, conversation_id: "c1", prospect, channel: "email",
           decision: action === "approve" ? "approved" : "rejected",
           decided_at: new Date().toISOString(), decided_by: 7,
           edited: !!payload.content, content: payload.content ?? draftItem.draft.content,
@@ -325,6 +328,17 @@ async function mockApi(
       }
       code = action === "regenerate" ? 201 : 200;
       body = { ok: true };
+      if (action === "regenerate") {
+        // Comme le serveur : l'ancienne version est remplacée par un nouveau brouillon (nouvel identifiant).
+        const payload = (request.postDataJSON() ?? {}) as { instruction?: string };
+        const regenerated: Item = {
+          ...current,
+          id: "draft:c1:m2",
+          draft: { ...draftItem.draft, message_id: "m2", content: "Bonjour Marie, voici une version plus courte.", instruction: payload.instruction ?? null },
+        };
+        items = items.map((i) => (i.id === current.id ? regenerated : i));
+        body = { reply: "Bonjour Marie, voici une version plus courte.", handoff_reason: null };
+      }
     } else if (path === "/knowledge/suggestions/prefill")
       body = {
         question: "Le certificat est-il reconnu par l'État ?",
@@ -517,10 +531,14 @@ test("refuser exige un motif ; régénérer appelle l'agent", async ({ page }) =
   await expect
     .poll(() => calls.posts.find((p) => p.path.endsWith("/regenerate"))?.body)
     .toEqual({});
-  await expect(page.getByText("Nouvelle réponse demandée", { exact: true })).toBeVisible();
+  // La nouvelle version s'ouvre aussitôt, marquée, au lieu de l'élément suivant.
+  await expect(page.getByText("Nouvelle version prête", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Voir la décision" })).toHaveCount(0);
+  await expect(page).toHaveURL(/id=draft%3Ac1%3Am2/);
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
+  await expect(draft.getByText("Nouvelle version", { exact: true })).toBeVisible();
+  await expect(draft).toContainText("Bonjour Marie, voici une version plus courte.");
 
-  await page.getByRole("button", { name: /Marie Dupont/ }).click();
   await page.getByRole("button", { name: "Refuser le brouillon" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Refuser le brouillon ?" });
   const confirm = dialog.getByRole("button", { name: "Refuser le brouillon" });
@@ -535,7 +553,7 @@ test("refuser exige un motif ; régénérer appelle l'agent", async ({ page }) =
   await expect
     .poll(() => calls.posts)
     .toContainEqual({
-      path: "/conversations/c1/drafts/m1/reject",
+      path: "/conversations/c1/drafts/m2/reject",
       method: "POST",
       body: { reason: "Ton trop familier" },
     });
@@ -570,7 +588,10 @@ test("régénérer avec une consigne : raccourcis, limite et envoi", async ({ pa
   await expect
     .poll(() => calls.posts.find((p) => p.path.endsWith("/regenerate"))?.body)
     .toEqual({ instruction: "Parle du financement, en deux phrases" });
-  await expect(page.getByText("Nouvelle réponse demandée", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nouvelle version prête", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Brouillon de l’agent" })).toContainText(
+    "Version rédigée avec la consigne : « Parle du financement, en deux phrases »",
+  );
 });
 
 test("brouillon modifié : aucune perte sans confirmation", async ({ page }) => {
@@ -1228,4 +1249,60 @@ test("question sans réponse : le conseiller propose la réponse pour la base", 
     target_code: "ebihar_students",
   });
   await auditA11y(page, "À traiter, proposition pour la base");
+});
+
+test("régénérer : l'agent dit qu'il réécrit, puis la nouvelle version s'ouvre surlignée (règle 9)", async ({ page }) => {
+  await mockApi(page);
+  // Réponse retardée, comme le vrai modèle : l'état « réécriture » doit se voir pendant l'attente.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/conversations/c1/drafts/m1/regenerate", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await open(page);
+  await page.getByRole("button", { name: /Marie Dupont/ }).click();
+  await page.getByRole("button", { name: "Régénérer" }).click();
+  await page.getByRole("alertdialog", { name: "Régénérer la réponse ?" }).getByRole("button", { name: "Régénérer" }).click();
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
+  await expect(draft.getByRole("status").filter({ hasText: "L’agent réécrit la réponse" })).toBeVisible();
+  await expect(draft.getByRole("button", { name: "Réécriture…" })).toHaveAttribute("data-pending", "true");
+  await expect(draft.getByRole("button", { name: /Valider la réponse/ })).toBeDisabled();
+  await auditA11y(page, "brouillon en cours de réécriture");
+  release();
+  await expect(page.getByText("Nouvelle version prête", { exact: true })).toBeVisible();
+  await expect(draft.getByText("Nouvelle version", { exact: true })).toBeVisible();
+  await expect(draft.getByText(/L’agent réécrit la réponse/)).toHaveCount(0);
+  // La ligne de la nouvelle version, arrivée sous les yeux, est surlignée une fois.
+  await expect(page.locator("li.flash-new")).toHaveCount(1);
+});
+
+test("après validation : l'état d'envoi se met à jour tout seul jusqu'à « Envoyée » (règle 38)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page);
+  await page.getByRole("button", { name: /Marie Dupont/ }).click();
+  await page.getByRole("button", { name: "Valider la réponse" }).click();
+  await expect.poll(() => calls.posts.some((p) => p.path.endsWith("/approve"))).toBe(true);
+  await page.getByRole("button", { name: "Voir la décision" }).click();
+  const delivery = page.getByRole("region", { name: "État d’envoi" });
+  await expect(delivery).toContainText("Approuvée, prête à envoyer");
+  // Le serveur termine l'envoi : sans « Actualiser », l'écran le montre à la relecture suivante.
+  await page.route("**/api/v1/todo/treated", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: draftItem.id, conversation_id: "c1", prospect, channel: "email", decision: "approved",
+            decided_at: new Date().toISOString(), decided_by: 7, edited: false, content: draftItem.draft.content,
+            reason: null, execution: "sent", execution_detail: null,
+          },
+        ],
+        total: 1,
+        hours: 24,
+        truncated: false,
+      },
+    }),
+  );
+  await expect(delivery.getByRole("heading")).toContainText("Envoyée", { timeout: 10_000 });
+  await expect(delivery).toHaveClass(/flash-new/);
 });

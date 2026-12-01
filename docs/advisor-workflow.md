@@ -75,10 +75,15 @@ requête agrégée et des compteurs exhaustifs avant exploitation à cette éche
 
 ## Suivre l'agent en temps réel
 
-- **Barre du haut, sur tous les écrans** : « L’agent travaille sur N conversations » quand l'agent traite un message
-  ou va le faire (emails regroupés, nouvel essai). Le lien ouvre la page Agent, section « En cours maintenant ».
-  Une attente qui demande un conseiller (mode manuel, campagne à attribuer) n'y figure pas : elle reste sur la
-  page Agent. Rien ne s'affiche quand l'agent ne traite rien.
+- **Bulle de l'agent, sur tous les écrans** (en bas à gauche) : « L’agent rédige… » avec trois points animés quand
+  l'agent traite un message ou va le faire (emails regroupés, nouvel essai), puis « Terminé » quelques secondes. Un
+  clic l'ouvre : chaque conversation traitée, son étape, un lien vers elle et vers la page Agent. Une attente qui
+  demande un conseiller (mode manuel, campagne à attribuer) n'y figure pas : elle reste sur la page Agent. Rien ne
+  s'affiche quand l'agent ne traite rien.
+- **Régénérer un brouillon** : pendant la réécriture, le brouillon s'estompe et « L’agent réécrit la réponse » donne
+  l'étape en cours ; la nouvelle version s'ouvre ensuite dans la file, marquée « Nouvelle version » et surlignée.
+- **Après validation** : dans « Traités », l'état d'envoi se relit tout seul (toutes les 3 s) jusqu'à « Envoyée »,
+  marquée d'une coche, ou jusqu'à un échec.
 - **Nouvel élément à traiter** : quand la file « À traiter » grandit (brouillon prêt, transfert, incident), un
   message discret le dit, quel que soit l'écran, avec **Ouvrir À traiter**. Le compteur est relu à la fin de
   chaque traitement de l'agent et toutes les 30 s (onglet visible seulement) ; rien n'est annoncé au premier

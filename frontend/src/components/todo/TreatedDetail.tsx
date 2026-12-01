@@ -3,8 +3,10 @@
 /** Détail d'une décision prise dans les 24 dernières heures : trace, état d'envoi et nouvelle tentative. */
 
 import { toast } from "@heroui/react";
-import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { CircleCheck, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { usePolling } from "@/components/agent/useAgentActivity";
+import { TypingDots } from "@/components/ds/motion";
 import { useCurrentUser } from "@/lib/session";
 import { Btn, ErrorText, LinkButton, Tag } from "@/components/ds/controls";
 import { Eyebrow } from "@/components/ds/layout";
@@ -14,6 +16,10 @@ import { CHANNELS, formatDate, fullName, label, EXECUTION } from "@/lib/labels";
 import type { TreatedItem } from "@/lib/types";
 import { Box } from "@/components/ds/card";
 import { revealed, EXECUTION_HELP, EXECUTION_TONE, DetailHead } from "@/components/todo/shared";
+
+const SENDING_POLL_MS = 3000;
+const IDLE_MS = 60_000;
+const NOOP = () => {};
 
 export function TreatedDetail({
   item,
@@ -31,6 +37,16 @@ export function TreatedDetail({
   const name = item.prospect
     ? fullName(item.prospect) || item.prospect.email || "Prospect"
     : "Prospect";
+  // Envoi en attente : l'état se relit tout seul toutes les 3 s jusqu'à « Envoyée » ou un échec (règle 38).
+  const inFlight = item.decision === "approved" && (item.execution === "approved" || item.execution === "sending");
+  usePolling(inFlight ? onChanged : NOOP, inFlight ? SENDING_POLL_MS : IDLE_MS);
+  // Passage à « Envoyée » sous les yeux du conseiller : coche et surlignage bref (règle 9).
+  const previous = useRef(item.execution);
+  const [justSent, setJustSent] = useState(false);
+  useEffect(() => {
+    if (previous.current !== item.execution && item.execution === "sent") setJustSent(true);
+    previous.current = item.execution;
+  }, [item.execution]);
   const canRetry =
     item.decision === "approved" &&
     (item.execution === "failed" || item.execution === "blocked") &&
@@ -77,23 +93,29 @@ export function TreatedDetail({
           </LinkButton>
         }
       />
-      <Box as="section" aria-label="État d’envoi" {...revealed(1, "gap-3 p-5")}>
+      <Box as="section" aria-label="État d’envoi" {...revealed(1, `gap-3 p-5 ${justSent ? "flash-new" : ""}`)}>
         <div className="flex flex-wrap items-start gap-3">
           <div className="flex flex-1 flex-col gap-1">
             <Eyebrow>État d’envoi</Eyebrow>
-            <h3 className="flex items-center gap-2 type-title-sm font-semibold text-foreground">
-              <span
-                className={`size-2 rounded-full ${
-                  EXECUTION_TONE[item.execution] === "success"
-                    ? "bg-success"
-                    : EXECUTION_TONE[item.execution] === "danger"
-                      ? "bg-danger"
-                      : EXECUTION_TONE[item.execution] === "accent"
-                        ? "bg-accent"
-                        : "bg-muted"
-                }`}
-                aria-hidden="true"
-              />
+            <h3 className="flex items-center gap-2 type-title-sm font-semibold text-foreground" aria-live="polite">
+              {item.execution === "sent" ? (
+                <CircleCheck className="pop-in size-5 text-success" aria-hidden="true" />
+              ) : inFlight ? (
+                <TypingDots className="text-accent" />
+              ) : (
+                <span
+                  className={`size-2 rounded-full ${
+                    EXECUTION_TONE[item.execution] === "success"
+                      ? "bg-success"
+                      : EXECUTION_TONE[item.execution] === "danger"
+                        ? "bg-danger"
+                        : EXECUTION_TONE[item.execution] === "accent"
+                          ? "bg-accent"
+                          : "bg-muted"
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
               {label(EXECUTION, item.execution)}
             </h3>
           </div>
