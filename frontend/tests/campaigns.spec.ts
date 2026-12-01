@@ -506,7 +506,7 @@ test("fiche : entonnoir, niveaux, sources avec effectifs et lien vers les prospe
   await expect(funnel.getByText("Rendez-vous")).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Niveaux d'intérêt" })
+      .getByRole("region", { name: "Niveaux d’intérêt" })
       .getByText("Très chaud"),
   ).toBeVisible();
   await page.getByRole("tab", { name: "Sources" }).click();
@@ -814,7 +814,7 @@ test("fiche : un onglet s'ouvre par lien direct, une valeur inconnue revient à 
   await login(page, "/campaigns/1?tab=settings");
   await expect(page.getByRole("tab", { name: "Réglages" })).toHaveAttribute("aria-selected", "true");
   await page.goto("/campaigns/1?tab=inconnu&from=https%3A%2F%2Fexemple.test");
-  await expect(page.getByRole("tab", { name: "Vue d'ensemble" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Vue d’ensemble" })).toHaveAttribute("aria-selected", "true");
   // Une URL de retour étrangère n'est jamais suivie.
   await expect(page.getByRole("main").getByRole("link", { name: "Campagnes", exact: true })).toHaveAttribute("href", "/campaigns");
 });
@@ -884,7 +884,15 @@ test("réglages : autonomie de l'agent par type de message (D-51)", async ({ pag
   await page.getByRole("option", { name: "Automatique, sans validation" }).click();
   await panel.getByRole("button", { name: /Réponses : autonomie de l’agent/ }).click();
   await page.getByRole("option", { name: "Arrêté sur cette campagne" }).click();
+  // Passer en automatique : confirmation qui dit l'effet ; Annuler n'enregistre rien (règles 14 et 37).
   await save.click();
+  const confirm = page.getByRole("alertdialog", { name: "Envoyer sans validation ?" });
+  await expect(confirm).toContainText("Relances : les messages de l’agent partiront sans relecture");
+  await confirm.getByRole("button", { name: "Annuler" }).click();
+  await expect(confirm).toBeHidden();
+  expect(calls.requests.some((r) => r.method === "PUT" && r.path === "/campaigns/1/agent-modes")).toBe(false);
+  await save.click();
+  await page.getByRole("alertdialog", { name: "Envoyer sans validation ?" }).getByRole("button", { name: "Passer en automatique" }).click();
   await expect
     .poll(() => calls.requests.find((r) => r.method === "PUT" && r.path === "/campaigns/1/agent-modes")?.body)
     .toEqual({ first_contact: null, reply: "manual", follow_up: "auto" });

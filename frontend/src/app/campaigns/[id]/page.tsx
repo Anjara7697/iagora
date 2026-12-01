@@ -74,7 +74,7 @@ function CampaignDetail() {
       toast.success(success);
       reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Échec de l'enregistrement");
+      setError(err instanceof ApiError ? err.message : "Échec de l’enregistrement");
     } finally {
       setBusy(false);
     }

@@ -32,7 +32,7 @@ export const LEVELS: Record<string, string> = {
 };
 
 export const ACTIONS: Record<string, string> = {
-  continue_conversation: "Poursuivre l'échange",
+  continue_conversation: "Poursuivre l’échange",
   propose_meeting: "Proposer un rendez-vous",
   book_meeting: "Réserver le rendez-vous",
   human_handoff: "Transférer à un conseiller",
@@ -87,7 +87,7 @@ export function formatDate(iso: string | null | undefined): string {
 
 export const CONVERSATION_STATUS: Record<string, string> = {
   open: "Ouverte",
-  handed_off: "En attente d'un conseiller",
+  handed_off: "En attente d’un conseiller",
   closed: "Clôturée",
 };
 
@@ -119,7 +119,7 @@ export function relativeTime(
     0,
     Math.round((now - new Date(iso).getTime()) / 60000),
   );
-  if (minutes < 1) return "à l'instant";
+  if (minutes < 1) return "à l’instant";
   if (minutes < 60) return `il y a ${minutes} min`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `il y a ${hours} h`;
@@ -184,7 +184,7 @@ export const CAMPAIGN_STATUS_EFFECT: Record<string, string> = {
 export const SOURCE_TYPES: Record<string, string> = {
   ads: "Publicité",
   form: "Formulaire",
-  landing_page: "Page d'atterrissage",
+  landing_page: "Page d’atterrissage",
   webinar: "Webinaire",
   import: "Import",
 };

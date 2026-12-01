@@ -231,7 +231,7 @@ export function EnrollmentReview({ item, onDone, onDirtyChange }: PanelProps) {
 
   return (
     <ReviewCard
-      label="Confirmer l'inscription depuis la preuve reçue"
+      label="Confirmer l’inscription depuis la preuve reçue"
       title="Confirmer l’inscription"
       intro="Ouvrez l’email original, contrôlez l’identité et le programme. Le parcours choisi passe à « Converti »."
     >
@@ -285,7 +285,7 @@ export function EnrollmentReview({ item, onDone, onDirtyChange }: PanelProps) {
               disabled={!selected || reference.trim().length < 10 || busy}
               onClick={() => void confirm()}
             >
-              {busy ? "Confirmation en cours…" : "Confirmer l'inscription"}
+              {busy ? "Confirmation en cours…" : "Confirmer l’inscription"}
             </Btn>
             <Btn variant="ghost" disabled={prospect.loading} onClick={prospect.reload}>
               <RefreshCw className="size-4" aria-hidden="true" />
@@ -338,7 +338,7 @@ export function OptOutReview({ item, onDone }: PanelProps) {
 
   return (
     <ReviewCard
-      label="Vérifier l'opposition"
+      label="Vérifier l’opposition"
       title="Était-ce une demande d’arrêt ?"
       intro="La désinscription a été enregistrée par prudence : aucun message ne part tant qu’elle n’est pas levée."
     >

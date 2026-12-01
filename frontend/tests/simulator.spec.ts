@@ -239,18 +239,18 @@ test("message type, décision, brouillon et approbation", async ({ page }) => {
   await page.getByRole("button", { name: "Envoyer" }).click();
 
   const decision = page.getByRole("complementary", {
-    name: "Décision de l'agent",
+    name: "Décision de l’agent",
   });
-  await expect(decision.getByText("Poursuivre l'échange")).toBeVisible();
+  await expect(decision.getByText("Poursuivre l’échange")).toBeVisible();
   await expect(decision.getByText("Programme eBIHAR / Durée")).toBeVisible();
   await expect(decision.getByText("90 %")).toBeVisible();
   await expect(
-    page.getByText("Brouillon de l'agent en attente de validation"),
+    page.getByText("Brouillon de l’agent en attente de validation"),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Approuver" }).click();
   await expect(
-    page.getByText("Brouillon de l'agent en attente de validation"),
+    page.getByText("Brouillon de l’agent en attente de validation"),
   ).toHaveCount(0);
   expect(posts.some((p) => p.path.endsWith("/approve"))).toBe(true);
   expect(posts[0]).toEqual({
@@ -303,7 +303,7 @@ test("arrêt d'urgence : avertissement", async ({ page }) => {
   // Attendre la fin de la connexion (jeton enregistré, redirection) avant de naviguer.
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   await page.goto("/simulator");
-  await expect(page.getByText("Arrêt d'urgence actif")).toBeVisible();
+  await expect(page.getByText("Arrêt d’urgence actif")).toBeVisible();
   // Règle 13 : l'état durable propose l'action qui le résout.
   await expect(page.getByRole("link", { name: "Ouvrir la page Agent" })).toHaveAttribute("href", "/agent");
 });
@@ -316,9 +316,9 @@ test("déclenchement automatique : la décision de l'agent est reprise sans erre
   await page.getByLabel("Message du prospect").fill("Bonjour");
   await page.getByRole("button", { name: "Envoyer" }).click();
   const decision = page.getByRole("complementary", {
-    name: "Décision de l'agent",
+    name: "Décision de l’agent",
   });
-  await expect(decision.getByText("Poursuivre l'échange")).toBeVisible();
+  await expect(decision.getByText("Poursuivre l’échange")).toBeVisible();
   await expect(page.getByText("Aucun message du prospect")).toHaveCount(0);
   await expect(
     page.getByText("Le programme dure 18 mois.").first(),
@@ -389,7 +389,7 @@ test("parcours guidé : le prospect ne voit la réponse qu’après validation",
     .click();
   await page.getByRole("button", { name: /Étape 1/ }).click();
   await page.getByRole("button", { name: "Envoyer au vrai agent" }).click();
-  const operator = page.getByRole("region", { name: "Échange opérateur" });
+  const operator = page.getByRole("region", { name: "Échange et brouillons" });
   const mailbox = page.getByRole("region", { name: "Boîte du prospect" });
   await expect(
     operator.getByText("Le programme dure 18 mois.", { exact: true }),

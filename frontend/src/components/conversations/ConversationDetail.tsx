@@ -125,7 +125,7 @@ export function ConversationDetail({
       prospect.reload();
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Échec de l'opération");
+      setError(err instanceof ApiError ? err.message : "Échec de l’opération");
     } finally {
       setPending(null);
     }
@@ -219,7 +219,7 @@ export function ConversationDetail({
           {!readOnly && conv && conv.status === "handed_off" && (
             <Btn size="sm" variant="secondary" disabled={busy || syncing} onClick={() => setConfirm("give_back")}>
               <Bot className="size-4" aria-hidden="true" />
-              Rendre la main à l&apos;agent
+              Rendre la main à l’agent
             </Btn>
           )}
           {!readOnly && conv && conv.status === "closed" && (
@@ -273,7 +273,7 @@ export function ConversationDetail({
         <Alert status="danger" role="status" {...reveal(1)}>
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Ce prospect s&apos;est désinscrit : aucun message ne peut lui être envoyé.</Alert.Title>
+            <Alert.Title>Ce prospect s’est désinscrit : aucun message ne peut lui être envoyé.</Alert.Title>
           </Alert.Content>
         </Alert>
       )}

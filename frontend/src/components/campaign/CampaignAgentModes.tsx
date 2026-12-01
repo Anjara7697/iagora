@@ -3,6 +3,7 @@
 import { toast } from "@heroui/react";
 import { useState } from "react";
 import { AGENT_COPY, AgentDot } from "@/components/agent/AgentStatus";
+import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
 import { Btn, Notice, SelectBox } from "@/components/ds/controls";
 import { Panel } from "@/components/ds/layout";
 import { Loading } from "@/components/ds/ui";
@@ -56,7 +57,10 @@ function ModesForm({ data, canEdit, onSaved, campaignId }: { data: Modes; canEdi
   const initial = fromServer(data);
   const [draft, setDraft] = useState<Draft>(initial);
   const [busy, setBusy] = useState(false);
+  const [confirmAuto, setConfirmAuto] = useState(false);
   const changed = KINDS.some(({ kind }) => draft[kind] !== initial[kind]);
+  // Passer un type de message en automatique : ses messages partiront sans relecture (règles 14 et 37).
+  const newlyAuto = KINDS.filter(({ kind }) => draft[kind] === "auto" && initial[kind] !== "auto");
   const globalLabel = AGENT_COPY[data.global_mode].short.toLowerCase();
   const options = [
     { value: INHERIT, label: `Réglage général (${globalLabel})` },
@@ -123,12 +127,25 @@ function ModesForm({ data, canEdit, onSaved, campaignId }: { data: Modes; canEdi
       </ul>
       {canEdit && (
         <div className="flex flex-wrap items-center gap-3">
-          <Btn variant="secondary" disabled={busy || !changed} onClick={() => void save()}>
+          <Btn
+            variant="secondary"
+            disabled={busy || !changed}
+            onClick={() => (newlyAuto.length > 0 ? setConfirmAuto(true) : void save())}
+          >
             Enregistrer l’autonomie
           </Btn>
           {data.updated_at && <span className="type-caption text-muted">Modifié le {formatDate(data.updated_at)}.</span>}
         </div>
       )}
+      <ConfirmDialog
+        isOpen={confirmAuto}
+        onOpenChange={setConfirmAuto}
+        status="warning"
+        title="Envoyer sans validation ?"
+        description={`${newlyAuto.map(({ title }) => title).join(", ")} : les messages de l’agent partiront sans relecture d’un conseiller, dans la fenêtre d’envoi. L’arrêt d’urgence reste possible à tout moment.`}
+        confirmLabel="Passer en automatique"
+        onConfirm={() => void save()}
+      />
     </div>
   );
 }

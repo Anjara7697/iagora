@@ -99,7 +99,7 @@ export default function ProspectOverview({
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <Panel label="Profil collecté" title="Profil collecté">
           {Object.keys(p.profile).length === 0 ? (
-            <EmptyText>Rien de collecté pour l&apos;instant.</EmptyText>
+            <EmptyText>Rien de collecté pour l’instant.</EmptyText>
           ) : (
             <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {Object.entries(p.profile).map(([k, v]) => (

@@ -128,6 +128,16 @@ test("agent : « En cours maintenant » liste les conversations traitées, avec 
   await expect(region.getByRole("link", { name: "Inès Morel" })).toHaveAttribute("href", "/conversations?id=c1");
   await expect(region).toContainText("Recherche dans la base et rédaction de la réponse");
   await expect(region).toContainText("L’agent rédige…");
+  await expect(region.getByText("Fictif", { exact: true })).toHaveCount(0);
+});
+
+test("agent : un prospect fictif en cours porte la pastille « Fictif » (règle 40)", async ({ page }) => {
+  const demo = [{ ...live[0], prospect: { ...live[0].prospect, email: "ines.morel@demo.example.com" } }];
+  await mockApi(page, "ADVISOR", "assisted", demo);
+  await open(page);
+  const region = page.getByRole("region", { name: "En cours maintenant" });
+  await expect(region.getByRole("link", { name: "Inès Morel" })).toBeVisible();
+  await expect(region.getByText("Fictif", { exact: true })).toBeVisible();
 });
 
 test("agent : rien en cours", async ({ page }) => {

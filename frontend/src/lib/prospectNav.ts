@@ -5,10 +5,10 @@
 type Query = { get: (key: string) => string | null };
 
 export const PROSPECT_TABS = {
-  overview: "Vue d'ensemble",
+  overview: "Vue d’ensemble",
   conversation: "Conversation",
   journey: "Parcours",
-  decisions: "Décisions de l'agent",
+  decisions: "Décisions de l’agent",
 };
 export type ProspectTab = keyof typeof PROSPECT_TABS;
 

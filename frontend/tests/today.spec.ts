@@ -212,7 +212,7 @@ test("accueil : salutation, répartition de la file, signaux forts, activité, r
     hot.getByRole("link", { name: /Sophie Merlin/ }),
   ).toHaveAttribute("href", "/prospects/5");
   await expect(hot.getByText("Très chaud")).toBeVisible();
-  const activity = page.getByRole("region", { name: "Activité de l'agent" });
+  const activity = page.getByRole("region", { name: "Activité de l’agent" });
   await expect(activity.getByText("prospects analysés")).toBeVisible();
   await expect(
     activity.getByText("L’agent n’a envoyé aucun message sans validation."),
@@ -334,4 +334,37 @@ test("accueil à 1440 × 900 : l'essentiel tient dans le premier écran", async 
   await expect(page.getByRole("region", { name: "Prospects à fort signal" }).getByRole("link").first()).toBeInViewport();
   await expect(page.getByText("L’agent n’a envoyé aucun message sans validation.")).toBeInViewport();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("accueil : un prospect fictif porte la pastille « Fictif » dans les signaux forts et les rendez-vous (règle 40)", async ({ page }) => {
+  await mockApi(page);
+  const demo = "camille.demo@demo.example.com";
+  await page.route("**/api/v1/dashboard/summary", (route) =>
+    route.fulfill({ json: { ...summary, hot_prospects: [{ ...summary.hot_prospects[0], email: demo }] } }),
+  );
+  await page.route(/\/api\/v1\/appointments\?/, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: 9,
+            prospect: { id: 5, first_name: "Sophie", last_name: "Merlin", email: demo },
+            advisor_id: 1,
+            advisor_name: "nadia.cisse",
+            start_at: "2030-11-20T13:00:00Z",
+            end_at: "2030-11-20T14:00:00Z",
+            status: "scheduled",
+            meeting_url: "https://zoom.example/9",
+          },
+        ],
+        total: 1,
+        limit: 5,
+        offset: 0,
+      },
+    }),
+  );
+  await open(page);
+  await expect(page.getByRole("heading", { name: "Prochains rendez-vous" })).toBeVisible();
+  await expect(page.getByText("Fictif", { exact: true })).toHaveCount(2);
+  await auditA11y(page, "accueil : données fictives");
 });

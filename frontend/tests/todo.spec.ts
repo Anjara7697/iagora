@@ -210,7 +210,7 @@ test("email d'admission : le conseiller confirme le bon parcours avec la preuve"
   await choose(page.getByLabel("Parcours confirmé par la preuve"), "27");
   await page.getByLabel("Note facultative").fill("Identité vérifiée");
   await page
-    .getByRole("button", { name: "Confirmer l'inscription", exact: true })
+    .getByRole("button", { name: "Confirmer l’inscription", exact: true })
     .click();
   await expect(page.getByText("Inscription confirmée", { exact: true })).toBeVisible();
   expect(submitted).toEqual({
@@ -368,7 +368,7 @@ test("mobile : traitement lisible et retour explicite à la file", async ({
   const list = page.getByRole("complementary", { name: "Éléments à traiter" });
   await list.getByRole("button", { name: /Marie Dupont/ }).click();
   await expect(
-    page.getByRole("region", { name: "Brouillon de l'agent" }),
+    page.getByRole("region", { name: "Brouillon de l’agent" }),
   ).toBeVisible();
   await expect(list).toBeHidden();
   // The response is readable immediately, before scrolling through diagnostics.
@@ -408,7 +408,7 @@ test("file triée, filtres par type, recommandation et brouillon", async ({
   const detail = page.getByRole("region", { name: "À traiter : Marie Dupont" });
   await expect(detail.getByText("Prochaine action recommandée")).toBeVisible();
   const evidence = detail.getByRole("region", { name: "Éléments pour décider" });
-  const draft = detail.getByRole("region", { name: "Brouillon de l'agent" });
+  const draft = detail.getByRole("region", { name: "Brouillon de l’agent" });
   // La décision passe avant les éléments qui l'éclairent (UX-01) : le brouillon précède la recommandation.
   const evidenceNode = await evidence.elementHandle();
   expect(
@@ -489,7 +489,7 @@ test("approuver une version modifiée envoie le texte au serveur", async ({
   await expect(page.getByRole("navigation", { name: "Navigation principale" }).getByLabel("1 en attente")).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "1 à traiter" })).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Brouillon de l'agent" }),
+    page.getByRole("region", { name: "Brouillon de l’agent" }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Voir la décision" }).click();
   await expect(page).toHaveURL(/tab=treated&id=draft%3Ac1%3Am1/);
@@ -607,7 +607,7 @@ test("brouillon modifié : aucune perte sans confirmation", async ({ page }) => 
   await page.getByRole("button", { name: "Annuler la modification" }).click();
   await discard.getByRole("button", { name: "Abandonner" }).click();
   await expect(page.getByLabel("Texte du brouillon")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Brouillon de l'agent" })).toContainText(draftItem.draft.content);
+  await expect(page.getByRole("region", { name: "Brouillon de l’agent" })).toContainText(draftItem.draft.content);
 
   // Sans modification, changer d'élément ne demande rien.
   await page.getByRole("button", { name: /Ahmed Belkacem/ }).click();
@@ -719,7 +719,7 @@ test("brouillon : objet, pied de message non modifiable et exécution à valider
     .getByRole("button", { name: /Marie Dupont/ })
     .first()
     .click();
-  const draft = page.getByRole("region", { name: "Brouillon de l'agent" });
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
   await expect(
     draft.getByText("objet : Re: Financement du Master"),
   ).toBeVisible();
@@ -835,7 +835,7 @@ test("échec de validation : le brouillon reste accessible et aucune réussite n
   await page
     .getByRole("button", { name: "Valider la réponse", exact: true })
     .click();
-  const draft = page.getByRole("region", { name: "Brouillon de l'agent" });
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
   await expect(draft.getByRole("alert")).toHaveText(
     "Validation temporairement indisponible",
   );
@@ -1088,7 +1088,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720
     await mockApi(page);
     await open(page);
     await page.getByRole("complementary", { name: "Éléments à traiter" }).getByRole("button", { name: /Marie Dupont/ }).click();
-    const validate = page.getByRole("region", { name: "Brouillon de l'agent" }).getByRole("button", { name: "Valider la réponse", exact: true });
+    const validate = page.getByRole("region", { name: "Brouillon de l’agent" }).getByRole("button", { name: "Valider la réponse", exact: true });
     await expect(validate).toBeVisible();
     // Dans la fenêtre dès l'ouverture, sans défilement de la page.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);

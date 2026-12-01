@@ -26,7 +26,7 @@ function exportCsv(data: DashboardOverview) {
   rows.push(["Période", "Jours", data.days], ["Période", "Depuis le", formatDay(data.since)]);
   data.funnel.forEach((step, i) => {
     rows.push(["Entonnoir", step.label, step.count]);
-    if (i > 0) rows.push(["Entonnoir (% de l'étape précédente)", step.label, share(step.count, data.funnel[i - 1].count)]);
+    if (i > 0) rows.push(["Entonnoir (% de l’étape précédente)", step.label, share(step.count, data.funnel[i - 1].count)]);
   });
   data.by_target.forEach((b) => rows.push(["Par programme", b.label, b.count]));
   data.by_source.forEach((b) => rows.push(["Par source", b.label, b.count]));
