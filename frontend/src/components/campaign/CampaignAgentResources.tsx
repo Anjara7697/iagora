@@ -129,7 +129,7 @@ export default function CampaignAgentResources({
         <Btn
           variant="secondary"
           className="w-fit"
-          disabled={busy || invalid || !changed}
+          disabled={busy || invalid || !changed} pending={busy}
           onClick={() =>
             onPatch({
               email_subject: subject.trim() || null,

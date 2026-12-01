@@ -105,6 +105,7 @@ test("import CSV : aperçu obligatoire puis import", async ({ page }) => {
 test("import dans une campagne : consentement compté puis premiers contacts préparés sur place", async ({ page }) => {
   await mockApi(page, []);
   let prepared = 0;
+  let readsAfter = 0;
   const salon = { id: 4, name: "Rentrée", status: "active", sources: [{ id: 9, name: "Salon", type: "import" }] };
   await page.route("**/api/v1/campaigns?**", (route) =>
     route.fulfill({ json: { items: [salon], total: 1, limit: 200, offset: 0 } }),
@@ -112,6 +113,9 @@ test("import dans une campagne : consentement compté puis premiers contacts pr�
   await page.route("**/api/v1/campaigns/4", (route) => route.fulfill({ json: salon }));
   await page.route("**/api/v1/campaigns/4/first-contacts", async (route) => {
     if (route.request().method() === "POST") prepared += 1;
+    else if (prepared) readsAfter += 1;
+    // L'agent finit de rédiger après deux relectures : la progression avance puis s'achève.
+    const remaining = prepared && readsAfter < 2 ? 2 : 0;
     await route.fulfill({
       json: {
         campaign_active: true,
@@ -120,7 +124,7 @@ test("import dans une campagne : consentement compté puis premiers contacts pr�
         without_consent: 0,
         without_email: 0,
         already_contacted: 0,
-        in_progress: prepared ? 2 : 0,
+        in_progress: remaining,
         opted_out: 0,
       },
     });
@@ -147,6 +151,11 @@ test("import dans une campagne : consentement compté puis premiers contacts pr�
   await page.getByRole("alertdialog").getByRole("button", { name: "Préparer" }).click();
   await expect(page.getByText("2 premiers contacts en préparation")).toBeVisible();
   expect(prepared).toBe(1);
+  // Progression en direct (règle 9), puis fin annoncée avec le lien vers la file.
+  await expect(card.getByRole("status").filter({ hasText: "L’agent rédige les premiers contacts · 0 / 2" })).toBeVisible();
+  await expect(card.getByRole("progressbar", { name: "Premiers contacts préparés" })).toBeVisible();
+  await expect(card.getByText("2 premiers contacts prêts dans « À traiter ».")).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByRole("link", { name: "Les relire" })).toHaveAttribute("href", "/todo?kind=first_contact");
   await expect(result.getByRole("link", { name: "Voir la campagne" })).toHaveAttribute("href", "/campaigns/4?tab=prospects");
   await auditA11y(page, "import CSV dans une campagne");
 });

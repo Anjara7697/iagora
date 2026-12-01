@@ -1236,7 +1236,9 @@ test("prospects de la campagne : importer une liste et préparer les premiers co
   await expect(page.getByText("2 premiers contacts en préparation")).toBeVisible();
   expect(calls.requests.filter((r) => r.path === "/campaigns/1/first-contacts")).toHaveLength(1);
   await expect(card.getByText("Personne à aborder pour l’instant.")).toBeVisible();
-  await expect(card.getByText("2 en préparation", { exact: false })).toBeVisible();
+  // La préparation en cours se lit dans la carte, avec sa progression (règle 35, D-57).
+  await expect(card.getByRole("status").filter({ hasText: "L’agent rédige les premiers contacts · 0 / 2" })).toBeVisible();
+  await expect(card.getByRole("progressbar", { name: "Premiers contacts préparés" })).toBeVisible();
 });
 
 test("campagne en brouillon : les premiers contacts attendent son activation", async ({ page }) => {

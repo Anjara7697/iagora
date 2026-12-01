@@ -165,7 +165,7 @@ export default function CampaignSources({
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Btn variant="primary" type="submit" disabled={busy || !draft.name.trim()}>
+                  <Btn variant="primary" type="submit" disabled={busy || !draft.name.trim()} pending={busy}>
                     <Plus className="size-4" aria-hidden="true" />
                     Ajouter à la campagne
                   </Btn>

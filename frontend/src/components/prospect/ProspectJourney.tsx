@@ -252,7 +252,7 @@ function CampaignAttribution({ id, onDone }: { id: number; onDone: () => void })
       )}
       {error && <ErrorText>Attribution impossible : {error}</ErrorText>}
       <div>
-        <Btn type="submit" variant="primary" disabled={busy || !campaign || !source}>
+        <Btn type="submit" variant="primary" disabled={busy || !campaign || !source} pending={busy}>
           Attribuer et démarrer le suivi
         </Btn>
       </div>
