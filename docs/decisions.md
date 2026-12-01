@@ -769,3 +769,21 @@ savait ni quand la boîte avait été relevée, ni qu'un envoi était en cours.
   Intégrations (administrateur).
 - Bulle : visible pendant un envoi, des relances ou après un échec de la boîte ; section « Tâches de fond » dans
   le panneau. Pas de migration (MongoDB).
+
+## D-58 — Consommation et coût du modèle
+
+**Contexte.** Chaque exécution de l'agent garde ses appels au modèle (`llm_calls`, AUDIT-AI-004), mais sans écran qui
+les additionne ni prix : impossible de dire combien coûte l'agent. L'analyse du message (sortie structurée) ne
+remontait pas ses jetons.
+
+**Décision** (responsable du projet, 01/12/2026 : « pouvoir savoir combien l'agent coûte » ; résumé sur la page
+Agent et détail dans Analyses ; prix saisis dans Paramètres).
+- Jetons de l'analyse du message récupérés (`with_structured_output(include_raw=True)`, réponse brute) ; une erreur
+  d'analyse est levée comme avant.
+- `GET /analytics/llm-usage?days=7|30|90` (administrateur) : traitements, réponses rédigées, appels, échecs, appels
+  sans jetons renvoyés, jetons en entrée et en sortie, par modèle et par jour, coût estimé et coût moyen par réponse.
+  Prospects fictifs exclus.
+- Prix : document `llm_prices` de la collection `settings`, `GET/PUT /settings/llm-prices` (administrateur), en euros
+  par million de jetons. **Aucun tarif dans le code** : sans prix, « prix non renseigné » et total « — ».
+- Hors périmètre : la recherche documentaire (embeddings, non mesurés par l'agent) et les outils
+  d'évaluation, qui ne passent pas par les exécutions de l'agent. Pas de migration.

@@ -56,6 +56,7 @@ async function mockApi(
   opts: { source?: string; failLoad?: () => boolean; llmFails?: boolean; bannerFails?: boolean } = {},
 ) {
   let banner = false;
+  let llmPrices: Record<string, unknown> = { prices: {}, updated_by: null, updated_at: null };
   let houseRules = {
     style: "Phrases courtes.\nParler de « parcours » plutôt que de « cursus ».",
     banned: ["n’hésitez pas"],
@@ -117,6 +118,20 @@ async function mockApi(
       houseRules = { ...sent, version: houseRules.version + 1, updated_by: 1, updated_at: "2026-11-25T14:00:00Z" };
       body = houseRules;
     } else if (path === "/settings/house-rules") body = houseRules;
+    else if (path === "/settings/llm-prices" && request.method() === "PUT") {
+      const sent = request.postDataJSON();
+      calls.push({ llmPrices: sent });
+      llmPrices = { ...sent, updated_by: 1, updated_at: "2026-12-01T10:00:00Z" };
+      body = llmPrices;
+    } else if (path === "/settings/llm-prices") body = llmPrices;
+    else if (path === "/analytics/llm-usage")
+      body = {
+        days: 90, runs: 40, replies: 30, calls: 80, failed: 1, without_tokens: 0, input_tokens: 120000, output_tokens: 9000,
+        cost: null, cost_per_reply: null, per_day: [],
+        models: [
+          { model: "gemini-3.5-flash-lite", calls: 79, failed: 1, input_tokens: 120000, output_tokens: 9000, without_tokens: 0, priced: false, cost: null },
+        ],
+      };
     else if (path === "/settings/house-rules/history")
       body = [
         houseRules,
@@ -664,4 +679,29 @@ test("les consignes maison s'écrivent, s'enregistrent à part et une version se
   await versions.getByRole("button", { name: "Reprendre" }).click();
   await expect(card.getByLabel("Ton et règles de style")).toHaveValue("Ton chaleureux.");
   await auditA11y(page, "paramètres (consignes maison)");
+});
+
+test("coût du modèle : le modèle utilisé est proposé, ses prix s'enregistrent à part (D-58)", async ({ page }) => {
+  const calls: unknown[] = [];
+  await mockApi(page, calls);
+  await login(page);
+  await page.goto("/settings");
+  await goSection(page, "Coût du modèle");
+  const card = page.getByRole("region", { name: "Coût du modèle" });
+  await expect(card).toContainText("gemini-3.5-flash-lite");
+  // La barre commune « Enregistrer les paramètres » n'est pas celle de cette section.
+  await expect(page.getByRole("button", { name: "Enregistrer les paramètres" })).toBeHidden();
+  const save = card.getByRole("button", { name: "Enregistrer les prix" });
+  await expect(save).toBeDisabled();
+  await card.getByLabel("Entrée (€ / M jetons)").fill("0.1");
+  await card.getByLabel("Sortie (€ / M jetons)").fill("0.4");
+  await card.getByLabel("Ajouter un modèle").fill("modele-de-secours");
+  await card.getByRole("button", { name: "Ajouter" }).click();
+  await expect(card).toContainText("modele-de-secours");
+  await auditA11y(page, "paramètres : coût du modèle");
+  await save.click();
+  await expect(page.getByText("Prix du modèle enregistrés")).toBeVisible();
+  expect(calls).toContainEqual({
+    llmPrices: { prices: { "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 }, "modele-de-secours": { input: 0, output: 0 } } },
+  });
 });

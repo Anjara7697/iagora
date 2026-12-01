@@ -146,6 +146,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/llm-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Llm Usage
+         * @description Consommation du modèle par l'agent (D-58) : appels, jetons, coût estimé avec les prix
+         *     saisis dans Paramètres. Administrateur ; prospects fictifs exclus.
+         */
+        get: operations["get_llm_usage_api_v1_analytics_llm_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/appointments": {
         parameters: {
             query?: never;
@@ -2085,6 +2106,30 @@ export interface paths {
          */
         get: operations["get_house_rules_history_api_v1_settings_house_rules_history_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/llm-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Llm Prices
+         * @description Prix des modèles (euros par million de jetons) servant au coût estimé (D-58).
+         */
+        get: operations["get_llm_prices_api_v1_settings_llm_prices_get"];
+        /**
+         * Put Llm Prices
+         * @description Remplace la liste des prix ; un modèle absent n'a plus de coût estimé.
+         */
+        put: operations["put_llm_prices_api_v1_settings_llm_prices_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4461,6 +4506,80 @@ export interface components {
              */
             status: "running" | "done";
         };
+        /** LlmDayUsage */
+        LlmDayUsage: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Day */
+            day: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Runs */
+            runs: number;
+        };
+        /** LlmModelUsage */
+        LlmModelUsage: {
+            /** Calls */
+            calls: number;
+            /**
+             * Cost
+             * @description Euros ; None sans prix saisi pour ce modèle
+             */
+            cost: number | null;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Priced */
+            priced: boolean;
+            /**
+             * Without Tokens
+             * @description Appels réussis sans jetons renvoyés par le fournisseur
+             */
+            without_tokens: number;
+        };
+        /**
+         * LlmPrice
+         * @description Prix en euros d'un million de jetons.
+         */
+        LlmPrice: {
+            /**
+             * Input
+             * @default 0
+             */
+            input: number;
+            /**
+             * Output
+             * @default 0
+             */
+            output: number;
+        };
+        /** LlmPricesRead */
+        LlmPricesRead: {
+            /** Prices */
+            prices?: {
+                [key: string]: components["schemas"]["LlmPrice"];
+            };
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: number | null;
+        };
+        /** LlmPricesWrite */
+        LlmPricesWrite: {
+            /** Prices */
+            prices?: {
+                [key: string]: components["schemas"]["LlmPrice"];
+            };
+        };
         /** LlmTestResult */
         LlmTestResult: {
             /** Detail */
@@ -4469,6 +4588,37 @@ export interface components {
             model: string;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * LlmUsage
+         * @description Période demandée, prospects fictifs exclus. `cost` : None si un modèle utilisé n'a pas de
+         *     prix ; `cost_per_reply` : coût divisé par le nombre de réponses rédigées.
+         */
+        LlmUsage: {
+            /** Calls */
+            calls: number;
+            /** Cost */
+            cost: number | null;
+            /** Cost Per Reply */
+            cost_per_reply: number | null;
+            /** Days */
+            days: number;
+            /** Failed */
+            failed: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Models */
+            models: components["schemas"]["LlmModelUsage"][];
+            /** Output Tokens */
+            output_tokens: number;
+            /** Per Day */
+            per_day: components["schemas"]["LlmDayUsage"][];
+            /** Replies */
+            replies: number;
+            /** Runs */
+            runs: number;
+            /** Without Tokens */
+            without_tokens: number;
         };
         /**
          * MembershipUpdate
@@ -6449,6 +6599,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analytics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_llm_usage_api_v1_analytics_llm_usage_get: {
+        parameters: {
+            query?: {
+                /** @description Période : 7, 30 ou 90 jours */
+                days?: components["schemas"]["Period"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmUsage"];
                 };
             };
             /** @description Validation Error */
@@ -10237,6 +10419,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseRulesRead"][];
+                };
+            };
+        };
+    };
+    get_llm_prices_api_v1_settings_llm_prices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmPricesRead"];
+                };
+            };
+        };
+    };
+    put_llm_prices_api_v1_settings_llm_prices_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LlmPricesWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmPricesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

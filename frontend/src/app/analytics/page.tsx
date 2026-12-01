@@ -10,6 +10,8 @@ import { formatDay } from "@/lib/labels";
 import type { Analytics } from "@/lib/types";
 import { replaceUrl } from "@/lib/url";
 import { useApi } from "@/lib/useApi";
+import { useCurrentUser } from "@/lib/session";
+import { LlmUsageSection } from "@/components/analytics/LlmUsage";
 
 const PERIODS = ["7", "30", "90"] as const;
 type Period = (typeof PERIODS)[number];
@@ -44,6 +46,8 @@ function AnalyticsScreen() {
   const drafted = data?.first_reply_drafted;
   const coverage = data?.coverage;
   const d = data?.drafts;
+  // Consommation et coût du modèle (D-58) : administrateur seulement.
+  const isAdmin = useCurrentUser()?.role === "ADMIN";
 
   return (
     <Screen scroll>
@@ -164,6 +168,7 @@ function AnalyticsScreen() {
               )}
             </Panel>
           </div>
+          {isAdmin && <LlmUsageSection days={days} />}
           <p className="type-caption text-muted">
             Délai : du premier message du prospect à la première réponse réellement envoyée (validation comprise) ;
             la rédaction de l’agent s’arrête au premier message qu’il a rédigé. Couverture : questions lues par l’agent

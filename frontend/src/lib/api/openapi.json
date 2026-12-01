@@ -5127,6 +5127,180 @@
         "title": "LiveActivityStep",
         "type": "object"
       },
+      "LlmDayUsage": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "runs",
+          "calls",
+          "input_tokens",
+          "output_tokens",
+          "cost"
+        ],
+        "title": "LlmDayUsage",
+        "type": "object"
+      },
+      "LlmModelUsage": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Euros ; None sans prix saisi pour ce modèle",
+            "title": "Cost"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "boolean"
+          },
+          "without_tokens": {
+            "description": "Appels réussis sans jetons renvoyés par le fournisseur",
+            "title": "Without Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "calls",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "without_tokens",
+          "priced",
+          "cost"
+        ],
+        "title": "LlmModelUsage",
+        "type": "object"
+      },
+      "LlmPrice": {
+        "description": "Prix en euros d'un million de jetons.",
+        "properties": {
+          "input": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Input",
+            "type": "number"
+          },
+          "output": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Output",
+            "type": "number"
+          }
+        },
+        "title": "LlmPrice",
+        "type": "object"
+      },
+      "LlmPricesRead": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmPrice"
+            },
+            "maxProperties": 20,
+            "title": "Prices",
+            "type": "object"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          }
+        },
+        "title": "LlmPricesRead",
+        "type": "object"
+      },
+      "LlmPricesWrite": {
+        "properties": {
+          "prices": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmPrice"
+            },
+            "maxProperties": 20,
+            "title": "Prices",
+            "type": "object"
+          }
+        },
+        "title": "LlmPricesWrite",
+        "type": "object"
+      },
       "LlmTestResult": {
         "properties": {
           "detail": {
@@ -5148,6 +5322,95 @@
           "detail"
         ],
         "title": "LlmTestResult",
+        "type": "object"
+      },
+      "LlmUsage": {
+        "description": "Période demandée, prospects fictifs exclus. `cost` : None si un modèle utilisé n'a pas de\nprix ; `cost_per_reply` : coût divisé par le nombre de réponses rédigées.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_per_reply": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Reply"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/LlmModelUsage"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/LlmDayUsage"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "without_tokens": {
+            "title": "Without Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "runs",
+          "replies",
+          "calls",
+          "failed",
+          "without_tokens",
+          "input_tokens",
+          "output_tokens",
+          "cost",
+          "cost_per_reply",
+          "models",
+          "per_day"
+        ],
+        "title": "LlmUsage",
         "type": "object"
       },
       "MembershipUpdate": {
@@ -9786,6 +10049,56 @@
           }
         ],
         "summary": "Get Analytics",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/analytics/llm-usage": {
+      "get": {
+        "description": "Consommation du modèle par l'agent (D-58) : appels, jetons, coût estimé avec les prix\nsaisis dans Paramètres. Administrateur ; prospects fictifs exclus.",
+        "operationId": "get_llm_usage_api_v1_analytics_llm_usage_get",
+        "parameters": [
+          {
+            "description": "Période : 7, 30 ou 90 jours",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30,
+              "description": "Période : 7, 30 ou 90 jours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmUsage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Llm Usage",
         "tags": [
           "analytics"
         ]
@@ -16126,6 +16439,78 @@
           }
         ],
         "summary": "Get House Rules History",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/llm-prices": {
+      "get": {
+        "description": "Prix des modèles (euros par million de jetons) servant au coût estimé (D-58).",
+        "operationId": "get_llm_prices_api_v1_settings_llm_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmPricesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Llm Prices",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Remplace la liste des prix ; un modèle absent n'a plus de coût estimé.",
+        "operationId": "put_llm_prices_api_v1_settings_llm_prices_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmPricesWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmPricesRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Llm Prices",
         "tags": [
           "settings"
         ]
