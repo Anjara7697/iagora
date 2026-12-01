@@ -830,5 +830,40 @@ test("journal en direct : étapes de l'agent dans la conversation et pastille da
   await expect(card).toContainText("L’agent travaille : recherche dans la base et rédaction de la réponse");
   await expect(card.getByRole("list", { name: "Étapes" }).getByRole("listitem")).toHaveCount(3);
   await expect(card).toContainText("Choix de la suite · poursuivre l'échange");
+  // Le pourquoi de la décision est à un clic, dans la fiche du prospect.
+  await expect(card.getByRole("link", { name: "Pourquoi ce choix ?" })).toHaveAttribute("href", "/prospects/1?tab=decisions");
+  // Barre du haut, sur tous les écrans : l'agent travaille, avec un lien vers la page Agent.
+  await expect(page.getByRole("link", { name: "L’agent travaille sur 1 conversation" })).toHaveAttribute("href", "/agent");
   await auditA11y(page, "conversations-journal");
+});
+
+test("fin d'un traitement : l'indicateur disparaît et un message annonce le nouvel élément à traiter", async ({ page }) => {
+  await mockApi(page);
+  let finished = false;
+  let todoTotal = 1;
+  const running = {
+    conversation_id: "c1",
+    prospect_id: 1,
+    state: "running",
+    started_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    steps: [],
+    prospect: { id: 1, first_name: "Marie", last_name: "Dupont", email: null },
+  };
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: finished ? [] : [running] }));
+  await page.route(/\/api\/v1\/todo\?/, (route) =>
+    route.fulfill({ json: { items: [], total: todoTotal, limit: 1, offset: 0, counts: {} } }),
+  );
+  await open(page);
+  const indicator = page.getByRole("link", { name: "L’agent travaille sur 1 conversation" });
+  await expect(indicator).toBeVisible();
+  await expect(page.getByRole("link", { name: "1 à traiter" })).toBeVisible();
+  // L'agent termine : le brouillon arrive dans la file.
+  todoTotal = 2;
+  finished = true;
+  await expect(indicator).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText("Un nouvel élément à traiter")).toBeVisible();
+  await expect(page.getByRole("link", { name: "2 à traiter" })).toBeVisible();
+  await page.getByRole("button", { name: "Ouvrir À traiter" }).click();
+  await page.waitForURL("**/todo");
 });

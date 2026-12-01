@@ -6,9 +6,13 @@ import { sharedGet } from "./sharedGet";
 import type { User } from "./types";
 import { WORK_QUEUE_CHANGED } from "./workQueue";
 
+/** Relecture de fond du compteur, onglet visible seulement : un brouillon arrivé est vu sans changer d'écran. */
+export const WORK_QUEUE_POLL_MS = 30_000;
+
 /**
  * Nombre d'éléments à traiter (barre du haut et menu) : brouillons, transferts, incidents. Rechargé à chaque
- * changement d'écran et après chaque décision ; `null` tant qu'il n'est pas connu ou en cas d'échec.
+ * changement d'écran, après chaque décision, à la fin d'un traitement de l'agent et toutes les 30 s ; `null` tant
+ * qu'il n'est pas connu ou en cas d'échec.
  */
 export function useWorkQueueCount(user: User | null, pathname: string): number | null {
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -35,10 +39,15 @@ export function useWorkQueueCount(user: User | null, pathname: string): number |
         });
     };
     const onChange = () => refresh(true);
+    const tick = () => {
+      if (document.visibilityState === "visible") refresh(true);
+    };
     refresh(false);
     window.addEventListener(WORK_QUEUE_CHANGED, onChange);
+    const timer = window.setInterval(tick, WORK_QUEUE_POLL_MS);
     return () => {
       release();
+      window.clearInterval(timer);
       window.removeEventListener(WORK_QUEUE_CHANGED, onChange);
     };
   }, [user, pathname]);
