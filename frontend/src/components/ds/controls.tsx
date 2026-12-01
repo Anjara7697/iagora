@@ -30,8 +30,9 @@ export function Btn({
   disabled?: boolean;
   keyShortcuts?: string;
   /**
-   * Action en cours (règle 9) : indicateur dans le bouton, libellé conservé. `isPending` de React Aria bloque les
-   * clics, garde le focus et annonce l'attente aux lecteurs d'écran ; le bouton n'est donc pas désactivé.
+   * Action en cours (règle 9) : indicateur dans le bouton, libellé conservé, bouton inactif (`data-busy`). Pas
+   * d'`isPending` React Aria : son annonce vocale ajoute un élément que l'audit axe refuse ; la fin de l'action est
+   * annoncée par son Toast ou son état.
    */
   pending?: boolean;
   children?: ReactNode;
@@ -42,12 +43,17 @@ export function Btn({
       ref={keysRef}
       variant={variant}
       type={type}
-      isDisabled={pending ? false : (isDisabled ?? disabled)}
-      isPending={pending || rest.isPending}
+      isDisabled={(isDisabled ?? disabled) || pending}
+      data-busy={pending || undefined}
       onPress={onClick || onPress ? (e) => { onPress?.(e); onClick?.(); } : undefined}
       {...rest}
     >
-      {pending && <Spinner size="sm" color="current" aria-hidden="true" />}
+      {/* Décoratif : masqué aux lecteurs d'écran (le Spinner HeroUI a le rôle « status »). */}
+      {pending && (
+        <span aria-hidden="true" className="inline-flex">
+          <Spinner size="sm" color="current" />
+        </span>
+      )}
       {children}
     </Button>
   );

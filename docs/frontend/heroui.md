@@ -104,7 +104,7 @@ règle se décide avec le responsable du projet, puis s'écrit ici.
 9. **Animations** : à l'entrée d'un écran, un fondu de 150 ms (`reveal`), le même pour tous les blocs, sans
    cascade ni glissement. **Retours visuels** (D-55), chacun pour dire quelque chose, jamais pour décorer, une seconde au
    plus (en boucle seulement tant que l'attente dure) : indicateur dans le bouton d'une action en cours (`Btn`
-   `pending` : `Spinner`, `aria-busy`, libellé gardé) ; trois points « l'agent écrit » (`TypingDots`, `.typing-dots`)
+   `pending` : `Spinner` décoratif, bouton inactif, libellé gardé) ; trois points « l'agent écrit » (`TypingDots`, `.typing-dots`)
    tant que l'agent travaille ; surlignage bref de ce qui vient d'arriver ou de changer (`.flash-new` : une ligne de
    liste, une nouvelle version de brouillon, un envoi devenu « Envoyée ») ; coche de réussite (`.pop-in`). Tout est
    désactivé quand l'utilisateur demande moins de mouvement (`heroui.css`). **Défilement** : toute zone qui défile dans l'écran

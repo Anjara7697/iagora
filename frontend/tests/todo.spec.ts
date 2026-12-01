@@ -1266,7 +1266,7 @@ test("régénérer : l'agent dit qu'il réécrit, puis la nouvelle version s'ouv
   await page.getByRole("alertdialog", { name: "Régénérer la réponse ?" }).getByRole("button", { name: "Régénérer" }).click();
   const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
   await expect(draft.getByRole("status").filter({ hasText: "L’agent réécrit la réponse" })).toBeVisible();
-  await expect(draft.getByRole("button", { name: "Réécriture…" })).toHaveAttribute("data-pending", "true");
+  await expect(draft.getByRole("button", { name: "Réécriture…" })).toHaveAttribute("data-busy", "true");
   await expect(draft.getByRole("button", { name: /Valider la réponse/ })).toBeDisabled();
   await auditA11y(page, "brouillon en cours de réécriture");
   release();
