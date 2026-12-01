@@ -136,6 +136,8 @@ export type TraceEntry = Schemas["TraceRead"];
 /** Journal en direct de l'agent : libellés fixes et nombres seulement (aucun texte du modèle). */
 export type AgentActivity = Schemas["LiveActivity"];
 export type AgentActivityItem = Schemas["LiveActivityItem"];
+/** Tâches de fond pour la bulle de l'agent (D-56) : nombres seulement. */
+export type BackgroundActivity = Schemas["BackgroundActivity"];
 export type AgentActivityState = AgentActivity["state"];
 
 export type AgentRun = {

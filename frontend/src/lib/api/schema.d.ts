@@ -41,6 +41,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Background
+         * @description Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures
+         *     et nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur).
+         */
+        get: operations["background_api_v1_agent_background_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent/mode": {
         parameters: {
             query?: never;
@@ -2656,6 +2677,61 @@ export interface components {
          * @enum {string}
          */
         AppointmentStatus: "proposed" | "scheduled" | "done" | "cancelled" | "no_show";
+        /**
+         * BackgroundActivity
+         * @description Tâches de fond pour la bulle de l'agent (D-56) : nombres de l'équipe, sans nom ni contenu.
+         */
+        BackgroundActivity: {
+            email: components["schemas"]["BackgroundEmail"];
+            follow_ups: components["schemas"]["BackgroundFollowUps"];
+            outbox: components["schemas"]["BackgroundOutbox"];
+        };
+        /**
+         * BackgroundEmail
+         * @description Boîte email : phase du passage en cours (`receiving`, `sending`, aucune), dernier et
+         *     prochain passage, échec au dernier passage (sans détail : il reste dans Intégrations).
+         */
+        BackgroundEmail: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /** Last Run At */
+            last_run_at?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Phase */
+            phase?: ("receiving" | "sending") | null;
+        };
+        /** BackgroundFollowUps */
+        BackgroundFollowUps: {
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /** Started At */
+            started_at?: string | null;
+        };
+        /**
+         * BackgroundOutbox
+         * @description Messages validés : en attente (fenêtre, prochain passage) ou en cours de transmission.
+         */
+        BackgroundOutbox: {
+            /**
+             * Sending
+             * @default 0
+             */
+            sending: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
         /** BatchResult */
         BatchResult: {
             /** Approved */
@@ -6213,6 +6289,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveActivityItem"][];
+                };
+            };
+        };
+    };
+    background_api_v1_agent_background_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundActivity"];
                 };
             };
         };

@@ -279,6 +279,12 @@ function respond(path: string, query: URLSearchParams): unknown {
       return { mode: "assisted" };
     case "/agent/activity":
       return [];
+    case "/agent/background":
+      return {
+        email: { enabled: true, phase: null, last_run_at: "2026-11-13T11:59:00Z", next_run_at: "2026-11-13T12:00:00Z", failed: false },
+        outbox: { waiting: 0, sending: 0 },
+        follow_ups: { running: 0, started_at: null },
+      };
     case "/conversations/c1/agent-activity":
       return null;
     case "/dashboard/summary":

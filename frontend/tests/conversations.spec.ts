@@ -880,3 +880,50 @@ test("fin d'un traitement : la bulle dit « Terminé » et un message annonce le
   await page.getByRole("button", { name: "Ouvrir À traiter" }).click();
   await page.waitForURL("**/todo");
 });
+
+/** État des tâches de fond au repos, aux heures du moment (relevée il y a 40 s, prochaine dans 60 s). */
+const idle = () => ({
+  email: { enabled: true, phase: null, last_run_at: new Date(Date.now() - 40_000).toISOString(), next_run_at: new Date(Date.now() + 60_000).toISOString(), failed: false },
+  outbox: { waiting: 0, sending: 0 },
+  follow_ups: { running: 0, started_at: null },
+});
+
+test("tâches de fond : un envoi en cours fait apparaître la bulle, avec la relève et les messages en attente (D-56)", { tag: ["@mobile"] }, async ({ page }) => {
+  await mockApi(page);
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/agent/background", (route) =>
+    route.fulfill({ json: { ...idle(), outbox: { waiting: 3, sending: 2 }, follow_ups: { running: 1, started_at: new Date().toISOString() } } }),
+  );
+  await open(page);
+  const bubble = page.getByRole("button", { name: "Envoi de 2 messages… · activité de l’agent" });
+  await expect(bubble).toBeVisible();
+  await bubble.click();
+  const tasks = page.getByRole("dialog", { name: "Activité de l’agent" }).getByRole("region", { name: "Tâches de fond" });
+  await expect(tasks).toContainText(/Boîte relevée à l’instant|Boîte relevée il y a 1 min/);
+  await expect(tasks).toContainText("prochaine relève dans");
+  await expect(tasks).toContainText("2 messages en cours d’envoi");
+  await expect(tasks).toContainText("3 messages validés en attente d’envoi");
+  await expect(tasks).toContainText("1 relance en cours");
+  // Nombres seulement : aucun nom ni contenu dans les tâches de fond.
+  await expect(tasks).not.toContainText("Marie");
+  await auditA11y(page, "bulle : tâches de fond");
+});
+
+test("tâches de fond : rien en cours, la bulle reste cachée ; un échec de la boîte la montre en orange (D-56)", async ({ page }) => {
+  await mockApi(page, { role: "ADMIN" });
+  let failed = false;
+  await page.route("**/api/v1/agent/activity", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/agent/background", (route) =>
+    route.fulfill({ json: (() => { const state = idle(); return { ...state, email: { ...state.email, failed } }; })() }),
+  );
+  await open(page);
+  await expect(page.getByRole("button", { name: /activité de l’agent/ })).toHaveCount(0);
+  failed = true;
+  const bubble = page.getByRole("button", { name: "Boîte email : échec du dernier passage · activité de l’agent" });
+  await expect(bubble).toBeVisible({ timeout: 20_000 });
+  await bubble.click();
+  const tasks = page.getByRole("region", { name: "Tâches de fond" });
+  await expect(tasks).toContainText("échec au dernier passage");
+  // L'administrateur peut ouvrir le détail ; le détail lui-même n'apparaît jamais dans la bulle.
+  await expect(tasks.getByRole("link", { name: "Voir le détail" })).toHaveAttribute("href", "/integrations?c=email");
+});
