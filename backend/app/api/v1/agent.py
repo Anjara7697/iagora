@@ -12,10 +12,19 @@ from app.api.dependencies import (
     KnowledgeDep,
     Llm,
     MongoDb,
+    SettingsDep,
 )
+from app.integrations.email.factory import has_credentials
 from app.schemas.agent import AgentRunRequest, AgentRunResult
-from app.schemas.agent_activity import LiveActivity, LiveActivityItem
-from app.services import agent_activity, conversations, inbox
+from app.schemas.agent_activity import BackgroundActivity, LiveActivity, LiveActivityItem
+from app.services import (
+    agent_activity,
+    background_activity,
+    conversations,
+    email_config,
+    email_sync,
+    inbox,
+)
 from app.services import scope as scope_service
 
 router = APIRouter(tags=["agent"], dependencies=[ANY_ROLE])
@@ -105,3 +114,18 @@ async def current_activity(
     items = await agent_activity.active(session, db, match)
     cards = await inbox.prospect_cards(session, [i.prospect_id for i in items])
     return [LiveActivityItem(**i.model_dump(), prospect=cards.get(i.prospect_id)) for i in items]
+
+
+@router.get("/agent/background", response_model=BackgroundActivity)
+async def background(settings: SettingsDep, db: MongoDb) -> BackgroundActivity:
+    """Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures
+    et nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur)."""
+    mailbox = await email_config.effective_settings(db, settings)
+    data = await background_activity.snapshot(
+        db,
+        poll_seconds=mailbox.email_poll_seconds,
+        email_enabled=mailbox.email_enabled and has_credentials(mailbox),
+        email_state=await email_sync.get_state(db),
+        outbox=await email_sync.outbox_counts(db),
+    )
+    return BackgroundActivity.model_validate(data)
