@@ -32,6 +32,7 @@ from app.services import (
     advisor_alerts,
     agent_settings,
     appointment_reminders,
+    background_activity,
     commercial_context,
     conversations,
     drafts,
@@ -260,7 +261,7 @@ async def run_due_follow_ups(
     paused = await agent_settings.campaigns_paused_for(db, agent_settings.MessageKind.FOLLOW_UP)
     async with session_factory() as session:
         query = (
-            select(FollowUp.id)
+            select(FollowUp.id, FollowUp.prospect_id)
             .join(Prospect, Prospect.id == FollowUp.prospect_id)
             .where(or_(Prospect.email.is_(None), ~Prospect.email.ilike("%@demo.example.com")))
             .where(FollowUp.status == FollowUpStatus.SCHEDULED, FollowUp.scheduled_at <= now)
@@ -278,7 +279,43 @@ async def run_due_follow_ups(
                     )
                 )
             )
-        due = list(await session.scalars(query.order_by(FollowUp.scheduled_at).limit(BATCH)))
+        rows = (await session.execute(query.order_by(FollowUp.scheduled_at).limit(BATCH))).all()
+    due = [row[0] for row in rows]
+    if not due:
+        return summary
+    # Relances en cours, visibles dans la bulle de l'agent (D-56), par périmètre de conseiller.
+    await background_activity.follow_ups_started(db, [row[1] for row in rows])
+    try:
+        await _execute_due(
+            due,
+            summary,
+            session_factory,
+            db,
+            llm=llm,
+            calendar=calendar,
+            knowledge=knowledge,
+            settings=settings,
+            now=now,
+        )
+    finally:
+        await background_activity.follow_ups_finished(db, summary.executed)
+    if summary.executed or summary.cancelled:
+        logger.info("Relances : %d exécutée(s), %d annulée(s)", summary.executed, summary.cancelled)
+    return summary
+
+
+async def _execute_due(
+    due: list[int],
+    summary: FollowUpSummary,
+    session_factory: SessionFactory,
+    db: Any,
+    *,
+    llm: LanguageModel,
+    calendar: Calendar,
+    knowledge: KnowledgeBase,
+    settings: Settings,
+    now: datetime,
+) -> None:
     for follow_up_id in due:
         async with session_factory() as session:
             if not await _claim(session, follow_up_id, now):
@@ -342,9 +379,6 @@ async def run_due_follow_ups(
                     summary.notes.append(f"relance {follow_up_id} : abandonnée après erreurs")
                 continue
             summary.executed += 1
-    if summary.executed or summary.cancelled:
-        logger.info("Relances : %d exécutée(s), %d annulée(s)", summary.executed, summary.cancelled)
-    return summary
 
 
 async def follow_up_loop(settings: Settings) -> None:

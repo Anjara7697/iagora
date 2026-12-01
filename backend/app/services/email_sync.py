@@ -35,6 +35,7 @@ from app.services import (
     agent_events,
     agent_settings,
     application_intake,
+    background_activity,
     campaign_files,
     commercial_context,
     conversations,
@@ -661,17 +662,23 @@ async def run_email_cycle(
     report = SyncReport()
     error: str | None = None
     interrupted = await flag_interrupted_sends(db)
+    # Phases visibles dans la bulle de l'agent (D-56) : réception, envoi, fin du passage.
+    await background_activity.email_phase(db, "receiving")
     try:
-        inbound = await sync_inbound(session_factory, db, client, settings, on_message)
-        report = inbound
-    except EmailError as exc:
-        error = f"réception : {exc}"
-    if interrupted:
-        report.notes.append(f"{interrupted} envoi(s) interrompu(s) à vérifier")
-    try:
-        await deliver_outbox(session_factory, db, client, settings, report)
-    except EmailError as exc:
-        error = f"envoi : {exc}"
+        try:
+            inbound = await sync_inbound(session_factory, db, client, settings, on_message)
+            report = inbound
+        except EmailError as exc:
+            error = f"réception : {exc}"
+        if interrupted:
+            report.notes.append(f"{interrupted} envoi(s) interrompu(s) à vérifier")
+        await background_activity.email_phase(db, "sending")
+        try:
+            await deliver_outbox(session_factory, db, client, settings, report)
+        except EmailError as exc:
+            error = f"envoi : {exc}"
+    finally:
+        await background_activity.email_phase(db, None)
     await db[agent_settings.COLLECTION].update_one(
         {"_id": STATE_ID},
         {"$set": {"last_run_at": _now(), "last_error": error, "last_report": report.as_dict()}},
@@ -689,10 +696,11 @@ async def get_state(db: Any) -> dict[str, Any]:
     }
 
 
-async def outbox_counts(db: Any) -> dict[str, int]:
+async def outbox_counts(db: Any, match: dict[str, Any] | None = None) -> dict[str, int]:
+    """Messages de l'agent par état d'envoi ; `match` restreint aux prospects visibles (D-56)."""
     rows = db[conversations.COLLECTION].aggregate(
         [
-            {"$match": {"channel": CHANNEL}},
+            {"$match": {"channel": CHANNEL, **(match or {})}},
             {"$unwind": "$messages"},
             {"$match": {"messages.metadata.delivery": {"$exists": True}}},
             {"$group": {"_id": "$messages.metadata.delivery", "n": {"$sum": 1}}},

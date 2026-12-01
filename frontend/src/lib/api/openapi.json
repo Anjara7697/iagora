@@ -555,6 +555,125 @@
         "title": "AppointmentStatus",
         "type": "string"
       },
+      "BackgroundActivity": {
+        "description": "Tâches de fond pour la bulle de l'agent (D-56) : nombres de l'équipe, sans nom ni contenu.",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/BackgroundEmail"
+          },
+          "follow_ups": {
+            "$ref": "#/components/schemas/BackgroundFollowUps"
+          },
+          "outbox": {
+            "$ref": "#/components/schemas/BackgroundOutbox"
+          }
+        },
+        "required": [
+          "email",
+          "outbox",
+          "follow_ups"
+        ],
+        "title": "BackgroundActivity",
+        "type": "object"
+      },
+      "BackgroundEmail": {
+        "description": "Boîte email : phase du passage en cours (`receiving`, `sending`, aucune), dernier et\nprochain passage, échec au dernier passage (sans détail : il reste dans Intégrations).",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "failed": {
+            "default": false,
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "receiving",
+                  "sending"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "BackgroundEmail",
+        "type": "object"
+      },
+      "BackgroundFollowUps": {
+        "properties": {
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "title": "BackgroundFollowUps",
+        "type": "object"
+      },
+      "BackgroundOutbox": {
+        "description": "Messages validés : en attente (fenêtre, prochain passage) ou en cours de transmission.",
+        "properties": {
+          "sending": {
+            "default": 0,
+            "title": "Sending",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "title": "BackgroundOutbox",
+        "type": "object"
+      },
       "BatchResult": {
         "properties": {
           "approved": {
@@ -9425,6 +9544,33 @@
           }
         ],
         "summary": "Current Activity",
+        "tags": [
+          "agent"
+        ]
+      }
+    },
+    "/api/v1/agent/background": {
+      "get": {
+        "description": "Tâches de fond (D-56) : relève et envoi de la boîte email, relances en cours. Phases, heures\net nombres seulement ; le détail d'un échec reste dans Intégrations (administrateur).",
+        "operationId": "background_api_v1_agent_background_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundActivity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Background",
         "tags": [
           "agent"
         ]

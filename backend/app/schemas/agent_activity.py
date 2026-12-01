@@ -43,3 +43,34 @@ class LiveActivityItem(LiveActivity):
     """Ligne de « En cours maintenant » : l'activité et la carte du prospect."""
 
     prospect: ConversationProspect | None = None
+
+
+class BackgroundEmail(BaseModel):
+    """Boîte email : phase du passage en cours (`receiving`, `sending`, aucune), dernier et
+    prochain passage, échec au dernier passage (sans détail : il reste dans Intégrations)."""
+
+    enabled: bool
+    phase: Literal["receiving", "sending"] | None = None
+    last_run_at: datetime | None = None
+    next_run_at: datetime | None = None
+    failed: bool = False
+
+
+class BackgroundOutbox(BaseModel):
+    """Messages validés : en attente (fenêtre, prochain passage) ou en cours de transmission."""
+
+    waiting: int = 0
+    sending: int = 0
+
+
+class BackgroundFollowUps(BaseModel):
+    running: int = 0
+    started_at: datetime | None = None
+
+
+class BackgroundActivity(BaseModel):
+    """Tâches de fond pour la bulle de l'agent (D-56) : nombres de l'équipe, sans nom ni contenu."""
+
+    email: BackgroundEmail
+    outbox: BackgroundOutbox
+    follow_ups: BackgroundFollowUps

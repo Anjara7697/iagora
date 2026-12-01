@@ -749,3 +749,23 @@ déjà prête ; l'état d'envoi d'un message validé ne bougeait qu'avec « Actu
 - **Surlignage** d'un élément arrivé dans « À traiter » ou d'une conversation nouvelle ou mise à jour.
 - Règle 9 élargie en conséquence (une seconde au plus, rien de décoratif, tout coupé quand l'utilisateur demande
   moins de mouvement). À suivre : tâches de fond (relève, envoi, relances) dans la bulle, côté serveur.
+
+## D-56 — Tâches de fond dans la bulle de l'agent
+
+**Contexte.** La bulle (D-55) ne montrait que les traitements de l'agent par conversation. La relève de la boîte
+email, l'envoi des messages validés et les relances programmées tournaient sans trace visible : un conseiller ne
+savait ni quand la boîte avait été relevée, ni qu'un envoi était en cours.
+
+**Décision** (responsable du projet, 01/12/2026 : « fais la PR 2 pour les tâches de fond »).
+- Chaque passage écrit son état dans la collection Mongo `background_activity` (un document par tâche : `email`,
+  `follow_ups`) au début et à la fin, en best effort : une écriture ratée n'arrête jamais la tâche ; un passage
+  interrompu n'est plus montré en cours après 5 minutes.
+- `GET /agent/background`, pour tous les rôles : phase de la boîte (réception, envoi), dernier et prochain passage,
+  échec du dernier passage (sans détail), messages validés en attente ou en cours d'envoi, relances en cours.
+  Nombres seulement, sans nom, destinataire ni contenu. **Périmètre** (responsable du projet : « le conseiller ne
+  verra que les siens ») : les messages en attente et les relances en cours d'un conseiller ne comptent que ses
+  prospects (SEC-006) ; l'administrateur et l'observateur voient toute l'équipe, comme ailleurs. La boîte email,
+  celle de l'école, reste commune (relève, prochain passage, échec sans détail) ; le détail d'un échec reste dans
+  Intégrations (administrateur).
+- Bulle : visible pendant un envoi, des relances ou après un échec de la boîte ; section « Tâches de fond » dans
+  le panneau. Pas de migration (MongoDB).
