@@ -237,7 +237,7 @@ test("liste, sélection, fiche de transfert et réponse du conseiller", async ({
 
   await expect(page.getByText("Réponse enregistrée", { exact: true })).toBeVisible();
   // Rendre la main : confirmation qui dit l'effet, puis « Prendre la main » redevient l'action principale.
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   const giveBack = page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" });
   await expect(giveBack).toContainText("L’agent reprend cette conversation");
   await giveBack.getByRole("button", { name: "Rendre la main" }).click();
@@ -333,7 +333,7 @@ test("prospect désinscrit : réponse impossible", async ({ page }) => {
   await mockApi(page, { consent: "opted_out" });
   await open(page);
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
-  await expect(page.getByText("s'est désinscrit")).toBeVisible();
+  await expect(page.getByText("s’est désinscrit")).toBeVisible();
   await expect(page.getByLabel("Votre réponse")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Rédiger une réponse" })).toHaveCount(0);
 });
@@ -456,7 +456,7 @@ test("enregistrement : texte conservé après échec et confirmation sans annonc
   failed = false;
   await send.click();
   await expect(page.getByRole("button", { name: "Enregistrement…", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "L'agent réfléchit…" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "L’agent réfléchit…" })).toHaveCount(0);
   await expect.poll(() => !!release).toBe(true);
   release!();
   await expect(reply).toHaveValue("");
@@ -491,7 +491,7 @@ test("rendre la main depuis En attente conserve la conversation sélectionnée e
   await expect.poll(() => new URLSearchParams(calls.listQueries.at(-1)).get("status")).toBe("handed_off");
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
   const detail = page.getByRole("region", { name: "Conversation avec Marie Dupont" });
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
   await expect(page.getByText("Aucune conversation ne correspond à ces filtres.")).toBeVisible();
   await expect(detail).toBeVisible();
@@ -586,16 +586,16 @@ test("en-tête : prendre la main, relancer l'agent et clôturer avec confirmatio
   await open(page);
   await page.getByRole("button", { name: /Marie Dupont/ }).click();
   const detail = page.getByRole("region", { name: "Conversation avec Marie Dupont" });
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Annuler" }).click();
   expect(calls.posts).toHaveLength(0);
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
 
   // Prendre la main : immédiat, confirmé par un Toast.
   await detail.getByRole("button", { name: "Prendre la main" }).click();
   await expect(page.getByText("Conversation confiée au conseiller", { exact: true })).toBeVisible();
-  await detail.getByRole("button", { name: "Rendre la main à l'agent" }).click();
+  await detail.getByRole("button", { name: "Rendre la main à l’agent" }).click();
   await page.getByRole("alertdialog", { name: "Rendre la main à l’agent ?" }).getByRole("button", { name: "Rendre la main" }).click();
   await expect(detail.getByRole("button", { name: "Prendre la main" })).toBeVisible();
 
@@ -711,7 +711,7 @@ test("brouillon en attente : décider sur place, modification protégée au chan
   await open(page);
   const list = page.getByRole("complementary", { name: "Liste des conversations" });
   await list.getByRole("button", { name: /Marie Dupont/ }).click();
-  const draft = page.getByRole("region", { name: "Brouillon de l'agent" });
+  const draft = page.getByRole("region", { name: "Brouillon de l’agent" });
   await expect(draft.getByRole("button", { name: "Valider la réponse", exact: true })).toBeEnabled();
   // Déjà dans la conversation : pas de lien vers elle-même.
   await expect(draft.getByRole("link", { name: "Voir l’échange complet →" })).toHaveCount(0);

@@ -243,7 +243,7 @@ export default function MembershipActions({
       {canWrite && m.conversion_stage === "applied" && (
         <form
           className={formClass}
-          aria-label={`Confirmation de l'inscription du parcours ${m.id}`}
+          aria-label={`Confirmation de l’inscription du parcours ${m.id}`}
           onSubmit={(event) => {
             event.preventDefault();
             void confirmEnrollment();

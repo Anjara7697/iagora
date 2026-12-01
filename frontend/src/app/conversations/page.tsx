@@ -253,7 +253,7 @@ function Inbox() {
               <EmptyPanel
                 icon={InboxIcon}
                 title="Choisissez une conversation"
-                description="Sélectionnez une conversation pour lire l'échange et y répondre."
+                description="Sélectionnez une conversation pour lire l’échange et y répondre."
                 action={
                   <LinkButton variant="outline" href="/todo">
                     Voir ce qui est à traiter

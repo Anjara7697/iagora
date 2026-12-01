@@ -199,7 +199,7 @@ export default function GuidedSimulation({ onBack }: { onBack: () => void }) {
             </TextLink>
           </Box>
 
-          <Box as="section" className="gap-0 p-0" aria-label="Échange opérateur">
+          <Box as="section" className="gap-0 p-0" aria-label="Échange et brouillons">
             <div className="flex min-h-14 items-center gap-2 border-b border-separator px-5 py-3">
               <MessagesSquare className="size-4 text-muted" aria-hidden="true" />
               <h2 className="flex-1 type-title-sm font-semibold text-foreground">Échange et brouillons</h2>

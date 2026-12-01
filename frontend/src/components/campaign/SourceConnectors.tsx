@@ -42,7 +42,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "form",
     title: "Formulaire du site ou n8n",
-    description: "Un jeton de service envoie les prospects d'un formulaire web ou d'un outil d'automatisation.",
+    description: "Un jeton de service envoie les prospects d’un formulaire web ou d’un outil d’automatisation.",
     platform: "web",
     type: "form",
     defaultName: "Formulaire du site",
@@ -58,7 +58,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "email",
     title: "Boîte email",
-    description: "Les messages reçus sur la boîte de l'agent sont rattachés à cette source.",
+    description: "Les messages reçus sur la boîte de l’agent sont rattachés à cette source.",
     platform: "email",
     type: "form",
     defaultName: "Boîte email",
@@ -66,7 +66,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "linkedin",
     title: "LinkedIn Lead Gen",
-    description: "Bientôt : en attente de l'accès à l'API LinkedIn.",
+    description: "Bientôt : en attente de l’accès à l’API LinkedIn.",
     platform: "linkedin",
     type: "ads",
     defaultName: "LinkedIn Lead Gen",
@@ -121,7 +121,7 @@ function draftState(s: SourceDraft): { tone: "success" | "warning" | "default"; 
     case "import":
       return { tone: "success", label: "Prêt", help: "Vous importerez le fichier depuis Prospects → Importer un CSV, en choisissant cette source." };
     default:
-      return { tone: "success", label: "Prêt", help: "Les messages reçus sur la boîte de l'agent seront rattachés à cette source." };
+      return { tone: "success", label: "Prêt", help: "Les messages reçus sur la boîte de l’agent seront rattachés à cette source." };
   }
 }
 

@@ -11,7 +11,7 @@ import { UpcomingFollowUps } from "@/components/followups/FollowUps";
 import { LinkButton, TextLink } from "@/components/ds/controls";
 import { EmptyText, ErrorState, Eyebrow, PageHeader, Screen, Section, cx, initialsOf } from "@/components/ds/layout";
 import { reveal } from "@/components/ds/motion";
-import { LevelBadge, Loading } from "@/components/ds/ui";
+import { DemoBadge, LevelBadge, Loading } from "@/components/ds/ui";
 import { qs } from "@/lib/api";
 import { PRIORITIES, STAGES, firstNameOf, fullName, label } from "@/lib/labels";
 import { useApi } from "@/lib/useApi";
@@ -131,6 +131,12 @@ export default function Home() {
               {next ? (
                 <p className="type-body text-muted">
                   <span className="font-medium text-foreground">{next.prospect ? fullName(next.prospect) : next.title}</span>
+                  {next.prospect && (
+                    <>
+                      {" "}
+                      <DemoBadge email={next.prospect.email} />
+                    </>
+                  )}
                   {` · priorité ${label(PRIORITIES, next.priority).toLowerCase()}`}
                   {next.detail ? ` · ${next.detail}` : ""}
                 </p>
@@ -207,6 +213,7 @@ export default function Home() {
                       {name}
                     </Link>
                     <span className="flex flex-wrap items-center gap-2 max-sm:basis-full max-sm:ps-31">
+                      <DemoBadge email={a.prospect.email} />
                       <AppointmentStatus status={a.status} />
                       <MeetingLink appointment={a} name={name} />
                     </span>
@@ -245,6 +252,7 @@ export default function Home() {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <strong className="type-body font-medium text-foreground">{p.name}</strong>
+                      <DemoBadge email={p.email} />
                       {p.level && <LevelBadge level={p.level} />}
                     </span>
                     <span className="type-caption text-muted">
@@ -263,7 +271,7 @@ export default function Home() {
       {s && (
         <Section
           {...rise(3)}
-          label="Activité de l'agent"
+          label="Activité de l’agent"
           title={
             <span className="flex items-center gap-2">
               <span className="inline-flex size-6 items-center justify-center rounded-lg bg-agent text-agent-foreground" aria-hidden="true">

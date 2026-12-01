@@ -94,7 +94,7 @@ export default function ProspectHeader({
                 })}
               >
                 <Play className="size-4" aria-hidden="true" />
-                Lancer l&apos;agent
+                Lancer l’agent
               </Tooltip.Trigger>
               <Tooltip.Content showArrow className="max-w-64 break-normal">
                 <Tooltip.Arrow />
@@ -104,7 +104,7 @@ export default function ProspectHeader({
           ) : (
             <Btn variant="primary" disabled={busy} onClick={onRun}>
               <Play className="size-4" aria-hidden="true" />
-              {busy ? "L'agent réfléchit…" : "Lancer l'agent"}
+              {busy ? "L’agent réfléchit…" : "Lancer l’agent"}
             </Btn>
           ))
         )}

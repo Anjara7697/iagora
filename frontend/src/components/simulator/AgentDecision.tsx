@@ -25,10 +25,10 @@ export function AgentDecision({
   const confidence =
     typeof lastAgent?.metadata.confidence === "number" ? (lastAgent.metadata.confidence as number) : null;
   return (
-    <Box as="aside" className="gap-4 p-5" aria-label="Décision de l'agent">
+    <Box as="aside" className="gap-4 p-5" aria-label="Décision de l’agent">
       <div className="flex items-center gap-2">
         <Sparkles className="size-4 text-agent" aria-hidden="true" />
-        <h3 className="type-title-sm font-semibold text-foreground">Décision de l&apos;agent</h3>
+        <h3 className="type-title-sm font-semibold text-foreground">Décision de l’agent</h3>
       </div>
       {!current && (
         <p className="type-body-sm text-muted">

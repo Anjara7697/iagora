@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { Box } from "@/components/ds/card";
 import { Tag, TextLink } from "@/components/ds/controls";
 import { cx, EmptyText } from "@/components/ds/layout";
+import { DemoBadge } from "@/components/ds/ui";
 import { activityTag, activityTitle, currentStep, shortDuration } from "@/lib/agentActivity";
 import { fullName, relativeTime } from "@/lib/labels";
 import type { AgentActivity, AgentActivityItem } from "@/lib/types";
@@ -123,6 +124,7 @@ export function CurrentActivityList({ items }: { items: AgentActivityItem[] }) {
               </TextLink>
               <span className="type-body-sm text-muted">{step ? step.label : activityTitle(a, now)}</span>
             </span>
+            <DemoBadge email={a.prospect?.email} />
             <Tag tone={warning ? "warning" : "agent"}>{activityTag(a)}</Tag>
             {a.state === "running" && a.started_at && (
               <span className="shrink-0 type-caption tabular-nums text-muted">{shortDuration(now - ms(a.started_at))}</span>

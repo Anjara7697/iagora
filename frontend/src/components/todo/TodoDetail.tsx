@@ -106,7 +106,7 @@ triggerClassName="w-full px-5 py-3 hover:bg-surface-secondary focus-visible:ring
                 )}
               </div>
               <div className="flex flex-col gap-2">
-                <Eyebrow>Confiance de l&apos;agent</Eyebrow>
+                <Eyebrow>Confiance de l’agent</Eyebrow>
                 <Confidence value={rec.confidence} />
                 {item.draft && (
                   <>

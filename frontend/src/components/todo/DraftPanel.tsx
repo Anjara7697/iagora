@@ -92,14 +92,14 @@ export function DraftPanel({
             : { title: "Nouvelle réponse demandée", description: `${name} : la réponse régénérée reviendra dans la file.` },
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Échec de l'opération");
+      setError(err instanceof ApiError ? err.message : "Échec de l’opération");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Box as="section" className="gap-0 overflow-hidden p-0" aria-label="Brouillon de l'agent">
+    <Box as="section" className="gap-0 overflow-hidden p-0" aria-label="Brouillon de l’agent">
       <header className="flex flex-wrap items-center gap-2 border-b border-separator px-5 py-3.5">
         <strong className="flex-1 type-body font-semibold text-foreground">
           Réponse proposée — {label(CHANNELS, item.channel)}

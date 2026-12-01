@@ -55,5 +55,5 @@ export const BODY_TEMPLATE = `## Première section
 Un fait par phrase claire, par exemple : le programme dure 18 mois.
 
 ## Deuxième section
-Conditions d'admission, rythme, financement…
+Conditions d’admission, rythme, financement…
 `;
