@@ -233,7 +233,7 @@ export default function MembershipActions({
               type="submit"
               variant="primary"
               size="sm"
-              disabled={busy || stage === m.conversion_stage || !reason.trim()}
+              disabled={busy || stage === m.conversion_stage || !reason.trim()} pending={busy}
             >
               Enregistrer l’étape
             </Btn>
@@ -284,7 +284,7 @@ export default function MembershipActions({
             />
           </Field>
           <div>
-            <Btn type="submit" variant="primary" size="sm" disabled={busy || evidenceReference.trim().length < 10}>
+            <Btn type="submit" variant="primary" size="sm" disabled={busy || evidenceReference.trim().length < 10} pending={busy}>
               Confirmer l’inscription
             </Btn>
           </div>

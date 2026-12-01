@@ -110,7 +110,7 @@ export function MyZoom() {
           )}
           <ActionsBar>
             {status.last_error && (
-              <Btn variant="primary" onClick={connect} disabled={busy}>
+              <Btn variant="primary" onClick={connect} disabled={busy} pending={busy}>
                 Reconnecter mon compte Zoom
               </Btn>
             )}
@@ -126,7 +126,7 @@ export function MyZoom() {
             Connectez votre compte Zoom pour que vos rendez-vous aient un lien
             de visioconférence à votre nom.
           </p>
-          <Btn variant="primary" onClick={connect} disabled={busy}>
+          <Btn variant="primary" onClick={connect} disabled={busy} pending={busy}>
             Connecter mon compte Zoom
           </Btn>
         </>

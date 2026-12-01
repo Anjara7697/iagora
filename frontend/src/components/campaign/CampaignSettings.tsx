@@ -48,7 +48,7 @@ export default function CampaignSettings({
               <Btn
                 variant="secondary"
                 className="w-fit"
-                disabled={busy || !changed}
+                disabled={busy || !changed} pending={busy}
                 onClick={() => onPatch({ target_codes: codes })}
               >
                 Enregistrer les programmes

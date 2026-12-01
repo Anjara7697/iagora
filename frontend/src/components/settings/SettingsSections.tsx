@@ -119,7 +119,7 @@ export function AiSection({
             <span className="font-mono type-body-sm">{form.embedding_model}</span>
           </InfoRow>
           <ActionsBar className="border-t border-separator pt-4">
-            <Btn variant="outline" onClick={runTest} disabled={busy !== null}>
+            <Btn variant="outline" onClick={runTest} disabled={busy !== null} pending={busy === "test"}>
               <Sparkles className="size-4" aria-hidden="true" />
               {busy === "test" ? "Test en cours…" : "Tester le modèle"}
             </Btn>
@@ -432,7 +432,7 @@ export function EmailsSection({
             label="Aperçu"
             note="Rendu par le même code que l’envoi, avec les réglages saisis (non enregistrés)."
           >
-            <Btn size="sm" variant="outline" className="w-fit" onClick={showPreview} disabled={busy !== null}>
+            <Btn size="sm" variant="outline" className="w-fit" onClick={showPreview} disabled={busy !== null} pending={busy === "preview"}>
               <Mail className="size-4" aria-hidden="true" />
               Voir un exemple d’email
             </Btn>

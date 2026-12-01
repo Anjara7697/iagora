@@ -111,7 +111,7 @@ export default function CampaignBrief({
         <Btn
           variant="secondary"
           className="w-fit"
-          disabled={busy || !changed}
+          disabled={busy || !changed} pending={busy}
           onClick={() =>
             onPatch({
               brief: Object.fromEntries(FIELDS.map(({ key }) => [key, brief[key].trim()])),

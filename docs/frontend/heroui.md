@@ -266,7 +266,8 @@ un écran connu de la console, jamais une adresse externe).
     décision de l'agent), propres à cet outil de test ; parcours guidé dans l'adresse (`?mode=guide`). Mode assisté
     et arrêt d'urgence en `Alert` (l'arrêt avec « Ouvrir la page Agent ») ; suppression des données fictives par
     `ConfirmDialog` ; création, décisions et suppression confirmées par Toast ; un message préparé et non envoyé est
-    protégé (`useDiscardGuard`).
+    protégé (`useDiscardGuard`). Pendant que l'agent rédige, une bulle « L’agent écrit » avec les trois points et
+    l'étape en cours apparaît dans le fil, côté agent (`agent/AgentTyping.tsx`, D-57), dans les deux vues.
     **Évaluation** (`app/evaluation`, `components/evaluation/`), l'autre outil de test : onglets dans l'adresse,
     historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), évolution d'un indicateur en
     `DataTable` dont la ligne ouvre le passage, avancement d'un passage en `ProgressBar` HeroUI ; import et
@@ -282,7 +283,9 @@ un écran connu de la console, jamais une adresse externe).
     par un `ConfirmDialog` qui dit où arrivent les messages (ou, en mode automatique, qu'ils partent sans
     relecture), puis un Toast avec « Ouvrir À traiter ». Dans « À traiter », le type « Premiers contacts » ajoute
     « Valider les N premiers contacts affichés » au-dessus de la liste : confirmation qui invite à en relire
-    quelques-uns, protégée par la garde de saisie (règle 21), Toast du résultat.
+    quelques-uns, protégée par la garde de saisie (règle 21), Toast du résultat. Pendant la préparation, la carte
+    relit l'état toutes les 3 s : « L’agent rédige les premiers contacts · 12 / 40 préparés » avec une `ProgressBar`,
+    puis « 40 premiers contacts prêts dans « À traiter » » et « Les relire » (D-57).
 
 **Réglages de campagne** (`components/campaign/CampaignSettings.tsx` et les blocs qu'il affiche)
 
