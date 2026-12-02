@@ -66,7 +66,7 @@ La maquette n'est pas injectée comme HTML ni exécutée dans une iframe.
 
 ## Quatrième lot : base de connaissances
 
-- Page **Base de connaissances** (menu « Intelligence ») : documents, détail par section, ajout et modification
+- Page **Base de connaissances** (groupe « Agent » du menu) : documents, détail par section, ajout et modification
   (administrateur), test d'une question avec scores et seuil, recalcul des vecteurs, avertissements (embeddings non
   configurés, modèle changé). Voir `docs/rag.md`.
 - Migration 0007 : `kb_documents.source_text` conserve le texte source.
