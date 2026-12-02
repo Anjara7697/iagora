@@ -835,3 +835,17 @@ l'apprenait qu'avant le rappel (D-59). Aucun rendez-vous passé n'était marqué
   moyenne), avec les mêmes boutons.
 - Motif, auteur et date sont gardés sur le rendez-vous (migration 0019). Une seconde décision est refusée (409).
 - Hors périmètre : déplacer un rendez-vous (prochaine étape, sur un créneau réellement libre).
+
+## D-62 — Menu en six groupes
+
+**Contexte.** Le menu comptait quatre groupes. Campagnes, où le conseiller travaille (import, premiers contacts,
+documents), était rangée dans « Pilotage » avec les chiffres ; le Simulateur et l'Évaluation, outils de test, étaient
+mêlés à l'administration.
+
+**Décision** (responsable du projet, 02/12/2026).
+- Six groupes, du quotidien au réglage : Travail (Aujourd’hui, À traiter, Conversations, Rendez-vous), Prospection
+  (Prospects, Campagnes), Agent (Agent, Base de connaissances), Pilotage (Tableau de bord, Analyses), Administration
+  (Équipe, Intégrations, Paramètres), Outils de test (Simulateur, Évaluation).
+- « Intelligence » devient « Agent », le mot employé partout dans la console (règle 39).
+- Les outils de test restent visibles quand le simulateur est activé, dans leur propre groupe en fin de menu.
+- Tableau de bord et Analyses restent deux pages.

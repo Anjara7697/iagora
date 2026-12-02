@@ -42,7 +42,7 @@ L'agent ne cherche que dans les documents de la **cible du prospect** et dans ce
 
 ## Interface d'administration
 
-La page **Base de connaissances** de la console (menu « Intelligence ») permet, sans ligne de commande :
+La page **Base de connaissances** de la console (groupe « Agent » du menu) permet, sans ligne de commande :
 
 - de lister les documents (programme, nombre d'extraits, mise à jour, marque « Fictif ») et de lire leurs sections ;
 - d'**ajouter ou modifier** un document (saisie ou chargement d'un fichier `.md`) et de le **supprimer** : réservé aux

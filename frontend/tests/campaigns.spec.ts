@@ -700,14 +700,18 @@ test("désactiver une campagne demande confirmation", async ({ page }) => {
     .toBe(true);
 });
 
-test("menu en quatre groupes, écrans à venir regroupés et recherche globale", async ({
+test("menu en six groupes, écrans à venir regroupés et recherche globale", async ({
   page,
 }) => {
   await mockApi(page);
   await login(page, "/campaigns");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  for (const group of ["Travail", "Pilotage", "Intelligence", "Administration"])
-    await expect(nav.getByText(group, { exact: true })).toBeVisible();
+  // Du quotidien au réglage (D-62) : Campagnes est rangée avec Prospects, les outils de test à part.
+  for (const group of ["Travail", "Prospection", "Agent", "Pilotage", "Administration"])
+    await expect(nav.getByRole("group", { name: group, exact: true })).toBeVisible();
+  await expect(
+    nav.getByRole("group", { name: "Prospection", exact: true }).getByRole("link", { name: "Campagnes" }),
+  ).toBeVisible();
   await expect(nav.getByRole("link", { name: "Campagnes" })).toHaveAttribute(
     "aria-current",
     "page",

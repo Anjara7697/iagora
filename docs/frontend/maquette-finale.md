@@ -210,7 +210,7 @@ Si une donnée manque, afficher la carte en pointillé « Pas encore mesuré »
 (comme « Escalades utiles » dans la maquette) plutôt qu’un chiffre inventé.
 API à créer : `GET /analytics?days=`.
 
-### 5.4 Agent (`/agent`, groupe Intelligence) — livré
+### 5.4 Agent (`/agent`, groupe Agent) — livré
 
 Choix du responsable du projet : l’écran propose seulement l’**arrêt d’urgence** et la **reprise en
 mode assisté** (mêmes confirmations que le menu du compte). Le mode Automatique est décrit en

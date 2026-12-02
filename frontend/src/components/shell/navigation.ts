@@ -37,7 +37,11 @@ type NavItem = {
 
 export type NavGroup = { name: string; items: NavItem[] };
 
-/** Menu de la console : intitulés en français, identiques aux titres des pages. */
+/**
+ * Menu de la console : intitulés en français, identiques aux titres des pages. Six groupes, du quotidien au réglage
+ * (D-62) : le travail du jour, la prospection (prospects et campagnes), l'agent, le pilotage (chiffres),
+ * l'administration, puis les outils de test, à part pour ne pas les confondre avec le travail réel.
+ */
 const NAV_GROUPS: NavGroup[] = [
   {
     name: "Travail",
@@ -46,22 +50,27 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/todo", label: "À traiter", icon: ListChecks, badge: true },
       { href: "/conversations", label: "Conversations", icon: MessageSquare },
       { href: "/appointments", label: "Rendez-vous", icon: CalendarDays },
+    ],
+  },
+  {
+    name: "Prospection",
+    items: [
       { href: "/prospects", label: "Prospects", icon: Users },
+      { href: "/campaigns", label: "Campagnes", icon: Megaphone },
+    ],
+  },
+  {
+    name: "Agent",
+    items: [
+      { href: "/agent", label: "Agent", icon: Bot },
+      { href: "/knowledge", label: "Base de connaissances", icon: BookOpen },
     ],
   },
   {
     name: "Pilotage",
     items: [
-      { href: "/campaigns", label: "Campagnes", icon: Megaphone },
       { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/analytics", label: "Analyses", icon: ChartColumnBig },
-    ],
-  },
-  {
-    name: "Intelligence",
-    items: [
-      { href: "/agent", label: "Agent", icon: Bot },
-      { href: "/knowledge", label: "Base de connaissances", icon: BookOpen },
     ],
   },
   {
@@ -70,7 +79,12 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/team", label: "Équipe", icon: UsersRound, adminOnly: true },
       { href: "/integrations", label: "Intégrations", icon: Plug, adminOnly: true },
       { href: "/settings", label: "Paramètres", icon: Settings },
-      // Entrée propre (NAV-02) : dans le Simulateur, le menu le surligne lui, et non « Paramètres ».
+    ],
+  },
+  {
+    // Outils de recette (D-35) : entrées propres (NAV-02), visibles seulement quand le simulateur est activé.
+    name: "Outils de test",
+    items: [
       { href: "/simulator", label: "Simulateur", icon: FlaskConical, simulator: true },
       { href: "/evaluation", label: "Évaluation", icon: Gauge, evaluation: true },
     ],

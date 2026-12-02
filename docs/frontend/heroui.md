@@ -158,10 +158,14 @@ un écran connu de la console, jamais une adresse externe).
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé
     dans le navigateur, appliqué avant l'affichage par `lib/theme.ts`), Déconnexion.
-18. **Menu** : intitulés en français identiques aux titres des pages (`shell/navigation.ts`). Chaque écran a son
-    entrée, que le menu surligne quand on y est ; le Simulateur a la sienne, sous « Paramètres », visible seulement
-    s'il est activé et permis au rôle (`canUseSimulator`, NAV-02) ; l'Évaluation la suit, pour les administrateurs
-    seulement, avec le même interrupteur (`canUseEvaluation`, D-35). Sur bureau, menu
+18. **Menu** : intitulés en français identiques aux titres des pages (`shell/navigation.ts`). Six groupes, du
+    quotidien au réglage (D-62) : **Travail** (Aujourd’hui, À traiter, Conversations, Rendez-vous), **Prospection**
+    (Prospects, Campagnes), **Agent** (Agent, Base de connaissances), **Pilotage** (Tableau de bord, Analyses),
+    **Administration** (Équipe, Intégrations, Paramètres ; « Réglages » hors administrateur), puis **Outils de test**,
+    à part pour ne pas les confondre avec le travail réel. Un groupe sans entrée pour ce rôle n'apparaît pas. Chaque
+    écran a son entrée, que le menu surligne quand on y est ; le Simulateur a la sienne, visible seulement s'il est
+    activé et permis au rôle (`canUseSimulator`, NAV-02) ; l'Évaluation la suit, pour les administrateurs seulement,
+    avec le même interrupteur (`canUseEvaluation`, D-35). Sur bureau, menu
     réductible à ses icônes, intitulé en `Tooltip` et nom accessible conservé, choix mémorisé dans le
     navigateur. Sur mobile et tablette, `Drawer` HeroUI (focus gardé, Échap, bouton Fermer).
 19. **Rien de natif** : pas de `window.confirm` ni d'`alert` ; une confirmation passe par `ConfirmDialog`.
