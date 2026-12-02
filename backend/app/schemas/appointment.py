@@ -77,3 +77,28 @@ class AppointmentAction(BaseModel):
     appointment: AppointmentRead
     prospect_notified: bool = Field(description="Un message part au prospect sur sa conversation")
     notes: list[str] = Field([], description="Ce qui reste à faire à la main, s'il y a lieu")
+
+
+class AppointmentSlot(BaseModel):
+    start_at: datetime
+    end_at: datetime
+
+
+class AppointmentSlots(BaseModel):
+    """Créneaux libres de l'agenda du conseiller, pour déplacer un rendez-vous (D-60)."""
+
+    items: list[AppointmentSlot]
+    timezone: str = Field(description="Fuseau des rendez-vous (Paramètres)")
+
+
+class AppointmentReschedule(BaseModel):
+    start_at: datetime
+    end_at: datetime
+    reason: str | None = Field(None, max_length=400)
+
+    @field_validator("start_at", "end_at")
+    @classmethod
+    def with_zone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("L'heure doit préciser son fuseau horaire")
+        return value

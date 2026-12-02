@@ -151,6 +151,29 @@ class GoogleCalendarClient:
         if response.status_code >= 400 and response.status_code not in (404, 410):
             raise CalendarError(f"Google Calendar : suppression refusée ({response.status_code})")
 
+    async def move_event(
+        self, calendar_id: str, event_id: str, *, start: datetime, end: datetime, notify: bool
+    ) -> None:
+        """Change l'heure de l'événement ; `notify` : Google prévient les invités."""
+        token = await self._access_token()
+        url = f"{API}/calendars/{quote(calendar_id, safe='@')}/events/{quote(event_id, safe='')}"
+        try:
+            response = await retry.send(
+                lambda: self._http.patch(
+                    url,
+                    headers={"Authorization": f"Bearer {token}"},
+                    params={"sendUpdates": "all" if notify else "none"},
+                    json={"start": {"dateTime": _iso(start)}, "end": {"dateTime": _iso(end)}},
+                ),
+                read_only=True,  # même heure envoyée deux fois : sans effet de plus
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError(f"Google Calendar injoignable ({type(exc).__name__})") from exc
+        if response.status_code in (404, 410):
+            raise CalendarError("Événement introuvable dans l'agenda (supprimé ou autre compte)")
+        if response.status_code >= 400:
+            raise CalendarError(f"Google Calendar : déplacement refusé ({response.status_code})")
+
     async def busy(
         self, calendar_id: str, start: datetime, end: datetime, tz: str
     ) -> list[tuple[datetime, datetime]]:

@@ -224,6 +224,38 @@ class ConsoleCalendar:
         )
         return notes
 
+    async def move_event(
+        self,
+        event_id: str | None,
+        slot: Slot,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """Même verrou que la réservation : deux demandes sur le même créneau passent l'une après
+        l'autre, la seconde voit le créneau pris."""
+        calendar = await self._resolve(advisor_id)
+        move = getattr(calendar, "move_event", None)
+        if move is None:
+            raise CalendarNotConfiguredError("Cet agenda ne sait pas déplacer un événement")
+        db = self._db()
+        name = f"booking:{advisor_id or 'default'}:{slot.start.isoformat()}"
+        holder = uuid.uuid4().hex
+        if not await lease.acquire(db, name, 120, holder):
+            raise CalendarError("Ce créneau est en cours de réservation pour un autre prospect")
+        try:
+            notes: list[str] = await move(
+                event_id,
+                slot,
+                zoom_meeting_id=zoom_meeting_id,
+                advisor_email=advisor_email,
+                advisor_id=advisor_id,
+            )
+            return notes
+        finally:
+            await db[lease.COLLECTION].delete_one({"_id": name, "holder": holder})
+
     async def book(
         self,
         slot: Slot,
