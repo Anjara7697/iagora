@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import jwt
@@ -24,7 +25,7 @@ def _iso(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _parse(value: str) -> datetime:
+def parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -110,6 +111,27 @@ class GoogleCalendarClient:
             raise CalendarError(f"Google Calendar : erreur {response.status_code}")
         return dict(response.json())
 
+    async def get_event(self, calendar_id: str, event_id: str) -> dict[str, Any] | None:
+        """Événement tel qu'il est aujourd'hui dans l'agenda. `None` : introuvable dans cet agenda
+        (404, par exemple un autre compte connecté depuis) ; un événement supprimé répond
+        `{"status": "cancelled"}` (410)."""
+        token = await self._access_token()
+        url = f"{API}/calendars/{quote(calendar_id, safe='@')}/events/{quote(event_id, safe='')}"
+        try:
+            response = await retry.send(
+                lambda: self._http.get(url, headers={"Authorization": f"Bearer {token}"}),
+                read_only=True,
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError(f"Google Calendar injoignable ({type(exc).__name__})") from exc
+        if response.status_code == 404:
+            return None
+        if response.status_code == 410:
+            return {"status": "cancelled"}
+        if response.status_code >= 400:
+            raise CalendarError(f"Google Calendar : erreur {response.status_code}")
+        return dict(response.json())
+
     async def busy(
         self, calendar_id: str, start: datetime, end: datetime, tz: str
     ) -> list[tuple[datetime, datetime]]:
@@ -129,7 +151,7 @@ class GoogleCalendarClient:
             raise CalendarError(
                 f"Agenda « {calendar_id} » inaccessible : le partager avec le compte de service"
             )
-        return [(_parse(b["start"]), _parse(b["end"])) for b in entry.get("busy", [])]
+        return [(parse_time(b["start"]), parse_time(b["end"])) for b in entry.get("busy", [])]
 
     async def create_event(
         self,

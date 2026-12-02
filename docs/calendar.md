@@ -75,6 +75,14 @@ Ce réglage ne sert que tant qu'aucun agenda n'est enregistré dans la console.
   plus « planifié », réservé moins de 24 h avant son début (la confirmation vient de partir), vers un
   prospect désinscrit, fictif ou sans conversation ouverte. Si la veille tombe hors fenêtre (rendez-vous
   le lundi matin), le rappel part à la réouverture de la fenêtre, jusqu'à 30 minutes avant le début.
+- **Agenda relu avant le rappel (D-59)** : l'événement est relu dans l'agenda du conseiller juste avant
+  l'envoi.
+  - Annulé ou supprimé dans Google : pas de rappel, et le rendez-vous passe à « annulé » dans IAGORA.
+  - Déplacé : l'heure enregistrée suit Google, et le rappel part la veille de la nouvelle heure, avec cette
+    heure.
+  - Google injoignable ou en erreur, ou événement introuvable dans l'agenda (par exemple, le conseiller a
+    connecté un autre compte depuis) : le rappel part comme avant, avec une note dans le résumé du passage.
+  - Agenda de démonstration : rien n'est relu.
 - Exécuté par l'exécuteur des relances (même bail, même cadence `FOLLOW_UP_INTERVAL_SECONDS`). Chaque rappel
   est réclamé dans MongoDB (`appointment_reminders`) : deux instances n'envoient pas le même.
 
@@ -159,6 +167,6 @@ arrivent sur leurs rendez-vous ; tous les rôles authentifiés peuvent consulter
 
 La consultation ne contacte ni Google ni Zoom. Une réservation passée n’est pas
 marquée « Réalisé » automatiquement. Les modifications ou annulations faites dans
-Google ne sont pas synchronisées vers cette liste ; les statuts affichés sont ceux
-stockés dans IAGORA. La gestion des rendez-vous (modification, annulation) reste à développer ; le rappel de la veille
+Google ne sont reprises dans IAGORA qu'à la relecture qui précède le rappel de la
+veille (D-59) ; sinon, les statuts affichés sont ceux stockés dans IAGORA. La gestion des rendez-vous (modification, annulation) reste à développer ; le rappel de la veille
 est décrit plus haut.

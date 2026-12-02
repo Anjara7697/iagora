@@ -66,7 +66,7 @@ Vue technique : [architecture.md](architecture.md).
 | Sujet | Raison ou prochaine action |
 |---|---|
 | Connecteur LinkedIn | Accès API non obtenu ; le socle générique d'ingestion existe |
-| Gestion des rendez-vous | Liste de consultation et rappel de la veille disponibles ; modification, annulation et synchronisation des changements faits dans Google (une annulation dans Google n'apparaît pas dans IAGORA) restent à développer |
+| Gestion des rendez-vous | Liste de consultation et rappel de la veille disponibles ; modification, annulation et synchronisation des changements faits dans Google (une annulation dans Google n'est reprise qu'avant le rappel, D-59) restent à développer |
 | Sélection multiple dans les tableaux | Reportée : l'API n'offre aucune action groupée à brancher dessus |
 | Connexion Gmail / Microsoft 365 par OAuth | Mot de passe d'application en attendant |
 
@@ -80,7 +80,7 @@ Les décisions de la feuille de route d'audit ont été prises le 12 novembre 20
 Meta, sous-traitance du modèle) y sont des propositions à faire valider avant un pilote réel. Restent hors
 décision : les documents officiels de la base de connaissances (fournis par DATUM) et la double
 authentification (reportée). Les lots de la feuille de route sont tous livrés, le lot 10 (sessions et accès)
-compris. Les décisions suivantes (D-29 à D-58, jusqu'au coût du modèle du 1er décembre) sont dans le même
+compris. Les décisions suivantes (D-29 à D-59, jusqu'à l'agenda relu avant le rappel du 1er décembre) sont dans le même
 fichier.
 
 ## 2bis. Depuis le 12 novembre
@@ -142,8 +142,9 @@ vérification du `deploy/.env` (§2 et suivants).
   récents. La CI, qui tourne sur un vrai PostgreSQL, reste verte. À regarder avant de s'appuyer sur un `pytest`
   local tout vert.
 - **Sélection multiple** dans les tableaux : reportée, faute d'action groupée dans l'API.
-- **Annulations Google non synchronisées** : un rendez-vous annulé ou déplacé dans Google reste tel quel dans
-  IAGORA, et son rappel de la veille peut donc partir quand même ([calendar.md](calendar.md)).
+- **Annulations Google synchronisées seulement avant le rappel** : un rendez-vous annulé ou déplacé dans Google
+  n'est mis à jour dans IAGORA qu'à la relecture qui précède le rappel de la veille (D-59). Un rendez-vous avancé
+  dans la fenêtre des 24 h depuis une date plus lointaine n'est pas repéré ([calendar.md](calendar.md)).
 - **Anciens doublons non détectés** : les doublons créés avant la migration 0017 ne sont repérés que si un
   nouveau lead relie les deux fiches ([doublons.md](doublons.md)).
 

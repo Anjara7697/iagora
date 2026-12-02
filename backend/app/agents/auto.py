@@ -407,8 +407,12 @@ async def follow_up_loop(settings: Settings) -> None:
                 settings=current,
             )
             # Même bail et même cadence : la veille d'un rendez-vous, le rappel du prospect (D-47).
+            # L'événement est relu dans l'agenda : annulé ou déplacé dans Google (D-59).
             await appointment_reminders.run_due_reminders(
-                lambda: get_sessionmaker()(), get_mongo_db(), settings=current
+                lambda: get_sessionmaker()(),
+                get_mongo_db(),
+                settings=current,
+                calendar=get_calendar(),
             )
             # Puis les alertes des conseillers (escalades, prospects chauds) par email (D-49).
             mailbox = await email_config.effective_settings(get_mongo_db(), current)

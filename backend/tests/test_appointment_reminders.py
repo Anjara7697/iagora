@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from app.config import Settings
+from app.graph.ports import CalendarError, EventState
 from app.models import Appointment, Prospect
 from app.models.enums import AppointmentStatus, ConsentStatus
 from app.services import agent_settings, appointment_reminders
@@ -32,10 +33,28 @@ async def book(session_factory, pid, *, start, booked_at, status=AppointmentStat
         return appointment.id
 
 
-async def run(session_factory, mongo_db, now=NOW):
+async def run(session_factory, mongo_db, now=NOW, calendar=None):
     return await appointment_reminders.run_due_reminders(
-        session_factory, mongo_db, settings=SETTINGS, now=now
+        session_factory, mongo_db, settings=SETTINGS, now=now, calendar=calendar
     )
+
+
+class Agenda:
+    """Agenda relu avant le rappel (D-59) : état imposé, ou panne."""
+
+    def __init__(self, state=None, error=None):
+        self.state, self.error, self.reads = state, error, []
+
+    async def event_state(self, event_id, *, advisor_email=None, advisor_id=None):
+        self.reads.append(event_id)
+        if self.error:
+            raise self.error
+        return self.state
+
+
+async def stored(session_factory, appointment_id):
+    async with session_factory() as s:
+        return await s.get(Appointment, appointment_id)
 
 
 async def reminders(client, cid):
@@ -194,3 +213,101 @@ async def test_in_assisted_mode_the_email_connector_sends_the_reminder_as_is(
     assert report.sent == 1 and len(transport.sent) == 1
     [reminder] = await reminders(client, cid)
     assert reminder["metadata"]["delivery"] == "sent"
+
+
+async def test_a_meeting_cancelled_in_google_is_not_reminded(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    aid = await book(
+        session_factory, pid, start=NOW + timedelta(hours=20), booked_at=NOW - timedelta(days=3)
+    )
+    calendar = Agenda(EventState(cancelled=True))
+
+    summary = await run(session_factory, mongo_db, calendar=calendar)
+
+    assert summary.sent == 0 and summary.skipped == 1
+    assert "annulé dans l'agenda" in summary.notes[0]
+    assert (await stored(session_factory, aid)).status is AppointmentStatus.CANCELLED
+    assert await reminders(client, cid) == []
+    assert (await run(session_factory, mongo_db, calendar=calendar)).skipped == 0  # plus relu
+
+
+async def test_a_meeting_moved_in_google_is_reminded_the_day_before_its_new_time(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    start = NOW + timedelta(hours=20)
+    aid = await book(session_factory, pid, start=start, booked_at=NOW - timedelta(days=3))
+    # Déplacé de deux jours : pas de rappel aujourd'hui, l'heure enregistrée suit Google.
+    later = start + timedelta(days=2)
+    calendar = Agenda(EventState(cancelled=False, start=later, end=later + timedelta(minutes=30)))
+
+    assert (await run(session_factory, mongo_db, calendar=calendar)).sent == 0
+    appointment = await stored(session_factory, aid)
+    assert appointment.start_at.replace(tzinfo=UTC) == later
+    assert appointment.status is AppointmentStatus.SCHEDULED
+
+    # La veille de la nouvelle heure, le rappel part avec cette heure.
+    assert (await run(session_factory, mongo_db, NOW + timedelta(days=2), calendar)).sent == 1
+    [reminder] = await reminders(client, cid)
+    assert "samedi 6 mars à 6h00 (heure de Paris)" in reminder["content"]
+
+
+async def test_a_meeting_moved_within_the_day_is_reminded_with_the_new_time(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    start = datetime(2027, 3, 4, 8, 30, tzinfo=UTC)
+    await book(session_factory, pid, start=start, booked_at=NOW - timedelta(days=3))
+    moved = start - timedelta(hours=2)
+    calendar = Agenda(EventState(cancelled=False, start=moved, end=moved + timedelta(minutes=30)))
+
+    assert (await run(session_factory, mongo_db, calendar=calendar)).sent == 1
+    [reminder] = await reminders(client, cid)
+    assert "jeudi 4 mars à 7h30 (heure de Paris)" in reminder["content"]
+
+
+async def test_when_the_calendar_cannot_be_read_the_reminder_still_goes(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    await book(
+        session_factory, pid, start=NOW + timedelta(hours=20), booked_at=NOW - timedelta(days=3)
+    )
+    calendar = Agenda(error=CalendarError("Google Calendar injoignable (ConnectTimeout)"))
+
+    summary = await run(session_factory, mongo_db, calendar=calendar)
+
+    assert summary.sent == 1
+    assert "sans vérifier l'agenda" in summary.notes[0]
+    assert len(await reminders(client, cid)) == 1
+
+
+async def test_an_event_not_found_in_the_calendar_is_reminded_as_booked(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    aid = await book(
+        session_factory, pid, start=NOW + timedelta(hours=20), booked_at=NOW - timedelta(days=3)
+    )
+    calendar = Agenda(state=None)  # autre compte connecté depuis : rien n'est conclu
+
+    assert (await run(session_factory, mongo_db, calendar=calendar)).sent == 1
+    assert calendar.reads == [f"evt-{(NOW + timedelta(hours=20)).isoformat()}"]
+    assert (await stored(session_factory, aid)).status is AppointmentStatus.SCHEDULED
