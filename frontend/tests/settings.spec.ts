@@ -163,10 +163,10 @@ const PNG = Buffer.from(
 
 /** Affiche une catégorie de paramètres depuis la navigation latérale. */
 async function goSection(page: Page, name: string) {
-  await page
-    .getByRole("navigation", { name: "Catégories de paramètres" })
-    .getByRole("link", { name: new RegExp(`^${name}`) })
-    .click();
+  const link = page.getByRole("navigation", { name: "Catégories de paramètres" }).getByRole("link", { name: new RegExp(`^${name}`) });
+  await link.click();
+  // La section change à la fin de la navigation : attendre qu'elle soit la section en cours avant d'agir.
+  await expect(link).toHaveAttribute("aria-current", "page");
 }
 
 async function login(page: Page) {

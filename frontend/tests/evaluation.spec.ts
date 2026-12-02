@@ -247,6 +247,8 @@ test("réservée aux administrateurs", async ({ page }) => {
 });
 
 test("normalisation : un seul bouton primaire, titres hiérarchisés, audit strict sur chaque écran", async ({ page }) => {
+  // Six écrans et six audits stricts : le serveur de développement compile chaque écran au premier accès.
+  test.setTimeout(90_000);
   await mockApi(page);
   const primaries = () => page.getByRole("main").locator(".button--primary").filter({ visible: true });
   await open(page);
