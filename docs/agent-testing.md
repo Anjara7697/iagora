@@ -232,8 +232,9 @@ Dans la console, **Évaluation** (groupe « Outils de test » du menu, sous Simu
   prix, seuil essayé, nettoyage. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
   Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
   trois appels par message (lecture, rédaction, et le prospect simulé).
-- **Cas de test** (D-65) : les cas « un message » créés dans la console, à créer, modifier, dupliquer ou supprimer,
-  et les cas du dépôt en lecture seule (« Partir de ce cas » en fait une copie modifiable). Voir plus bas.
+- **Cas de test** (D-65, D-66) : trois sortes d'éléments créés dans la console, au choix (Cas un par un,
+  Conversations, Prospects simulés), à créer, modifier, dupliquer ou supprimer ; les cas du dépôt en lecture seule
+  (« Partir de ce cas » en fait une copie modifiable). Voir plus bas.
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.
@@ -311,3 +312,22 @@ lit et s'explique. Les cas de la console :
 API (administrateur, refusée en production) : `GET /evaluations/cases` (cas du dépôt, cas de la console et
 vocabulaire du formulaire), `POST /evaluations/cases`, `PUT /evaluations/cases/{id}`, `DELETE /evaluations/cases/{id}` ;
 `POST /evaluations` accepte `custom: true` pour ajouter tous les cas de la console à un passage en vrai modèle.
+
+### Conversations et prospects simulés écrits dans la console (D-66)
+
+Dans le même onglet, **Conversations** et **Prospects simulés** :
+
+- **Une conversation** : un titre, puis les messages du prospect dans l'ordre (12 au plus). Pour chacun, des attentes
+  facultatives : transfert (attendu, interdit, sans importance), mots attendus dans la réponse, et, dans « Intention,
+  action et motif de transfert », les intentions, actions et motifs acceptés. Chaque message est vérifié comme un cas ;
+  s'ajoutent les mesures de la conversation (redemandes, salutations répétées, présentation comme IA, plus d'une
+  question par message, parcours). Les options avancées des fichiers (profil attendu après un message, informations
+  déjà données, question qui ne se comprend qu'avec le contexte) restent réservées à `conversation_cases.json`.
+- **Un profil de prospect simulé** : titre, objectif, façon d'écrire, ce qu'il sait de lui, premier message, nombre de
+  messages au plus (2 à 12). Un second modèle le joue, avec les mêmes garde-fous que les profils du dépôt.
+- Gardés dans MongoDB (`eval_custom_conversations`, `eval_custom_personas`), hors Git ; joués avec le **vrai modèle
+  seulement** et proposés au lancement avec « créé dans la console », comme les cas.
+
+API : `GET/POST /evaluations/custom-conversations`, `PUT/DELETE /evaluations/custom-conversations/{id}`, et de même
+`/evaluations/custom-personas` ; `custom: true` ajoute à un passage en vrai modèle les éléments de la console de sa
+suite.

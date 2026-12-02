@@ -907,4 +907,17 @@ au salon sans passer par un développeur ou par la ligne de commande (`--cas`).
   proposées. Vérifié par les mêmes règles que les cas du dépôt.
 - Gardés dans MongoDB (`eval_custom_cases`), hors Git. Joués avec le vrai modèle seulement ; hors ligne, un passage
   reste fait des seuls cas du dépôt.
-- Hors périmètre, pour plus tard : les conversations et les profils de prospects simulés écrits depuis la console.
+- Hors périmètre : les conversations et les profils de prospects simulés écrits depuis la console (D-66).
+
+## D-66 — Conversations et profils de prospects simulés écrits depuis la console
+
+**Contexte.** Après D-65, seuls les cas « un message » s'écrivaient depuis la console ; les conversations et les
+profils restaient dans les fichiers du dépôt.
+
+**Décision** (responsable du projet, 02/12/2026).
+- Dans l'onglet « Cas de test », un choix Cas un par un, Conversations, Prospects simulés (dans l'adresse, `?suite=`).
+- Conversation : titre et messages du prospect (12 au plus), chacun avec des attentes facultatives (transfert, mots
+  attendus, intentions, actions, motifs), vérifiées comme un cas, plus les mesures de la conversation. Les options
+  avancées (profil attendu, informations déjà données, contexte) restent dans les fichiers.
+- Profil : titre, objectif, façon d'écrire, ce qu'il sait de lui, premier message, 2 à 12 messages.
+- Comme D-65 : MongoDB, hors Git ; vrai modèle seulement ; administrateurs ; refusé en production.

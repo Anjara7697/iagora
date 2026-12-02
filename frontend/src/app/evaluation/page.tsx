@@ -188,7 +188,10 @@ function Evaluation() {
         </Tabs.Panel>
 
         <Tabs.Panel id="cases" className="pt-4">
-          <CaseLibrary />
+          <CaseLibrary
+            kind={view.suite === "conversations" || view.suite === "simulation" ? view.suite : "agent"}
+            onKind={(suite) => navigate({ suite: suite === "agent" ? "" : suite })}
+          />
         </Tabs.Panel>
 
         <Tabs.Panel id="compare" className="pt-4">

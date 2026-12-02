@@ -143,6 +143,7 @@ const VOCABULARY = {
 async function mockApi(page: Page, opts: { role?: string; custom?: Record<string, unknown>[] } = {}) {
   const calls: Calls = { posts: [], cases: [] };
   let custom: Record<string, unknown>[] = opts.custom ?? [];
+  const stores: Record<string, Record<string, unknown>[]> = {};
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
@@ -158,6 +159,23 @@ async function mockApi(page: Page, opts: { role?: string; custom?: Record<string
       const agent = CATALOG.suites[0];
       const items = [...agent.items, ...custom.map((c) => ({ id: c.id, title: c.message, group: c.category, custom: true }))];
       body = { ...CATALOG, suites: [{ ...agent, items }, ...CATALOG.suites.slice(1)] };
+    } else if (path.startsWith("/evaluations/custom-")) {
+      const kind = path.split("/")[2];
+      const store = (stores[kind] ??= []);
+      const id = path.split("/")[3];
+      const sent = method === "GET" || method === "DELETE" ? null : (request.postDataJSON() as Record<string, unknown>);
+      if (method !== "GET") calls.cases.push({ method, path, body: sent });
+      if (method === "GET") body = store;
+      else if (method === "POST") {
+        code = 201;
+        body = { ...sent, id: `perso_${kind}_${store.length + 1}` };
+        store.push(body as Record<string, unknown>);
+      } else if (method === "PUT") body = { ...sent, id };
+      else {
+        stores[kind] = store.filter((c) => c.id !== id);
+        await route.fulfill({ status: 204, body: "" });
+        return;
+      }
     } else if (path === "/evaluations/cases" && method === "GET") body = { builtin: [BUILTIN_CASE], custom, vocabulary: VOCABULARY };
     else if (path.startsWith("/evaluations/cases")) {
       const sent = method === "DELETE" ? null : (request.postDataJSON() as Record<string, unknown>);
@@ -417,4 +435,61 @@ test("lancer : les cas de la console ne se jouent qu'avec le vrai modèle (D-65)
   if (await confirm.isVisible()) await confirm.getByRole("button", { name: /Lancer/ }).click();
   await expect.poll(() => calls.posts.length).toBe(1);
   expect(calls.posts[0].body).toMatchObject({ suite: "agent", live: true, custom: true, ids: [] });
+});
+
+test("conversations écrites dans la console : messages et attentes, puis lancement en vrai modèle (D-66)", async ({ page }) => {
+  test.setTimeout(90_000);
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases&suite=conversations");
+  await expect(page.getByRole("heading", { name: "Aucune conversation créée dans la console" })).toBeVisible();
+  await auditA11y(page, "évaluation : conversations de la console vides", [], { strict: true });
+  await page.getByRole("button", { name: "Nouvelle conversation" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouvelle conversation" });
+  await panel.getByLabel("Titre de la conversation").fill("Question puis conseiller");
+  await panel.getByLabel("Ce que dit le prospect (message 1)").fill("Le master se suit-il en ligne ?");
+  await panel.getByLabel("Mots attendus dans la réponse au message 1").fill("en ligne");
+  await panel.getByRole("button", { name: "Ajouter un message" }).click();
+  await panel.getByLabel("Ce que dit le prospect (message 2)").fill("Je voudrais parler à un conseiller.");
+  await panel.getByRole("tablist", { name: "Transfert attendu au message 2" }).getByRole("tab", { name: "Attendu" }).click();
+  await auditA11y(page, "évaluation : nouvelle conversation", [], { strict: true });
+  await panel.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(page.getByText("Conversation créée", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({
+    method: "POST",
+    path: "/evaluations/custom-conversations",
+    body: {
+      title: "Question puis conseiller",
+      turns: [
+        { says: "Le master se suit-il en ligne ?", must_mention: ["en ligne"], handoff: null },
+        { says: "Je voudrais parler à un conseiller.", handoff: true },
+      ],
+    },
+  });
+  const mine = page.getByRole("region", { name: "Conversations créées dans la console" });
+  await expect(mine.getByText("2 messages")).toBeVisible();
+  await expect(mine.getByText("Transfert attendu")).toBeVisible();
+});
+
+test("profils de prospects simulés écrits dans la console (D-66)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases");
+  await page.getByRole("tab", { name: "Prospects simulés" }).click();
+  await expect(page).toHaveURL(/suite=simulation/);
+  await page.getByRole("button", { name: "Nouveau profil" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouveau profil" });
+  const create = panel.getByRole("button", { name: "Créer", exact: true });
+  await panel.getByLabel("Titre du profil").fill("Parent qui se renseigne");
+  await expect(create).toBeDisabled();
+  await panel.getByLabel("Son objectif").fill("Savoir si le master convient à son fils.");
+  await panel.getByLabel("Sa façon d’écrire").fill("Courtois, phrases longues.");
+  await panel.getByLabel("Ce qu’il sait de lui").fill("Son fils termine une licence informatique.");
+  await panel.getByLabel("Son premier message").fill("Bonjour, je me renseigne pour mon fils.");
+  await auditA11y(page, "évaluation : nouveau profil", [], { strict: true });
+  await create.click();
+  await expect(page.getByText("Profil créé", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({ method: "POST", path: "/evaluations/custom-personas", body: { max_turns: 6 } });
+  const mine = page.getByRole("region", { name: "Profils créés dans la console" });
+  await mine.getByRole("button", { name: "Supprimer : Parent qui se renseigne" }).click();
+  await page.getByRole("alertdialog", { name: "Supprimer ce profil ?" }).getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Profil supprimé", { exact: true })).toBeVisible();
 });

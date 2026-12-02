@@ -288,7 +288,8 @@ un écran connu de la console, jamais une adresse externe).
     l'étape en cours apparaît dans le fil, côté agent (`agent/AgentTyping.tsx`, D-57), dans les deux vues.
     **Évaluation** (`app/evaluation`, `components/evaluation/`), l'autre outil de test : onglets dans l'adresse,
     historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), onglet « Cas de test » (D-65,
-    `evaluation/CaseLibrary.tsx`) : cas de la console en liste avec leurs attentes en puces, création et modification
+    D-66, `evaluation/CaseLibrary.tsx` et `ConsoleItems.tsx`, avec un `Segmented` Cas un par un, Conversations,
+    Prospects simulés dans l'adresse) : cas de la console en liste avec leurs attentes en puces, création et modification
     en panneau latéral (`CaseEditor.tsx`, garde de saisie), suppression par `ConfirmDialog`, cas du dépôt en lecture
     seule dans un `Collapse` ; évolution d'un indicateur en
     `DataTable` dont la ligne ouvre le passage, avancement d'un passage en `ProgressBar` HeroUI ; import et
