@@ -283,6 +283,19 @@ class CalendarEvents(Protocol):
         faire à la main (réunion de visioconférence non supprimée, par exemple)."""
         ...
 
+    async def move_event(
+        self,
+        event_id: str | None,
+        slot: Slot,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """Déplace l'événement sur un créneau revérifié libre (le prospect invité est prévenu par
+        l'agenda) et la réunion. `CalendarError` si l'événement n'a pas bougé."""
+        ...
+
 
 class KnowledgeBase(Protocol):
     """Base de connaissances validée, par programme (RAG, §9.4)."""

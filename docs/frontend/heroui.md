@@ -212,8 +212,9 @@ un écran connu de la console, jamais une adresse externe).
     clavier, le nom du prospect est le lien). Barre : période, conseiller, statut et prospects fictifs à gauche,
     « Réinitialiser » quand un filtre est actif, compteur « N rendez-vous » (ou « N sur M ») à droite ;
     pagination `TablePagination`. Actions du suivi (`appointments/AppointmentActions.tsx`, D-60) à droite de la
-    ligne, sous le lien de visio : **Annuler** pour un rendez-vous à venir (`ConfirmDialog` avec motif obligatoire,
-    qui dit l'effet), **Réalisé** et **Absent** une fois commencé (« Absent » en `ConfirmDialog`, avec « Écrire au
+    ligne, sous le lien de visio : **Déplacer** (D-61, `ConfirmDialog` avec les créneaux libres lus à l'ouverture
+    dans un `SelectBox`, une note facultative, et un message clair si l'agenda est injoignable ou sans créneau) et
+    **Annuler** pour un rendez-vous à venir (`ConfirmDialog` avec motif obligatoire, qui dit l'effet), **Réalisé** et **Absent** une fois commencé (« Absent » en `ConfirmDialog`, avec « Écrire au
     prospect » coché par défaut). Agir dans ces boutons ou leurs fenêtres n'ouvre pas la fiche. Un observateur ne
     voit aucune action ; le motif et son auteur s'affichent sous le statut. Les mêmes boutons clôturent un
     rendez-vous terminé dans « À traiter ».

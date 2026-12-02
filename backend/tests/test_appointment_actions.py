@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from app.api.dependencies import get_calendar
-from app.graph.ports import CalendarError, CalendarNotConfiguredError
+from app.graph.ports import CalendarError, CalendarNotConfiguredError, Slot
 from app.main import app
 from app.models import Appointment, CampaignProspect
 from app.models.enums import AppointmentStatus, ConversionStage, UserRole
@@ -16,10 +16,20 @@ API = "/api/v1"
 
 
 class Agenda:
-    """Agenda du conseiller : suppressions reçues, ou panne imposée."""
+    """Agenda du conseiller : créneaux libres, suppressions et déplacements reçus, ou panne."""
 
-    def __init__(self, error=None, notes=()):
+    def __init__(self, error=None, notes=(), slots=()):
         self.error, self.notes, self.cancelled = error, list(notes), []
+        self.slots, self.moved = list(slots), []
+
+    async def get_available_slots(self, count, *, advisor_email=None, advisor_id=None):
+        return self.slots[:count]
+
+    async def move_event(self, event_id, slot, *, zoom_meeting_id=None, **_):
+        if self.error:
+            raise self.error
+        self.moved.append((event_id, zoom_meeting_id, slot.start))
+        return self.notes
 
     async def cancel_event(
         self, event_id, *, zoom_meeting_id=None, advisor_email=None, advisor_id=None
@@ -249,3 +259,108 @@ async def test_a_finished_meeting_waits_in_the_work_queue_until_closed(
     assert "appointment" not in after["counts"]
     gone = await client.get(f"{API}/todo/item", params={"id": f"appointment:{aid}"})
     assert gone.status_code == 404
+
+
+def free(start, minutes=30):
+    return Slot(f"s-{start.isoformat()}", start, start + timedelta(minutes=minutes), "Europe/Paris")
+
+
+async def test_moving_offers_free_slots_and_tells_the_prospect_the_new_time(
+    client,
+    env,
+    session_factory,
+    mongo_db,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    start = later(30)
+    aid = await book(session_factory, pid, start=start)
+    # Le rappel de la veille était déjà réclamé : il repartira pour la nouvelle heure.
+    await mongo_db["appointment_reminders"].insert_one({"_id": f"{aid}:24h", "appointment_id": aid})
+    target = (later(72)).replace(hour=9, minute=0)
+    agenda = use(Agenda(slots=[free(target), free(target + timedelta(hours=1))]))
+
+    slots = (await client.get(f"{API}/appointments/{aid}/slots")).json()
+    assert len(slots["items"]) == 2 and slots["timezone"]
+    assert datetime.fromisoformat(slots["items"][0]["start_at"].replace("Z", "+00:00")) == target
+
+    response = await client.post(
+        f"{API}/appointments/{aid}/reschedule",
+        json={
+            "start_at": target.isoformat(),
+            "end_at": (target + timedelta(minutes=30)).isoformat(),
+            "reason": "Demande du prospect",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["prospect_notified"] is True
+    assert body["appointment"]["status"] == "scheduled"
+    assert body["appointment"]["status_reason"] == "Déplacé : Demande du prospect"
+    assert agenda.moved == [(f"evt-{start.isoformat()}", f"zoom-{start.isoformat()}", target)]
+    async with session_factory() as s:
+        moved = await s.get(Appointment, aid)
+        assert moved.start_at.replace(tzinfo=UTC) == target
+    assert await mongo_db["appointment_reminders"].find_one({"_id": f"{aid}:24h"}) is None
+    [message] = await messages(client, cid, "appointment_moved")
+    assert "est déplacé : il aura lieu" in message["content"]
+    assert "Le lien de connexion ne change pas : https://zoom.us/j/42" in message["content"]
+    assert message["metadata"]["delivery"] == "not_sent"
+
+
+async def test_a_slot_that_is_no_longer_free_is_refused(
+    client,
+    env,
+    session_factory,  # noqa: F811
+):
+    pid, _, cid = await lead(client, text=None)
+    aid = await book(session_factory, pid, start=later(30))
+    taken = later(72)
+    agenda = use(Agenda(slots=[free(taken + timedelta(hours=2))]))
+
+    response = await client.post(
+        f"{API}/appointments/{aid}/reschedule",
+        json={"start_at": taken.isoformat(), "end_at": (taken + timedelta(minutes=30)).isoformat()},
+    )
+
+    assert response.status_code == 409
+    assert "n'est plus libre" in response.json()["detail"]
+    assert agenda.moved == []
+    assert await messages(client, cid, "appointment_moved") == []
+
+
+async def test_when_the_calendar_refuses_the_move_nothing_changes(
+    client,
+    env,
+    session_factory,  # noqa: F811
+):
+    pid, _, _ = await lead(client, text=None)
+    start = later(30)
+    aid = await book(session_factory, pid, start=start)
+    target = later(72)
+    use(Agenda(slots=[free(target)], error=CalendarError("Créneau pris entre-temps")))
+
+    response = await client.post(
+        f"{API}/appointments/{aid}/reschedule",
+        json={
+            "start_at": target.isoformat(),
+            "end_at": (target + timedelta(minutes=30)).isoformat(),
+        },
+    )
+
+    assert response.status_code == 502
+    async with session_factory() as s:
+        assert (await s.get(Appointment, aid)).start_at.replace(tzinfo=UTC) == start
+
+
+async def test_a_started_meeting_cannot_be_moved(
+    client,
+    env,
+    session_factory,  # noqa: F811
+):
+    pid, _, _ = await lead(client, text=None)
+    aid = await book(session_factory, pid, start=later(-0.25), minutes=60)
+    use(Agenda(slots=[free(later(72))]))
+    response = await client.get(f"{API}/appointments/{aid}/slots")
+    assert response.status_code == 409
+    assert "a commencé" in response.json()["detail"]

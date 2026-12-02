@@ -66,7 +66,7 @@ Vue technique : [architecture.md](architecture.md).
 | Sujet | Raison ou prochaine action |
 |---|---|
 | Connecteur LinkedIn | Accès API non obtenu ; le socle générique d'ingestion existe |
-| Gestion des rendez-vous | Consultation, rappel de la veille, annulation et clôture (réalisé, absent) depuis la console disponibles (D-60). Restent à développer : le déplacement depuis la console, et la synchronisation continue des changements faits dans Google (une annulation dans Google n'est reprise qu'avant le rappel, D-59) |
+| Gestion des rendez-vous | Consultation, rappel de la veille, annulation, déplacement et clôture (réalisé, absent) depuis la console disponibles (D-60, D-61). Reste à développer : la synchronisation continue des changements faits dans Google (une annulation dans Google n'est reprise qu'avant le rappel, D-59) |
 | Sélection multiple dans les tableaux | Reportée : l'API n'offre aucune action groupée à brancher dessus |
 | Connexion Gmail / Microsoft 365 par OAuth | Mot de passe d'application en attendant |
 
@@ -80,7 +80,7 @@ Les décisions de la feuille de route d'audit ont été prises le 12 novembre 20
 Meta, sous-traitance du modèle) y sont des propositions à faire valider avant un pilote réel. Restent hors
 décision : les documents officiels de la base de connaissances (fournis par DATUM) et la double
 authentification (reportée). Les lots de la feuille de route sont tous livrés, le lot 10 (sessions et accès)
-compris. Les décisions suivantes (D-29 à D-60, jusqu'à l'annulation et la clôture des rendez-vous du 2 décembre) sont dans le même
+compris. Les décisions suivantes (D-29 à D-61, jusqu'au déplacement des rendez-vous du 2 décembre) sont dans le même
 fichier.
 
 ## 2bis. Depuis le 12 novembre
