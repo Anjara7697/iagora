@@ -899,6 +899,29 @@ test("vue d'ensemble : « Prête pour l'agent » dit ce qui manque et ouvre l'on
   await expect(page.getByRole("region", { name: "Fiche de la campagne" })).toBeVisible();
 });
 
+test("vue d'ensemble : une campagne complète tient en une ligne (D-63)", async ({ page }) => {
+  await mockApi(page);
+  await page.route("**/api/v1/campaigns/1", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: campaign({
+            responsible_advisor_id: 1,
+            responsible_advisor_name: "nadia.cisse",
+            brief: { offer: "Rentrée de janvier", key_dates: "", conditions: "", avoid: "" },
+            resources: [{ label: "Programme", url: "https://datum.example/ebihar", when: "" }],
+          }),
+        })
+      : route.fallback(),
+  );
+  await login(page, "/campaigns/1");
+  const card = page.getByRole("region", { name: "Prête pour l’agent" });
+  await expect(card.getByText("Complète", { exact: true })).toBeVisible();
+  await expect(card.getByText(/Programmes, responsable, sources, fiche et liens sont renseignés\./)).toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Entonnoir" })).toBeVisible();
+  await auditA11y(page, "vue d'ensemble : campagne prête", [], { strict: true });
+});
+
 test("agent : autonomie de l'agent par type de message (D-51)", async ({ page }) => {
   const calls = await mockApi(page);
   await login(page, "/campaigns/1?tab=agent");

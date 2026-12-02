@@ -313,8 +313,9 @@ un écran connu de la console, jamais une adresse externe).
     programmes. Chaque bloc s'enregistre de son côté, avec un bouton secondaire et un Toast qui nomme ce qui a été
     enregistré, pour qu’il reste au plus une action principale à l’écran (celle de l’en-tête de la fiche). En tête de
     la vue d’ensemble, la carte **« Prête pour l’agent »** liste programmes, responsable, sources, fiche et liens
-    (« N sur 5 », ou « Complète »), plus les documents, facultatifs ; chaque point manquant a « Compléter », qui ouvre
-    l'onglet où le renseigner. Après la création d'une campagne, on arrive sur cette carte. Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
+    (« N sur 5 », ou « Complète »), plus les documents, facultatifs, sur deux colonnes en grand écran ; chaque point
+    manquant a « Compléter », qui ouvre l'onglet où le renseigner. Complète, la carte tient en une ligne pour laisser
+    les chiffres de la campagne visibles. Après la création d'une campagne, on arrive sur cette carte. Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
     documents se charge par `useApi` (`Skeleton`, puis « Réessayer » en cas d'échec) ; retirer un document passe
     par un `ConfirmDialog`, puis un Toast (audit strict dans `tests/campaigns.spec.ts`).
 

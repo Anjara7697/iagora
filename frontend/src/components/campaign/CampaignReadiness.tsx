@@ -112,29 +112,40 @@ export default function CampaignReadiness({
         </Tag>
       }
     >
-      <ul className="flex flex-col divide-y divide-separator">
-        {items.map((item) => (
-          <li key={item.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 first:pt-0 last:pb-0">
-            {item.done ? (
-              <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
-            ) : (
-              <CircleDashed className="size-4 shrink-0 text-muted" aria-hidden="true" />
-            )}
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="type-body font-medium text-foreground">
-                {item.title}
-                <span className="sr-only">{item.done ? " : renseigné" : item.optional ? " : facultatif" : " : à compléter"}</span>
+      {complete ? (
+        // Tout l'essentiel est là : une ligne suffit, les chiffres de la campagne restent visibles.
+        <p className="flex items-start gap-2 type-body-sm text-muted">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+          <span>
+            Programmes, responsable, sources, fiche et liens sont renseignés.
+            {files.data && ` ${files.data.length ? plural(files.data.length, "document", "documents") + " à joindre." : "Aucun document à joindre (facultatif)."}`}
+          </span>
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-3 lg:grid-cols-2">
+          {items.map((item) => (
+            <li key={item.key} className="flex items-center gap-3">
+              {item.done ? (
+                <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+              ) : (
+                <CircleDashed className="size-4 shrink-0 text-muted" aria-hidden="true" />
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="type-body-sm font-medium text-foreground">
+                  {item.title}
+                  <span className="sr-only">{item.done ? " : renseigné" : item.optional ? " : facultatif" : " : à compléter"}</span>
+                </span>
+                <span className="line-clamp-2 type-caption text-muted">{item.detail}</span>
               </span>
-              <span className="type-body-sm text-muted">{item.detail}</span>
-            </span>
-            {!item.done && (
-              <Btn size="sm" variant="secondary" onClick={() => onOpen(item.tab)} aria-label={`Compléter : ${item.title}`}>
-                Compléter
-              </Btn>
-            )}
-          </li>
-        ))}
-      </ul>
+              {!item.done && (
+                <Btn size="sm" variant="secondary" onClick={() => onOpen(item.tab)} aria-label={`Compléter : ${item.title}`}>
+                  Compléter
+                </Btn>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </Panel>
   );
 }
