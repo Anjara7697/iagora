@@ -304,11 +304,18 @@ un écran connu de la console, jamais une adresse externe).
     relit l'état toutes les 3 s : « L’agent rédige les premiers contacts · 12 / 40 préparés » avec une `ProgressBar`,
     puis « 40 premiers contacts prêts dans « À traiter » » et « Les relire » (D-57).
 
-**Réglages de campagne** (`components/campaign/CampaignSettings.tsx` et les blocs qu'il affiche)
+**Onglets Agent et Réglages de campagne** (`components/campaign/CampaignAgentSetup.tsx`, `CampaignSettings.tsx`,
+`CampaignReadiness.tsx`)
 
-36. **Un enregistrement par bloc** : responsable, programmes, « Pour l’agent » et « Documents à joindre »
-    s'enregistrent chacun de leur côté, avec un bouton secondaire, pour qu’il reste au plus une action principale à l’écran (celle de
-    l’en-tête de la fiche). Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
+36. **Un enregistrement par bloc** : la fiche d'une campagne a cinq onglets, Vue d’ensemble, Prospects, Sources,
+    **Agent** et **Réglages** (D-63). « Agent » réunit ce que l'agent utilise pour répondre : fiche de la campagne,
+    autonomie, objet et liens validés (« Pour l’agent »), documents à joindre. « Réglages » garde le responsable et les
+    programmes. Chaque bloc s'enregistre de son côté, avec un bouton secondaire et un Toast qui nomme ce qui a été
+    enregistré, pour qu’il reste au plus une action principale à l’écran (celle de l’en-tête de la fiche). En tête de
+    la vue d’ensemble, la carte **« Prête pour l’agent »** liste programmes, responsable, sources, fiche et liens
+    (« N sur 5 », ou « Complète »), plus les documents, facultatifs, sur deux colonnes en grand écran ; chaque point
+    manquant a « Compléter », qui ouvre l'onglet où le renseigner. Complète, la carte tient en une ligne pour laisser
+    les chiffres de la campagne visibles. Après la création d'une campagne, on arrive sur cette carte. Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
     documents se charge par `useApi` (`Skeleton`, puis « Réessayer » en cas d'échec) ; retirer un document passe
     par un `ConfirmDialog`, puis un Toast (audit strict dans `tests/campaigns.spec.ts`).
 

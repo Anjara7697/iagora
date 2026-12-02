@@ -6,7 +6,9 @@ import { CalendarDays, Megaphone, Pause, Pencil, Play, Users } from "lucide-reac
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { useCurrentUser } from "@/lib/session";
+import CampaignAgentSetup from "@/components/campaign/CampaignAgentSetup";
 import CampaignOverview from "@/components/campaign/CampaignOverview";
+import CampaignReadiness from "@/components/campaign/CampaignReadiness";
 import CampaignProspects from "@/components/campaign/CampaignProspects";
 import { FirstContacts } from "@/components/campaign/FirstContacts";
 import CampaignSettings from "@/components/campaign/CampaignSettings";
@@ -64,7 +66,7 @@ function CampaignDetail() {
     stats.reload();
   };
 
-  /** Enregistre et confirme par un Toast (règle des parcours : toute écriture réussie est confirmée). */
+  /** Enregistre et confirme par un Toast qui nomme ce qui a été enregistré (règle 11). */
   async function patch(body: Record<string, unknown>, success: string) {
     setBusy(true);
     setError(null);
@@ -193,7 +195,8 @@ function CampaignDetail() {
                 ))}
               </Tabs.List>
             </TabListContainer>
-            <Tabs.Panel id="overview" className="pt-4">
+            <Tabs.Panel id="overview" className="flex flex-col gap-4 pt-4">
+              <CampaignReadiness campaign={c} onOpen={(tab) => navigate({ tab, stage: "", page: 1 })} />
               {stats.error && <ErrorState message={`Statistiques indisponibles : ${stats.error.message}`} onRetry={stats.reload} />}
               {stats.data && <CampaignOverview stats={stats.data} />}
             </Tabs.Panel>
@@ -209,6 +212,9 @@ function CampaignDetail() {
             </Tabs.Panel>
             <Tabs.Panel id="sources" className="pt-4">
               <CampaignSources campaign={c} stats={stats.data} canEdit={canEdit} onChanged={reload} />
+            </Tabs.Panel>
+            <Tabs.Panel id="agent" className="pt-4">
+              <CampaignAgentSetup campaign={c} canEdit={canEdit} busy={busy} onPatch={(body, success) => void patch(body, success)} />
             </Tabs.Panel>
             <Tabs.Panel id="settings" className="pt-4">
               <CampaignSettings

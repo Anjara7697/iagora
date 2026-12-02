@@ -52,7 +52,13 @@ export function campaignListReturnHref(value: string | null) {
   return campaignListHref(readCampaignList(new URLSearchParams(value.slice("/campaigns".length))));
 }
 
-export const CAMPAIGN_TABS = { overview: "Vue d’ensemble", prospects: "Prospects", sources: "Sources", settings: "Réglages" };
+export const CAMPAIGN_TABS = {
+  overview: "Vue d’ensemble",
+  prospects: "Prospects",
+  sources: "Sources",
+  agent: "Agent",
+  settings: "Réglages",
+};
 type CampaignTab = keyof typeof CAMPAIGN_TABS;
 
 export function readCampaignView(query: Query) {
