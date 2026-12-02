@@ -44,7 +44,7 @@ function Row({
             <Tag tone={PRIORITY_TONE[item.priority] ?? "neutral"}>
               {label(PRIORITIES, item.priority)}
             </Tag>
-            <span>{label(CHANNELS, item.channel)}</span>
+            {item.channel && <span>{label(CHANNELS, item.channel)}</span>}
           </span>
           <span className="line-clamp-2 type-body-sm text-foreground/80">
             {item.detail ? `« ${item.detail} »` : item.title}

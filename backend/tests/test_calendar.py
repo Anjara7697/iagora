@@ -103,6 +103,7 @@ class Server:
         freebusy_statuses=(),
         zoom_statuses=(),
         event_reads=(),
+        event_deletes=(),
     ):
         self.calls: list[tuple[str, str, dict]] = []
         self.params: list[dict[str, str]] = []
@@ -114,7 +115,9 @@ class Server:
         self.event_statuses = list(event_statuses)
         self.freebusy_statuses = list(freebusy_statuses)
         self.zoom_statuses = list(zoom_statuses)
-        self.event_reads = list(event_reads)  # (statut, événement) des relectures d'événement
+        # (statut, événement) des relectures d'événement, puis statuts des suppressions.
+        self.event_reads = list(event_reads)
+        self.event_deletes = list(event_deletes)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -131,6 +134,8 @@ class Server:
                 {"errors": [{"reason": "notFound"}]} if self.calendar_error else {"busy": self.busy}
             )
             return httpx.Response(200, json={"calendars": {cal: entry}})
+        if "/events/" in url and request.method == "DELETE":
+            return httpx.Response(self.event_deletes.pop(0) if self.event_deletes else 204)
         if "/events/" in url and request.method == "GET":
             status, event = self.event_reads.pop(0) if self.event_reads else (404, {})
             return httpx.Response(status, json=event)
@@ -139,7 +144,7 @@ class Server:
                 return httpx.Response(self.event_statuses.pop(0), json={})
             return httpx.Response(200, json={"id": "evt-123"})
         if "api.zoom.us" in url and request.method == "DELETE":
-            return httpx.Response(204)
+            return httpx.Response(self.zoom_statuses.pop(0) if self.zoom_statuses else 204)
         if "api.zoom.us" in url:
             if self.zoom_statuses:
                 return httpx.Response(self.zoom_statuses.pop(0), json={})
@@ -364,3 +369,30 @@ def test_a_failing_event_read_raises_a_calendar_error():
     calendar = agenda(Server(event_reads=[(500, {})] * 3))
     with pytest.raises(CalendarError):
         asyncio.run(calendar.event_state("evt-1", advisor_email="conseil@datum.test"))
+
+
+def test_cancelling_deletes_the_event_and_the_zoom_meeting():
+    server = Server(event_deletes=[410])  # déjà supprimé dans Google : rien à refaire
+    calendar = agenda(server, zoom_account_id="acc", zoom_client_id="id", zoom_client_secret="s")
+    notes = asyncio.run(
+        calendar.cancel_event("evt-1", zoom_meeting_id="987", advisor_email="conseil@datum.test")
+    )
+    assert notes == []
+    deletes = [c[1] for c in server.calls if c[0] == "DELETE"]
+    assert deletes[0].endswith("/calendars/conseil@datum.test/events/evt-1")
+    assert deletes[1].endswith("/meetings/987")
+    # Compte de service : pas d'invité, Google ne prévient personne.
+    sent = next(p for c, p in zip(server.calls, server.params, strict=True) if c[0] == "DELETE")
+    assert sent["sendUpdates"] == "none"
+
+
+def test_a_refused_deletion_raises_and_a_zoom_failure_is_left_to_do_by_hand():
+    refused = agenda(Server(event_deletes=[403]))
+    with pytest.raises(CalendarError):
+        asyncio.run(refused.cancel_event("evt-1", advisor_email="conseil@datum.test"))
+    server = Server(zoom_statuses=[500, 500, 500])
+    calendar = agenda(server, zoom_account_id="acc", zoom_client_id="id", zoom_client_secret="s")
+    notes = asyncio.run(
+        calendar.cancel_event("evt-1", zoom_meeting_id="987", advisor_email="conseil@datum.test")
+    )
+    assert len(notes) == 1 and "à supprimer à la main" in notes[0]

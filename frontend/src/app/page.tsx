@@ -36,6 +36,7 @@ const TASK_LABELS: Record<TodoItem["kind"], string> = {
   kb_gap: "Compléter une réponse",
   incident: "Résoudre un incident",
   opt_out_check: "Vérifier une opposition",
+  appointment: "Clôturer un rendez-vous",
 };
 
 /** Bloc de la page avec son apparition en fondu (règle 9). */

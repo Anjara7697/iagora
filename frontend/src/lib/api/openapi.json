@@ -426,6 +426,84 @@
         "title": "ApplicationResolution",
         "type": "object"
       },
+      "AppointmentAction": {
+        "properties": {
+          "appointment": {
+            "$ref": "#/components/schemas/AppointmentRead"
+          },
+          "notes": {
+            "default": [],
+            "description": "Ce qui reste à faire à la main, s'il y a lieu",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "prospect_notified": {
+            "description": "Un message part au prospect sur sa conversation",
+            "title": "Prospect Notified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appointment",
+          "prospect_notified"
+        ],
+        "title": "AppointmentAction",
+        "type": "object"
+      },
+      "AppointmentCancel": {
+        "properties": {
+          "reason": {
+            "description": "Motif, gardé dans IAGORA",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AppointmentCancel",
+        "type": "object"
+      },
+      "AppointmentClose": {
+        "properties": {
+          "notify_prospect": {
+            "default": true,
+            "description": "Absent : écrire au prospect pour proposer un autre rendez-vous",
+            "title": "Notify Prospect",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "no_show"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "AppointmentClose",
+        "type": "object"
+      },
       "AppointmentProspect": {
         "properties": {
           "email": {
@@ -529,6 +607,40 @@
           },
           "status": {
             "$ref": "#/components/schemas/AppointmentStatus"
+          },
+          "status_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed At"
+          },
+          "status_changed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed By Name"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
           }
         },
         "required": [
@@ -8745,6 +8857,43 @@
         "title": "TemporaryPassword",
         "type": "object"
       },
+      "TodoAppointment": {
+        "description": "Rendez-vous passé que le conseiller n'a pas encore clôturé (D-60).",
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meeting_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Url"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start_at",
+          "end_at"
+        ],
+        "title": "TodoAppointment",
+        "type": "object"
+      },
       "TodoAttachment": {
         "description": "Document de campagne joint par l'agent (D-42), visible avant validation.",
         "properties": {
@@ -8876,6 +9025,16 @@
       },
       "TodoItem": {
         "properties": {
+          "appointment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodoAppointment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "channel": {
             "title": "Channel",
             "type": "string"
@@ -8942,7 +9101,8 @@
               "incident",
               "application",
               "enrollment",
-              "opt_out_check"
+              "opt_out_check",
+              "appointment"
             ],
             "title": "Kind",
             "type": "string"
@@ -10222,6 +10382,122 @@
           }
         ],
         "summary": "List Appointments",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/cancel": {
+      "post": {
+        "description": "Annule un rendez-vous à venir : événement et réunion supprimés, prospect prévenu.\n\n409 s'il n'est plus planifié ou déjà passé ; 502 si l'agenda refuse (rien n'a changé).",
+        "operationId": "cancel_appointment_api_v1_appointments__appointment_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/close": {
+      "post": {
+        "description": "Clôture un rendez-vous commencé : réalisé, ou prospect absent (message facultatif).",
+        "operationId": "close_appointment_api_v1_appointments__appointment_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Close Appointment",
         "tags": [
           "appointments"
         ]
@@ -16968,7 +17244,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(validation|first_contact|escalation|kb_gap|incident|application|enrollment|opt_out_check)$",
+                  "pattern": "^(validation|first_contact|escalation|kb_gap|incident|application|enrollment|opt_out_check|appointment)$",
                   "type": "string"
                 },
                 {

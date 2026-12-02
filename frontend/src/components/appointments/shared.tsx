@@ -44,7 +44,7 @@ export function AppointmentStatus({ status }: { status: string }) {
   return <Tag tone={APPOINTMENT_TONES[status] ?? "neutral"}>{label(APPOINTMENT_STATUS, status)}</Tag>;
 }
 
-export function MeetingLink({ appointment, name }: { appointment: Appointment; name: string }) {
+export function MeetingLink({ appointment, name }: { appointment: Pick<Appointment, "meeting_url">; name: string }) {
   const url = meetingLink(appointment.meeting_url);
   return url ? (
     <LinkButton

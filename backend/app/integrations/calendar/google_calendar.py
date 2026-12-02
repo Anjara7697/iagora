@@ -132,6 +132,25 @@ class GoogleCalendarClient:
             raise CalendarError(f"Google Calendar : erreur {response.status_code}")
         return dict(response.json())
 
+    async def delete_event(self, calendar_id: str, event_id: str, *, notify: bool) -> None:
+        """Supprime l'événement ; `notify` : Google prévient les invités. Un événement déjà absent
+        (404, 410) est considéré comme supprimé."""
+        token = await self._access_token()
+        url = f"{API}/calendars/{quote(calendar_id, safe='@')}/events/{quote(event_id, safe='')}"
+        try:
+            response = await retry.send(
+                lambda: self._http.delete(
+                    url,
+                    headers={"Authorization": f"Bearer {token}"},
+                    params={"sendUpdates": "all" if notify else "none"},
+                ),
+                read_only=True,  # suppression idempotente : peut être réessayée sans risque
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError(f"Google Calendar injoignable ({type(exc).__name__})") from exc
+        if response.status_code >= 400 and response.status_code not in (404, 410):
+            raise CalendarError(f"Google Calendar : suppression refusée ({response.status_code})")
+
     async def busy(
         self, calendar_id: str, start: datetime, end: datetime, tz: str
     ) -> list[tuple[datetime, datetime]]:

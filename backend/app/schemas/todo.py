@@ -15,6 +15,7 @@ TodoKind = Literal[
     "application",
     "enrollment",
     "opt_out_check",
+    "appointment",
 ]
 Priority = Literal["critical", "high", "medium", "low"]
 
@@ -54,6 +55,15 @@ class TodoRecommendation(BaseModel):
     sources: list[str] = []
 
 
+class TodoAppointment(BaseModel):
+    """Rendez-vous passé que le conseiller n'a pas encore clôturé (D-60)."""
+
+    id: int
+    start_at: datetime
+    end_at: datetime
+    meeting_url: str | None = None
+
+
 class TodoItem(BaseModel):
     id: str
     kind: TodoKind
@@ -67,6 +77,7 @@ class TodoItem(BaseModel):
     draft: TodoDraft | None = None
     handoff: dict[str, Any] | None = None
     recommendation: TodoRecommendation | None = None
+    appointment: TodoAppointment | None = None
 
 
 class TreatedItem(BaseModel):

@@ -203,6 +203,27 @@ class ConsoleCalendar:
         )
         return state
 
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """`CalendarNotConfiguredError` si l'agenda n'est plus branché (rien n'est supprimé)."""
+        calendar = await self._resolve(advisor_id)
+        cancel = getattr(calendar, "cancel_event", None)
+        if cancel is None:
+            raise CalendarNotConfiguredError("Cet agenda ne sait pas supprimer un événement")
+        notes: list[str] = await cancel(
+            event_id,
+            zoom_meeting_id=zoom_meeting_id,
+            advisor_email=advisor_email,
+            advisor_id=advisor_id,
+        )
+        return notes
+
     async def book(
         self,
         slot: Slot,

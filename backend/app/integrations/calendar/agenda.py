@@ -139,6 +139,29 @@ class GoogleZoomCalendar:
             return EventState(cancelled=False)
         return EventState(cancelled=False, start=parse_time(start), end=parse_time(end))
 
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        if event_id:
+            await self._google.delete_event(
+                self._calendar_id(advisor_email), event_id, notify=self._invite_prospect
+            )
+        if not zoom_meeting_id:
+            return []
+        if not self._zoom.configured:
+            return ["Réunion Zoom à supprimer à la main (Zoom n'est plus branché)"]
+        try:
+            await self._zoom.delete_meeting(zoom_meeting_id)
+        except CalendarError as exc:
+            logger.warning("Réunion Zoom %s à supprimer à la main", zoom_meeting_id)
+            return [f"Réunion Zoom à supprimer à la main ({exc})"]
+        return []
+
     async def check(self, advisor_email: str | None = None) -> dict[str, str]:
         """Diagnostic : rien n'est réservé."""
         result: dict[str, str] = {}
@@ -173,6 +196,16 @@ class DemoCalendar:
         self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
     ) -> EventState | None:
         return None  # rendez-vous fictifs : rien à relire
+
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        return []  # rendez-vous fictifs : rien à supprimer
 
     async def book(
         self,

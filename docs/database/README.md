@@ -34,6 +34,7 @@ Source de vérité du schéma réel : les modèles `backend/app/models/` et les 
 | Table `auth_sessions` : identifiant aléatoire, utilisateur (`CASCADE`), expiration, révocation (migration 0015) | AUDIT-SEC-009 : le jeton porte l'identifiant de session ; la déconnexion la révoque côté serveur. Sessions expirées supprimées à la connexion suivante de l'utilisateur |
 | `campaigns.email_subject` et `campaigns.resources` (JSON, liens validés) (migration 0016) | Décision D-39 : objet d'email imposé et ressources que l'agent peut citer |
 | `campaigns.brief` (JSON, `{}` par défaut) (migration 0018) | Décision D-52 : fiche de campagne donnée à l'agent (offre et message clé, dates importantes, conditions particulières, à ne pas dire) |
+| `appointments.status_reason`, `status_changed_by` (`SET NULL`) et `status_changed_at` (migration 0019) | Décision D-60 : motif, auteur et date d'une annulation ou d'une clôture (réalisé, absent) décidée dans la console |
 
 ## Conversations dans MongoDB
 
