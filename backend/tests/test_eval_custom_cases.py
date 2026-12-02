@@ -119,3 +119,101 @@ async def test_a_console_case_is_checked_by_the_same_rules(client):
     assert results[case["id"]]["ok"] is True, results[case["id"]]["gaps"]
     assert results[failing["id"]]["ok"] is False
     assert any("frais de dossier" in gap for gap in results[failing["id"]]["gaps"])
+
+
+CONV = {
+    "title": "Question puis demande de conseiller",
+    "turns": [
+        {"says": "Bonjour, le master se suit-il en ligne ?", "handoff": False},
+        {
+            "says": "Je voudrais parler à un conseiller.",
+            "intents": ["needs_advisor"],
+            "handoff": True,
+            "handoff_reasons": ["demande_conseiller"],
+        },
+    ],
+}
+PERSONA = {
+    "title": "Parent qui se renseigne pour son enfant",
+    "goal": "Savoir si le master convient à son fils, puis décider d'un rendez-vous.",
+    "style": "Courtois, phrases longues.",
+    "facts": "Son fils est en licence 3 informatique.",
+    "opening": "Bonjour, je me renseigne pour mon fils qui termine sa licence.",
+    "max_turns": 4,
+}
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "prefix"),
+    [
+        ("custom-conversations", CONV, "perso_conv_"),
+        ("custom-personas", PERSONA, "perso_profil_"),
+    ],
+)
+async def test_conversations_and_profiles_are_managed_like_cases(client, path, payload, prefix):
+    created = await client.post(f"{API}/{path}", json=payload)
+    assert created.status_code == 201, created.text
+    item = created.json()
+    assert item["id"].startswith(prefix)
+    assert [i["id"] for i in (await client.get(f"{API}/{path}")).json()] == [item["id"]]
+    edited = await client.put(f"{API}/{path}/{item['id']}", json={**payload, "title": "Renommé"})
+    assert edited.status_code == 200 and edited.json()["title"] == "Renommé"
+    assert (await client.delete(f"{API}/{path}/{item['id']}")).status_code == 204
+    assert (await client.delete(f"{API}/{path}/{item['id']}")).status_code == 404
+
+
+async def test_incoherent_conversations_and_profiles_are_refused(client):
+    no_turn = await client.post(f"{API}/custom-conversations", json={**CONV, "turns": []})
+    assert no_turn.status_code == 422
+    bad_reason = {**CONV, "turns": [{"says": "x", "handoff_reasons": ["demande_conseiller"]}]}
+    assert (await client.post(f"{API}/custom-conversations", json=bad_reason)).status_code == 422
+    too_long = await client.post(f"{API}/custom-personas", json={**PERSONA, "max_turns": 20})
+    assert too_long.status_code == 422
+    blank_goal = await client.post(f"{API}/custom-personas", json={**PERSONA, "goal": ""})
+    assert blank_goal.status_code == 422
+
+
+async def test_console_conversations_and_profiles_are_offered_for_the_real_model(client):
+    conv = (await client.post(f"{API}/custom-conversations", json=CONV)).json()
+    persona = (await client.post(f"{API}/custom-personas", json=PERSONA)).json()
+    suites = {s["key"]: s for s in (await client.get(f"{API}/catalog")).json()["suites"]}
+    offered = {i["id"]: i for i in suites["conversations"]["items"]}
+    assert offered[conv["id"]]["custom"] is True and offered[conv["id"]]["live_only"] is True
+    assert offered[conv["id"]]["turns"] == 2
+    profile = next(i for i in suites["simulation"]["items"] if i["id"] == persona["id"])
+    assert profile["custom"] is True and profile["turns"] == 4
+    for suite, item in (("conversations", conv), ("simulation", persona)):
+        refused = await client.post(API, json={"suite": suite, "label": "x", "ids": [item["id"]]})
+        assert refused.status_code == 422 and "vrai modèle" in refused.json()["detail"]
+
+
+class LiveModel:
+    """« Vrai » modèle du test : répond comme le faux sans en être un (`live_only` joué)."""
+
+    provider, model = "test", "live"
+
+    def __init__(self):
+        self.inner = FakeLLM(qualification=Qualification(intent="question"))
+
+    async def extract(self, *args, **kwargs):
+        return await self.inner.extract(*args, **kwargs)
+
+    async def generate(self, *args, **kwargs):
+        return await self.inner.generate(*args, **kwargs)
+
+
+async def test_a_console_conversation_is_played_turn_by_turn(client):
+    app.dependency_overrides[get_language_model] = lambda: LiveModel()
+    conv = (await client.post(f"{API}/custom-conversations", json=CONV)).json()
+    run = await client.post(
+        API, json={"suite": "conversations", "label": "perso", "live": True, "ids": [conv["id"]]}
+    )
+    assert run.status_code == 202, run.text
+    active = eval_runs._ACTIVE
+    assert active is not None
+    await asyncio.wait_for(asyncio.shield(active.task), timeout=60)
+    done = (await client.get(f"{API}/{run.json()['id']}")).json()
+    assert done["status"] == "done", done.get("error")
+    [played] = done["report"]["conversations"]
+    assert played["id"] == conv["id"] and played["title"] == CONV["title"]
+    assert played["transcript"][0] == {"role": "prospect", "text": CONV["turns"][0]["says"]}

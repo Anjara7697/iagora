@@ -56,10 +56,17 @@ async def catalog(
     settings: SettingsDep, llm: Llm, embeddings: EmbeddingsDep, db: MongoDb
 ) -> dict[str, Any]:
     """Suites, cas et conversations disponibles, modèle et embeddings utilisables."""
-    return eval_runs.catalog(settings, llm, embeddings, await custom_cases.load(db))
+    return eval_runs.catalog(
+        settings,
+        llm,
+        embeddings,
+        await custom_cases.load(db),
+        await custom_cases.load_conversations(db),
+        await custom_cases.load_personas(db),
+    )
 
 
-# --- Cas de test créés dans la console (D-65), déclarés avant `/{run_id}` ---
+# --- Cas, conversations et profils créés dans la console (D-65, D-66), avant `/{run_id}` ---
 
 
 def _case_not_found() -> HTTPException:
@@ -135,6 +142,59 @@ async def start_run(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except eval_runs.EvaluationError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+def _custom_routes(path: str, collection: str, prefix: str, schema: Any, what: str) -> None:
+    """Liste, création, modification et suppression d'une sorte d'élément de la console."""
+
+    async def list_all(db: MongoDb) -> list[dict[str, Any]]:
+        return await custom_cases.list_items(db, collection)
+
+    async def create(payload: schema, db: MongoDb, user: CurrentUser) -> dict[str, Any]:
+        try:
+            return await custom_cases.create_item(db, collection, prefix, payload, user.id)
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    async def update(item_id: str, payload: schema, db: MongoDb) -> dict[str, Any]:
+        item = await custom_cases.update_item(db, collection, item_id, payload)
+        if item is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{what} introuvable")
+        return item
+
+    async def delete(item_id: str, db: MongoDb) -> Response:
+        if not await custom_cases.delete_item(db, collection, item_id):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{what} introuvable")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    router.add_api_route(path, list_all, methods=["GET"], name=f"list_{path}")
+    router.add_api_route(
+        path, create, methods=["POST"], status_code=status.HTTP_201_CREATED, name=f"create_{path}"
+    )
+    router.add_api_route(f"{path}/{{item_id}}", update, methods=["PUT"], name=f"update_{path}")
+    router.add_api_route(
+        f"{path}/{{item_id}}",
+        delete,
+        methods=["DELETE"],
+        status_code=status.HTTP_204_NO_CONTENT,
+        name=f"delete_{path}",
+    )
+
+
+_custom_routes(
+    "/custom-conversations",
+    custom_cases.CONVERSATIONS,
+    f"{custom_cases.PREFIX}conv_",
+    custom_cases.CustomConversationIn,
+    "Conversation",
+)
+_custom_routes(
+    "/custom-personas",
+    custom_cases.PERSONAS,
+    f"{custom_cases.PREFIX}profil_",
+    custom_cases.CustomPersonaIn,
+    "Profil",
+)
 
 
 @router.post("/import", status_code=status.HTTP_201_CREATED)

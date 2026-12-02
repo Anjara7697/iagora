@@ -2707,6 +2707,113 @@
         "title": "CustomCaseIn",
         "type": "object"
       },
+      "CustomConversationIn": {
+        "description": "Conversation écrite d'avance : chaque tour est vérifié comme un cas, plus les mesures de la\nconversation (redemandes, salutations répétées, présentation comme IA, parcours).",
+        "properties": {
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnIn"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "turns"
+        ],
+        "title": "CustomConversationIn",
+        "type": "object"
+      },
+      "CustomPersonaIn": {
+        "description": "Profil de prospect simulé : un second modèle joue ce prospect, message après message.",
+        "properties": {
+          "facts": {
+            "description": "Ce qu'il sait de lui",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Facts",
+            "type": "string"
+          },
+          "goal": {
+            "description": "Ce que le prospect veut obtenir",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Goal",
+            "type": "string"
+          },
+          "max_turns": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 2.0,
+            "title": "Max Turns",
+            "type": "integer"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "opening": {
+            "description": "Son premier message",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Opening",
+            "type": "string"
+          },
+          "style": {
+            "description": "Sa façon d'écrire",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Style",
+            "type": "string"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "goal",
+          "style",
+          "facts",
+          "opening"
+        ],
+        "title": "CustomPersonaIn",
+        "type": "object"
+      },
       "DashboardOverview": {
         "description": "Tableau de bord (Pilotage) : prospects arrivés dans la période, prospects fictifs exclus.\n\nLes étapes sont comptées « atteintes » (historique des étapes) : un prospect passé par un\nrendez-vous puis perdu compte dans « Rendez-vous ». Les répartitions totalisent `leads`.",
         "properties": {
@@ -7550,7 +7657,7 @@
           },
           "custom": {
             "default": false,
-            "description": "Ajouter les cas créés dans la console (vrai modèle seulement, D-65)",
+            "description": "Ajouter les cas, conversations ou profils créés dans la console (vrai modèle seulement, D-65, D-66)",
             "title": "Custom",
             "type": "boolean"
           },
@@ -9635,6 +9742,65 @@
           "hours"
         ],
         "title": "TreatedPage",
+        "type": "object"
+      },
+      "TurnIn": {
+        "description": "Un message du prospect et ce qu'on attend de l'agent à ce moment (attentes facultatives).",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Actions",
+            "type": "array"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoff"
+          },
+          "handoff_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Handoff Reasons",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "title": "Intents",
+            "type": "array"
+          },
+          "must_mention": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Mention",
+            "type": "array"
+          },
+          "says": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "title": "TurnIn",
         "type": "object"
       },
       "UserCreate": {
@@ -13911,6 +14077,354 @@
           }
         ],
         "summary": "Catalog",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-conversations": {
+      "get": {
+        "operationId": "list__custom_conversations_api_v1_evaluations_custom_conversations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Conversations Api V1 Evaluations Custom Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_conversations_api_v1_evaluations_custom_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Conversations Api V1 Evaluations Custom Conversations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-conversations/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Conversations Api V1 Evaluations Custom Conversations  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-personas": {
+      "get": {
+        "operationId": "list__custom_personas_api_v1_evaluations_custom_personas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Personas Api V1 Evaluations Custom Personas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_personas_api_v1_evaluations_custom_personas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomPersonaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Personas Api V1 Evaluations Custom Personas Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-personas/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_personas_api_v1_evaluations_custom_personas__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomPersonaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Personas Api V1 Evaluations Custom Personas  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Personas",
         "tags": [
           "evaluations"
         ]

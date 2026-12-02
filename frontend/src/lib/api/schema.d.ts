@@ -1252,6 +1252,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/custom-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Conversations */
+        get: operations["list__custom_conversations_api_v1_evaluations_custom_conversations_get"];
+        put?: never;
+        /** Create /Custom-Conversations */
+        post: operations["create__custom_conversations_api_v1_evaluations_custom_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-conversations/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Conversations */
+        put: operations["update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Conversations */
+        delete: operations["delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Personas */
+        get: operations["list__custom_personas_api_v1_evaluations_custom_personas_get"];
+        put?: never;
+        /** Create /Custom-Personas */
+        post: operations["create__custom_personas_api_v1_evaluations_custom_personas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-personas/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Personas */
+        put: operations["update__custom_personas_api_v1_evaluations_custom_personas__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Personas */
+        delete: operations["delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/import": {
         parameters: {
             query?: never;
@@ -3706,6 +3778,70 @@ export interface components {
             words?: number[];
         };
         /**
+         * CustomConversationIn
+         * @description Conversation écrite d'avance : chaque tour est vérifié comme un cas, plus les mesures de la
+         *     conversation (redemandes, salutations répétées, présentation comme IA, parcours).
+         */
+        CustomConversationIn: {
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /** Title */
+            title: string;
+            /** Turns */
+            turns: components["schemas"]["TurnIn"][];
+        };
+        /**
+         * CustomPersonaIn
+         * @description Profil de prospect simulé : un second modèle joue ce prospect, message après message.
+         */
+        CustomPersonaIn: {
+            /**
+             * Facts
+             * @description Ce qu'il sait de lui
+             */
+            facts: string;
+            /**
+             * Goal
+             * @description Ce que le prospect veut obtenir
+             */
+            goal: string;
+            /**
+             * Max Turns
+             * @default 6
+             */
+            max_turns: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Opening
+             * @description Son premier message
+             */
+            opening: string;
+            /**
+             * Style
+             * @description Sa façon d'écrire
+             */
+            style: string;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * DashboardOverview
          * @description Tableau de bord (Pilotage) : prospects arrivés dans la période, prospects fictifs exclus.
          *
@@ -5524,7 +5660,7 @@ export interface components {
             cleanup: boolean;
             /**
              * Custom
-             * @description Ajouter les cas créés dans la console (vrai modèle seulement, D-65)
+             * @description Ajouter les cas, conversations ou profils créés dans la console (vrai modèle seulement, D-65, D-66)
              * @default false
              */
             custom: boolean;
@@ -6510,6 +6646,24 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * TurnIn
+         * @description Un message du prospect et ce qu'on attend de l'agent à ce moment (attentes facultatives).
+         */
+        TurnIn: {
+            /** Actions */
+            actions?: string[];
+            /** Handoff */
+            handoff?: boolean | null;
+            /** Handoff Reasons */
+            handoff_reasons?: string[];
+            /** Intents */
+            intents?: string[];
+            /** Must Mention */
+            must_mention?: string[];
+            /** Says */
+            says: string;
         };
         /** UserCreate */
         UserCreate: {
@@ -8993,6 +9147,252 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list__custom_conversations_api_v1_evaluations_custom_conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_conversations_api_v1_evaluations_custom_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__custom_personas_api_v1_evaluations_custom_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_personas_api_v1_evaluations_custom_personas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomPersonaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_personas_api_v1_evaluations_custom_personas__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomPersonaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

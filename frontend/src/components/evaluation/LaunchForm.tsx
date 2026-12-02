@@ -45,8 +45,8 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const items = def?.items ?? [];
   const chosen = selected[suite];
   const inCategories = (group?: string) => suite !== "agent" || categories.length === 0 || (group !== undefined && categories.includes(group));
-  // Cas créés dans la console (D-65) : joués avec le vrai modèle seulement, comme les conversations `live_only`.
-  const playable = (i: CatalogItem) => suite !== "agent" || !i.custom || live;
+  // Éléments créés dans la console (D-65, D-66) : joués avec le vrai modèle seulement.
+  const playable = (i: CatalogItem) => !i.custom || live;
   const played = items.filter((i) => (chosen === null || chosen.includes(i.id)) && inCategories(i.group) && playable(i));
   const longSuite = suite === "conversations" || suite === "simulation";
   const rounds = suite === "simulation" ? passes : 1;
@@ -94,7 +94,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
           pause: usesModel ? pause : 0,
           ids,
           categories: suite === "agent" ? categories : [],
-          custom: suite === "agent" && live,
+          custom: usesModel && live,
           ablation: suite === "agent" && ablation ? ablation : null,
           price_in: suite === "agent" && withPrices ? priceIn : null,
           price_out: suite === "agent" && withPrices ? priceOut : null,

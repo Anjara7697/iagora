@@ -20,7 +20,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -89,7 +89,9 @@ class RunSettings(BaseModel):
     passes: int = Field(1, ge=1, le=5, description="Passages par profil (prospects simulés)")
     cleanup: bool = Field(True, description="Supprimer les prospects fictifs à la fin")
     custom: bool = Field(
-        False, description="Ajouter les cas créés dans la console (vrai modèle seulement, D-65)"
+        False,
+        description="Ajouter les cas, conversations ou profils créés dans la console "
+        "(vrai modèle seulement, D-65, D-66)",
     )
 
     def effective(self) -> dict[str, Any]:
@@ -102,12 +104,12 @@ class RunSettings(BaseModel):
             "pause": self.pause,
             "ids": self.ids,
             "cleanup": self.cleanup,
+            "custom": self.custom,
         }
         if self.suite == "simulation":
             out["passes"] = self.passes
         if self.suite == "agent":
             out |= {
-                "custom": self.custom,
                 "categories": self.categories,
                 "ablation": self.ablation,
                 "price_in": self.price_in,
@@ -124,13 +126,15 @@ def catalog(
     llm: LanguageModel,
     embeddings: EmbeddingModel | None,
     custom: Sequence[evaluation.EvalCase] = (),
+    custom_conversations: Sequence[conversation_eval.Conversation] = (),
+    custom_personas: Sequence[prospect_sim.Persona] = (),
 ) -> dict[str, Any]:
     """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings).
 
     `custom` : cas créés dans la console (D-65), marqués `custom` et jouables avec le vrai modèle seulement."""
     builtin = evaluation.load_cases()
     cases = [*builtin, *custom]
-    convs = conversation_eval.load_conversations()
+    convs = [*conversation_eval.load_conversations(), *custom_conversations]
     kb_cases = kb_evaluation.load_cases()
     model_ok = not isinstance(llm, NullLanguageModel)
     return {
@@ -159,6 +163,7 @@ def catalog(
                         "title": c.title,
                         "turns": len(c.turns),
                         "live_only": c.live_only,
+                        "custom": c.id.startswith(custom_cases.PREFIX),
                     }
                     for c in convs
                 ],
@@ -167,8 +172,13 @@ def catalog(
                 "key": "simulation",
                 "label": SUITE_LABELS["simulation"],
                 "items": [
-                    {"id": p.id, "title": p.title, "turns": p.max_turns}
-                    for p in prospect_sim.load_personas()
+                    {
+                        "id": p.id,
+                        "title": p.title,
+                        "turns": p.max_turns,
+                        "custom": p.id.startswith(custom_cases.PREFIX),
+                    }
+                    for p in [*prospect_sim.load_personas(), *custom_personas]
                 ],
             },
             {
@@ -602,34 +612,36 @@ class _Active:
 _ACTIVE: _Active | None = None
 
 
-def _agent_cases(run: RunSettings, custom: Sequence[evaluation.EvalCase]) -> list[Any]:
-    """Cas du dépôt, plus ceux de la console s'ils sont choisis (ou demandés avec `custom`)."""
-    builtin = evaluation.load_cases()
-    pool = {c.id: c for c in [*builtin, *custom]}
+def _with_custom(run: RunSettings, builtin: Sequence[Any], custom: Sequence[Any]) -> list[Any]:
+    """Éléments du dépôt, plus ceux de la console s'ils sont choisis (ou demandés avec `custom`).
+    Ceux de la console se jouent avec le vrai modèle seulement (D-65, D-66)."""
+    pool = {i.id: i for i in [*builtin, *custom]}
     if run.ids:
         unknown = [i for i in run.ids if i not in pool]
         if unknown:
-            raise KeyError(f"Cas inconnu(s) : {unknown}")
-        cases = [pool[i] for i in run.ids]
+            raise KeyError(f"Élément(s) inconnu(s) : {unknown}")
+        items = [pool[i] for i in run.ids]
     else:
-        cases = [*builtin, *(custom if run.custom else [])]
-    if run.categories:
-        cases = [c for c in cases if c.category in run.categories]
-    if not run.live and any(c.id.startswith(custom_cases.PREFIX) for c in cases):
+        items = [*builtin, *(custom if run.custom else [])]
+    if run.suite == "agent" and run.categories:
+        items = [c for c in items if c.category in run.categories]
+    if not run.live and any(i.id.startswith(custom_cases.PREFIX) for i in items):
         raise EvaluationError(
-            "Les cas créés dans la console se jouent avec le vrai modèle : cochez « Vrai modèle »."
+            "Les éléments créés dans la console se jouent avec le vrai modèle : "
+            "cochez « Vrai modèle »."
         )
-    return cases
+    return items
 
 
-def _select(run: RunSettings, custom: Sequence[evaluation.EvalCase] = ()) -> list[Any]:
+def _select(run: RunSettings, custom: Sequence[Any] = ()) -> list[Any]:
+    """`custom` : éléments de la console pour la suite du passage (cas, conversations ou profils)."""
     try:
         if run.suite == "agent":
-            items: list[Any] = _agent_cases(run, custom)
+            items: list[Any] = _with_custom(run, evaluation.load_cases(), custom)
         elif run.suite == "conversations":
-            items = conversation_eval.load_conversations(run.ids or None)
+            items = _with_custom(run, conversation_eval.load_conversations(), custom)
         elif run.suite == "simulation":
-            items = prospect_sim.load_personas(run.ids or None)
+            items = _with_custom(run, prospect_sim.load_personas(), custom)
         else:
             items = kb_evaluation.load_cases()
             if run.ids:
@@ -658,7 +670,12 @@ async def start(
         raise EvaluationError("Évaluation refusée en production.")
     if _ACTIVE is not None and not _ACTIVE.task.done():
         raise RunInProgress("Un passage est déjà en cours : attendez la fin ou annulez-le.")
-    custom = await custom_cases.load(db) if run.suite == "agent" else []
+    loaders: dict[str, Callable[[Any], Awaitable[Sequence[Any]]]] = {
+        "agent": custom_cases.load,
+        "conversations": custom_cases.load_conversations,
+        "simulation": custom_cases.load_personas,
+    }
+    custom = await loaders[run.suite](db) if run.suite in loaders else []
     items = _select(run, custom)
     if run.suite == "kb":
         if embeddings is None:

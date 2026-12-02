@@ -15,7 +15,9 @@ from typing import Any, Literal, get_args
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo import ReturnDocument
 
+from app.devtools.conversation_eval import Conversation, Turn
 from app.devtools.evaluation import EvalCase
+from app.devtools.prospect_sim import Persona
 from app.graph.nodes import RECOMMENDED_ACTIONS
 from app.graph.state import Action, Intent
 
@@ -188,3 +190,123 @@ def vocabulary() -> dict[str, list[str]]:
         "handoff_reasons": list(HANDOFF_REASONS),
         "channels": list(get_args(Channel)),
     }
+
+
+# --- Conversations et prospects simulés écrits dans la console (D-66) ---
+
+CONVERSATIONS = "eval_custom_conversations"
+PERSONAS = "eval_custom_personas"
+MAX_TURNS = 12
+
+
+class TurnIn(BaseModel):
+    """Un message du prospect et ce qu'on attend de l'agent à ce moment (attentes facultatives)."""
+
+    says: str = Field(min_length=1, max_length=2000)
+    intents: list[str] = Field(default_factory=list, max_length=len(INTENTS))
+    actions: list[str] = Field(default_factory=list, max_length=len(ACTIONS))
+    handoff: bool | None = None
+    handoff_reasons: list[str] = Field(default_factory=list, max_length=len(HANDOFF_REASONS))
+    must_mention: list[str] = Field(default_factory=list, max_length=10)
+
+    _says = field_validator("says")(CustomCaseIn._message.__func__)  # type: ignore[attr-defined]
+    _intents = field_validator("intents")(CustomCaseIn._intents.__func__)  # type: ignore[attr-defined]
+    _actions = field_validator("actions")(CustomCaseIn._actions.__func__)  # type: ignore[attr-defined]
+    _reasons = field_validator("handoff_reasons")(CustomCaseIn._reasons.__func__)  # type: ignore[attr-defined]
+    _mentions = field_validator("must_mention")(CustomCaseIn._mentions.__func__)  # type: ignore[attr-defined]
+
+    @model_validator(mode="after")
+    def _coherent(self) -> "TurnIn":
+        if self.handoff_reasons and self.handoff is not True:
+            raise ValueError("Un motif de transfert n'a de sens que si un transfert est attendu")
+        return self
+
+
+class CustomConversationIn(BaseModel):
+    """Conversation écrite d'avance : chaque tour est vérifié comme un cas, plus les mesures de la
+    conversation (redemandes, salutations répétées, présentation comme IA, parcours)."""
+
+    title: str = Field(min_length=1, max_length=200)
+    target: str = Field("ebihar_students", min_length=1, max_length=60)
+    turns: list[TurnIn] = Field(min_length=1, max_length=MAX_TURNS)
+    notes: str = Field("", max_length=1000)
+
+    @field_validator("title", "notes")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        return value.strip()
+
+
+class CustomPersonaIn(BaseModel):
+    """Profil de prospect simulé : un second modèle joue ce prospect, message après message."""
+
+    title: str = Field(min_length=1, max_length=200)
+    target: str = Field("ebihar_students", min_length=1, max_length=60)
+    goal: str = Field(min_length=1, max_length=800, description="Ce que le prospect veut obtenir")
+    style: str = Field(min_length=1, max_length=400, description="Sa façon d'écrire")
+    facts: str = Field(min_length=1, max_length=800, description="Ce qu'il sait de lui")
+    opening: str = Field(min_length=1, max_length=1000, description="Son premier message")
+    max_turns: int = Field(6, ge=2, le=MAX_TURNS)
+    notes: str = Field("", max_length=1000)
+
+    @field_validator("title", "goal", "style", "facts", "opening", "notes")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        return value.strip()
+
+
+async def list_items(db: Any, collection: str) -> list[dict[str, Any]]:
+    return [_public(d) async for d in db[collection].find().sort([("created_at", 1)])]
+
+
+async def create_item(
+    db: Any, collection: str, prefix: str, data: BaseModel, user_id: int
+) -> dict[str, Any]:
+    if await db[collection].count_documents({}) >= MAX_CASES:
+        raise ValueError(f"{MAX_CASES} au plus : supprimez-en avant d'en créer d'autres")
+    now = _now()
+    doc = {
+        "_id": f"{prefix}{uuid.uuid4().hex[:10]}",
+        **data.model_dump(),
+        "created_by": user_id,
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db[collection].insert_one(doc)
+    return _public(doc)
+
+
+async def update_item(
+    db: Any, collection: str, item_id: str, data: BaseModel
+) -> dict[str, Any] | None:
+    doc = await db[collection].find_one_and_update(
+        {"_id": item_id},
+        {"$set": {**data.model_dump(), "updated_at": _now()}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return _public(doc) if doc else None
+
+
+async def delete_item(db: Any, collection: str, item_id: str) -> bool:
+    return bool((await db[collection].delete_one({"_id": item_id})).deleted_count)
+
+
+def to_conversation(doc: dict[str, Any]) -> Conversation:
+    turns = [Turn(**{k: v for k, v in t.items() if k in TurnIn.model_fields}) for t in doc["turns"]]
+    # `live_only` : le faux modèle n'a pas de réponse écrite d'avance pour ces messages.
+    return Conversation(
+        id=doc["_id"], title=doc["title"], turns=turns, target=doc["target"], live_only=True
+    )
+
+
+def to_persona(doc: dict[str, Any]) -> Persona:
+    fields = ("title", "goal", "style", "facts", "opening", "target", "max_turns")
+    return Persona(id=doc["_id"], **{k: doc[k] for k in fields})
+
+
+async def load_conversations(db: Any) -> list[Conversation]:
+    return [to_conversation(d) async for d in db[CONVERSATIONS].find().sort([("created_at", 1)])]
+
+
+async def load_personas(db: Any) -> list[Persona]:
+    return [to_persona(d) async for d in db[PERSONAS].find().sort([("created_at", 1)])]
