@@ -892,3 +892,19 @@ l'école.
 - **Seuils et garde-fous** (`?section=seuils`) : scores de rendez-vous et de prospect froid, confiance minimale, termes
   qui engagent l'école ; l'intro rappelle que les règles de l'agent restent les mêmes.
 - Mêmes champs, même barre « Enregistrer les paramètres » : pas de changement côté serveur.
+
+## D-65 — Cas de test « un message » écrits depuis la console
+
+**Contexte.** Les questions des évaluations étaient écrites dans des fichiers du dépôt (`eval_cases.json`,
+`conversation_cases.json`, `prospect_personas.json`) : un conseiller ne pouvait pas ajouter la question qu'il entend
+au salon sans passer par un développeur ou par la ligne de commande (`--cas`).
+
+**Décision** (responsable du projet, 02/12/2026 : « les cas un par un d'abord »).
+- Onglet **Cas de test** dans la page Évaluation (administrateurs, refusé en production) : créer, modifier, dupliquer,
+  supprimer un cas « un message » ; les cas du dépôt restent en lecture seule et peuvent servir de modèle.
+- Un cas dit ce qu'on attend : intentions et actions acceptées, transfert (attendu, interdit, sans importance) et ses
+  motifs, mots qui doivent apparaître, objet d'email et longueur. Seules les valeurs que l'agent connaît sont
+  proposées. Vérifié par les mêmes règles que les cas du dépôt.
+- Gardés dans MongoDB (`eval_custom_cases`), hors Git. Joués avec le vrai modèle seulement ; hors ligne, un passage
+  reste fait des seuls cas du dépôt.
+- Hors périmètre, pour plus tard : les conversations et les profils de prospects simulés écrits depuis la console.

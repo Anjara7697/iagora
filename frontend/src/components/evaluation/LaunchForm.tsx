@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
 import { Btn, Check, ErrorText, Field, NumberInput, Notice, Segmented, SelectBox, Tag, TextBox, TextInput } from "@/components/ds/controls";
 import { SCROLL_SHADOW_SIZE } from "@/components/ds/layout";
 import { api, failure } from "@/lib/api";
-import { SUITES, SUITE_HINTS, runHref, type Catalog, type EvalRun, type Suite } from "@/lib/evaluation";
+import { type CatalogItem, SUITES, SUITE_HINTS, runHref, type Catalog, type EvalRun, type Suite } from "@/lib/evaluation";
 
 const today = () => new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
 
@@ -45,7 +45,9 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const items = def?.items ?? [];
   const chosen = selected[suite];
   const inCategories = (group?: string) => suite !== "agent" || categories.length === 0 || (group !== undefined && categories.includes(group));
-  const played = items.filter((i) => (chosen === null || chosen.includes(i.id)) && inCategories(i.group));
+  // Cas créés dans la console (D-65) : joués avec le vrai modèle seulement, comme les conversations `live_only`.
+  const playable = (i: CatalogItem) => suite !== "agent" || !i.custom || live;
+  const played = items.filter((i) => (chosen === null || chosen.includes(i.id)) && inCategories(i.group) && playable(i));
   const longSuite = suite === "conversations" || suite === "simulation";
   const rounds = suite === "simulation" ? passes : 1;
   const turns = played.reduce((n, i) => n + (longSuite ? (i.turns ?? 1) : 1), 0) * rounds;
@@ -92,6 +94,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
           pause: usesModel ? pause : 0,
           ids,
           categories: suite === "agent" ? categories : [],
+          custom: suite === "agent" && live,
           ablation: suite === "agent" && ablation ? ablation : null,
           price_in: suite === "agent" && withPrices ? priceIn : null,
           price_out: suite === "agent" && withPrices ? priceOut : null,
@@ -283,7 +286,8 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
                   >
                     <span className="flex flex-wrap items-center gap-2">
                       {i.title}
-                      {i.live_only && <Tag tone="muted">vrai modèle seulement</Tag>}
+                      {i.custom && <Tag tone="accent">créé dans la console</Tag>}
+                      {(i.live_only || i.custom) && <Tag tone="muted">vrai modèle seulement</Tag>}
                     </span>
                   </Check>
                 </li>

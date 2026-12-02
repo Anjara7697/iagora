@@ -15,6 +15,7 @@ import CompareView from "@/components/evaluation/CompareView";
 import EvolutionView from "@/components/evaluation/EvolutionView";
 import ImportPanel from "@/components/evaluation/ImportPanel";
 import LaunchForm from "@/components/evaluation/LaunchForm";
+import CaseLibrary from "@/components/evaluation/CaseLibrary";
 import RunsTable from "@/components/evaluation/RunsTable";
 import { SIMULATOR_ENABLED, api, failure } from "@/lib/api";
 import {
@@ -184,6 +185,10 @@ function Evaluation() {
           ) : (
             <Skeleton />
           )}
+        </Tabs.Panel>
+
+        <Tabs.Panel id="cases" className="pt-4">
+          <CaseLibrary />
         </Tabs.Panel>
 
         <Tabs.Panel id="compare" className="pt-4">
