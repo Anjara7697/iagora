@@ -817,3 +817,21 @@ annulé ou déplacé par le conseiller dans Google recevait quand même son rapp
   rappel part comme avant, avec une note. On préfère un rappel de trop à un rendez-vous annulé à tort.
 - Hors périmètre : pas de synchronisation continue des agendas (pas de notifications push Google) ; un rendez-vous
   avancé dans les 24 h depuis une date plus lointaine n'est pas repéré. Pas de migration.
+
+## D-60 — Annuler et clôturer un rendez-vous depuis la console
+
+**Contexte.** L'écran Rendez-vous ne faisait que lister. Pour annuler, le conseiller passait par Google, et IAGORA ne
+l'apprenait qu'avant le rappel (D-59). Aucun rendez-vous passé n'était marqué « Réalisé » ou « Absent ».
+
+**Décision** (responsable du projet, 02/12/2026).
+- Droits : le conseiller du prospect (son périmètre, D-23) et l'administrateur ; l'observateur consulte.
+- **Annuler** un rendez-vous à venir, avec un motif obligatoire gardé dans IAGORA : événement supprimé de l'agenda
+  (Google prévient le prospect invité), réunion Zoom supprimée, et court message écrit par le code au prospect sur
+  sa conversation, sans brouillon, comme le rappel (aucun prix, aucune condition : NF-10). Si l'agenda refuse, rien
+  ne change (502) ; s'il n'est plus branché, l'annulation est enregistrée avec ce qui reste à faire à la main.
+- **Clôturer** un rendez-vous commencé : « Réalisé » fait passer les parcours à « Rendez-vous réalisé » (étape
+  justifiée, avec le nom du conseiller) ; « Absent » propose d'écrire au prospect pour fixer un autre rendez-vous.
+- Un rendez-vous terminé encore « planifié » apparaît dans « À traiter » (« Rendez-vous à clôturer », priorité
+  moyenne), avec les mêmes boutons.
+- Motif, auteur et date sont gardés sur le rendez-vous (migration 0019). Une seconde décision est refusée (409).
+- Hors périmètre : déplacer un rendez-vous (prochaine étape, sur un créneau réellement libre).

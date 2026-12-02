@@ -1,12 +1,27 @@
-"""Consultation des rendez-vous enregistrés, sans appel aux agendas externes."""
+"""Rendez-vous enregistrés : consultation (sans appel aux agendas externes), annulation et
+clôture par le conseiller du prospect ou un administrateur (D-60)."""
 
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from app.api.dependencies import ANY_ROLE, CurrentScope, DbSession
+from app.api.dependencies import (
+    ANY_ROLE,
+    CAN_WRITE,
+    CalendarDep,
+    CurrentScope,
+    CurrentUser,
+    DbSession,
+    MongoDb,
+    SettingsDep,
+)
 from app.models.enums import AppointmentStatus
-from app.schemas.appointment import AppointmentRead
+from app.schemas.appointment import (
+    AppointmentAction,
+    AppointmentCancel,
+    AppointmentClose,
+    AppointmentRead,
+)
 from app.schemas.common import Page
 from app.services import appointments
 
@@ -38,4 +53,55 @@ async def list_appointments(
         limit=limit,
         offset=offset,
         scope=scope,
+    )
+
+
+@router.post("/{appointment_id}/cancel", response_model=AppointmentAction, dependencies=[CAN_WRITE])
+async def cancel_appointment(
+    appointment_id: int,
+    payload: AppointmentCancel,
+    session: DbSession,
+    db: MongoDb,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+    scope: CurrentScope,
+    user: CurrentUser,
+) -> AppointmentAction:
+    """Annule un rendez-vous à venir : événement et réunion supprimés, prospect prévenu.
+
+    409 s'il n'est plus planifié ou déjà passé ; 502 si l'agenda refuse (rien n'a changé).
+    """
+    return await appointments.cancel(
+        session,
+        db,
+        calendar,
+        scope,
+        appointment_id,
+        payload.reason,
+        user,
+        timezone=settings.calendar_timezone,
+    )
+
+
+@router.post("/{appointment_id}/close", response_model=AppointmentAction, dependencies=[CAN_WRITE])
+async def close_appointment(
+    appointment_id: int,
+    payload: AppointmentClose,
+    session: DbSession,
+    db: MongoDb,
+    settings: SettingsDep,
+    scope: CurrentScope,
+    user: CurrentUser,
+) -> AppointmentAction:
+    """Clôture un rendez-vous commencé : réalisé, ou prospect absent (message facultatif)."""
+    return await appointments.close(
+        session,
+        db,
+        scope,
+        appointment_id,
+        payload.outcome,
+        user,
+        reason=payload.reason,
+        notify_prospect=payload.notify_prospect,
+        timezone=settings.calendar_timezone,
     )

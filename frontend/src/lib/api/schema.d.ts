@@ -190,6 +190,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Appointment
+         * @description Annule un rendez-vous à venir : événement et réunion supprimés, prospect prévenu.
+         *
+         *     409 s'il n'est plus planifié ou déjà passé ; 502 si l'agenda refuse (rien n'a changé).
+         */
+        post: operations["cancel_appointment_api_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Appointment
+         * @description Clôture un rendez-vous commencé : réalisé, ou prospect absent (message facultatif).
+         */
+        post: operations["close_appointment_api_v1_appointments__appointment_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -2683,6 +2725,45 @@ export interface components {
              */
             membership_id: number;
         };
+        /** AppointmentAction */
+        AppointmentAction: {
+            appointment: components["schemas"]["AppointmentRead"];
+            /**
+             * Notes
+             * @description Ce qui reste à faire à la main, s'il y a lieu
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Prospect Notified
+             * @description Un message part au prospect sur sa conversation
+             */
+            prospect_notified: boolean;
+        };
+        /** AppointmentCancel */
+        AppointmentCancel: {
+            /**
+             * Reason
+             * @description Motif, gardé dans IAGORA
+             */
+            reason: string;
+        };
+        /** AppointmentClose */
+        AppointmentClose: {
+            /**
+             * Notify Prospect
+             * @description Absent : écrire au prospect pour proposer un autre rendez-vous
+             * @default true
+             */
+            notify_prospect: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "no_show";
+            /** Reason */
+            reason?: string | null;
+        };
         /** AppointmentProspect */
         AppointmentProspect: {
             /** Email */
@@ -2716,6 +2797,12 @@ export interface components {
              */
             start_at: string;
             status: components["schemas"]["AppointmentStatus"];
+            /** Status Changed At */
+            status_changed_at?: string | null;
+            /** Status Changed By Name */
+            status_changed_by_name?: string | null;
+            /** Status Reason */
+            status_reason?: string | null;
         };
         /**
          * AppointmentStatus
@@ -6007,6 +6094,26 @@ export interface components {
             temporary_password: string;
         };
         /**
+         * TodoAppointment
+         * @description Rendez-vous passé que le conseiller n'a pas encore clôturé (D-60).
+         */
+        TodoAppointment: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Id */
+            id: number;
+            /** Meeting Url */
+            meeting_url?: string | null;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /**
          * TodoAttachment
          * @description Document de campagne joint par l'agent (D-42), visible avant validation.
          */
@@ -6062,6 +6169,7 @@ export interface components {
         };
         /** TodoItem */
         TodoItem: {
+            appointment?: components["schemas"]["TodoAppointment"] | null;
             /** Channel */
             channel: string;
             /** Conversation Id */
@@ -6081,7 +6189,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "validation" | "first_contact" | "escalation" | "kb_gap" | "incident" | "application" | "enrollment" | "opt_out_check";
+            kind: "validation" | "first_contact" | "escalation" | "kb_gap" | "incident" | "application" | "enrollment" | "opt_out_check" | "appointment";
             /**
              * Priority
              * @enum {string}
@@ -6667,6 +6775,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AppointmentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_appointment_api_v1_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_appointment_api_v1_appointments__appointment_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
                 };
             };
             /** @description Validation Error */

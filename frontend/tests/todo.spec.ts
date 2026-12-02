@@ -1306,3 +1306,52 @@ test("après validation : l'état d'envoi se met à jour tout seul jusqu'à « E
   await expect(delivery.getByRole("heading")).toContainText("Envoyée", { timeout: 10_000 });
   await expect(delivery).toHaveClass(/flash-new/);
 });
+
+const appointmentItem = {
+  ...optOutItem,
+  id: "appointment:41",
+  kind: "appointment",
+  priority: "medium",
+  conversation_id: "c41",
+  prospect: { ...prospect, id: 41, first_name: "Inès", last_name: "Roy" },
+  title: "Rendez-vous à clôturer",
+  detail: null,
+  created_at: new Date(Date.now() - 3600_000).toISOString(),
+  appointment: {
+    id: 41,
+    start_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+    end_at: new Date(Date.now() - 3600_000).toISOString(),
+    meeting_url: "https://zoom.example/41",
+  },
+  recommendation: {
+    action: "Indiquer si le rendez-vous a eu lieu",
+    reason: "Le rendez-vous est terminé. Son suivi alimente l'étape du prospect et les indicateurs.",
+    risk: "low",
+    confidence: null,
+    sources: [],
+  },
+};
+
+test("rendez-vous terminé : le conseiller indique qu'il a eu lieu depuis la file (D-60)", async ({ page }) => {
+  await mockApi(page, { role: "ADVISOR" });
+  await page.route("**/api/v1/todo?**", (route) =>
+    route.fulfill({
+      json: { items: [appointmentItem], total: 1, limit: 50, offset: 0, counts: { appointment: 1 } },
+    }),
+  );
+  let closed: unknown = null;
+  await page.route("**/api/v1/appointments/41/close", async (route) => {
+    closed = route.request().postDataJSON();
+    await route.fulfill({ json: { appointment: {}, prospect_notified: false, notes: [] } });
+  });
+  await open(page);
+  await expect(page.getByRole("button", { name: "Rendez-vous à clôturer (1)" })).toBeVisible();
+  await page.getByRole("complementary", { name: "Éléments à traiter" }).getByRole("button", { name: /Inès Roy/ }).click();
+  const panel = page.getByRole("region", { name: "Clôturer le rendez-vous" });
+  await expect(panel.getByRole("heading", { name: "Le rendez-vous a-t-il eu lieu ?" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: /Ouvrir la visio/ })).toHaveAttribute("href", "https://zoom.example/41");
+  await auditA11y(page, "à traiter, rendez-vous à clôturer");
+  await panel.getByRole("button", { name: "Rendez-vous réalisé avec Inès Roy" }).click();
+  await expect(page.getByText("Rendez-vous réalisé", { exact: true })).toBeVisible();
+  expect(closed).toEqual({ outcome: "done" });
+});

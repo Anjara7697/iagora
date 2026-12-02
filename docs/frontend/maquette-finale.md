@@ -159,8 +159,10 @@ modifie jamais le statut : un rendez-vous passé peut encore être « Planifié 
 renvoie une page SQL, sans appeler Google ou Zoom. Tous les rôles authentifiés ont
 accès en lecture. Le conseiller arrive sur « Mes rendez-vous » ; les autres rôles
 voient tous les rendez-vous. Les filtres et la pagination sont conservés dans l’URL.
-Changer un filtre remet la pagination au début. L’export et les opérations de
-création, modification, annulation et rappel ne font pas partie de ce premier lot.
+Changer un filtre remet la pagination au début. L’export, la création et la
+modification ne font pas partie de ce premier lot. Le rappel de la veille (D-47),
+puis l’annulation et la clôture par le conseiller (D-60, voir `docs/calendar.md`) sont
+venus ensuite.
 
 Les créneaux proposés restent dans les conversations : ils ne sont pas transformés
 en réservations fictives. Aucune campagne n’est attribuée rétroactivement au

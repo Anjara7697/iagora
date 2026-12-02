@@ -211,7 +211,12 @@ un écran connu de la console, jamais une adresse externe).
     par jour, lue comme un agenda, plutôt qu'un tableau. Toute la ligne ouvre la fiche du prospect (clic ; au
     clavier, le nom du prospect est le lien). Barre : période, conseiller, statut et prospects fictifs à gauche,
     « Réinitialiser » quand un filtre est actif, compteur « N rendez-vous » (ou « N sur M ») à droite ;
-    pagination `TablePagination`.
+    pagination `TablePagination`. Actions du suivi (`appointments/AppointmentActions.tsx`, D-60) à droite de la
+    ligne, sous le lien de visio : **Annuler** pour un rendez-vous à venir (`ConfirmDialog` avec motif obligatoire,
+    qui dit l'effet), **Réalisé** et **Absent** une fois commencé (« Absent » en `ConfirmDialog`, avec « Écrire au
+    prospect » coché par défaut). Agir dans ces boutons ou leurs fenêtres n'ouvre pas la fiche. Un observateur ne
+    voit aucune action ; le motif et son auteur s'affichent sous le statut. Les mêmes boutons clôturent un
+    rendez-vous terminé dans « À traiter ».
 27. **Aujourd'hui** (page d'orientation) : la date sous la salutation ; la prochaine action dans une carte,
     avec la répartition de la file en une ligne de liens vers la file filtrée (le nombre total n'est que dans la
     barre du haut) ; puis, en sections sans carte (`Section`), « Prochains rendez-vous » (les siens pour un

@@ -26,3 +26,9 @@ class Appointment(TimestampMixin, Base):
         default=AppointmentStatus.PROPOSED,
         server_default=AppointmentStatus.PROPOSED.value,
     )
+    # Dernier changement de statut décidé dans la console (annulé, réalisé, absent ; D-60).
+    status_reason: Mapped[str | None] = mapped_column(String(500))
+    status_changed_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

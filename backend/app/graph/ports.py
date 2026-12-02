@@ -263,6 +263,27 @@ class Calendar(Protocol):
     ) -> BookedMeeting: ...
 
 
+class CalendarEvents(Protocol):
+    """Événements déjà réservés dans l'agenda du conseiller (rappel D-59, gestion D-60)."""
+
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None: ...
+
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """Supprime l'événement (le prospect invité est prévenu par l'agenda) et la réunion.
+        `CalendarError` si l'événement n'a pas pu être supprimé ; renvoie les points restés à
+        faire à la main (réunion de visioconférence non supprimée, par exemple)."""
+        ...
+
+
 class KnowledgeBase(Protocol):
     """Base de connaissances validée, par programme (RAG, §9.4)."""
 

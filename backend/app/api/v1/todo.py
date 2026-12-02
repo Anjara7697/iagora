@@ -53,7 +53,7 @@ async def list_todo(
         Query(
             pattern=(
                 "^(validation|first_contact|escalation|kb_gap|incident|application|enrollment"
-                "|opt_out_check)$"
+                "|opt_out_check|appointment)$"
             )
         ),
     ] = None,
@@ -94,6 +94,16 @@ async def get_todo_item(
     id: Annotated[str, Query(min_length=1, max_length=200)],
 ) -> TodoItem:
     parts = id.split(":")
+    if len(parts) == 2 and parts[0] == "appointment" and parts[1].isdigit():
+        found = await todo_service.appointments_to_close(
+            session,
+            db,
+            await scope_service.prospect_ids(session, scope),
+            appointment_id=int(parts[1]),
+        )
+        if found:
+            return found[0]
+        raise NotFoundError("Ce rendez-vous n’est plus à clôturer ; consultez Rendez-vous")
     if not (
         (len(parts) == 3 and parts[0] == "draft")
         or (len(parts) == 2 and parts[0] in ("handoff", "optout"))

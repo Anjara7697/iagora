@@ -19,7 +19,7 @@ import { CHANNELS, HANDOFF_REASONS, PRIORITIES, RISKS, formatDate, label, EXECUT
 import { Box } from "@/components/ds/card";
 import { KindFilter, revealed, PanelProps, TASK_LABELS, itemName, KIND_TONE, PRIORITY_TONE, RISK_TONE, Confidence, DetailHead } from "@/components/todo/shared";
 import { DraftPanel } from "@/components/todo/DraftPanel";
-import { ApplicationReview, EnrollmentReview, OptOutReview } from "@/components/todo/ReviewPanels";
+import { ApplicationReview, AppointmentReview, EnrollmentReview, OptOutReview } from "@/components/todo/ReviewPanels";
 import { AddToKnowledge } from "@/components/knowledge/AddToKnowledge";
 
 export function TodoDetail({
@@ -31,7 +31,12 @@ export function TodoDetail({
   const name = itemName(item);
   const rec = item.recommendation;
   /** Un panneau de décision existe pour ce type : il passe avant la recommandation. */
-  const decides = !!item.draft || item.kind === "application" || item.kind === "opt_out_check" || item.kind === "enrollment";
+  const decides =
+    !!item.draft ||
+    item.kind === "application" ||
+    item.kind === "opt_out_check" ||
+    item.kind === "enrollment" ||
+    item.kind === "appointment";
   const evidence = (
     <>
       {rec && (
@@ -179,7 +184,9 @@ triggerClassName="w-full px-5 py-3 hover:bg-surface-secondary focus-visible:ring
           </blockquote>
         )}
         <span className="type-caption text-muted">
-          {label(CHANNELS, item.channel)} · {formatDate(item.created_at)}
+          {item.appointment
+            ? `Rendez-vous terminé ${formatDate(item.appointment.end_at)}`
+            : `${label(CHANNELS, item.channel)} · ${formatDate(item.created_at)}`}
         </span>
       </Box>
 
@@ -193,6 +200,7 @@ triggerClassName="w-full px-5 py-3 hover:bg-surface-secondary focus-visible:ring
           {item.kind === "application" && <ApplicationReview {...panel} />}
           {item.kind === "opt_out_check" && <OptOutReview {...panel} />}
           {item.kind === "enrollment" && <EnrollmentReview {...panel} />}
+          {item.kind === "appointment" && <AppointmentReview {...panel} />}
           {!decides && evidence}
           {item.kind === "kb_gap" && <AddToKnowledge key={item.id} conversationId={item.conversation_id} />}
         </div>
