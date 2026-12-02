@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "@heroui/react";
-import { Bot, CalendarClock, Coins, Mail, PenLine, Sparkles, type LucideIcon } from "lucide-react";
+import { Bell, Bot, CalendarClock, Coins, Mail, PenLine, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import TestingAccess from "@/components/settings/TestingAccess";
@@ -17,7 +17,15 @@ import { reveal } from "@/components/ds/motion";
 import { Skeleton } from "@/components/ds/ui";
 import { useDiscardGuard } from "@/components/ds/useDiscardGuard";
 import { ActionsBar } from "@/components/ds/settings";
-import { AgentSection, AiSection, AppointmentsSection, EmailsSection, type NumericSetting } from "@/components/settings/SettingsSections";
+import {
+  AgentSection,
+  AiSection,
+  AlertsSection,
+  AppointmentsSection,
+  EmailsSection,
+  GuardrailsSection,
+  type NumericSetting,
+} from "@/components/settings/SettingsSections";
 import { api, ApiError } from "@/lib/api";
 import type { RuntimeSettings } from "@/lib/types";
 
@@ -34,13 +42,16 @@ const SECTIONS = [
     label: "Intelligence artificielle",
     hint: "Modèle, clé, secours",
   },
-  { id: "agent", label: "Agent et relances", hint: "Réponses et relances" },
+  // `agent` garde son identifiant : les liens `?section=agent` existants restent valables (D-64).
+  { id: "agent", label: "Réponses et relances", hint: "Brouillons, heures, nombre" },
+  { id: "alertes", label: "Alertes", hint: "Emails aux conseillers" },
+  { id: "seuils", label: "Seuils et garde-fous", hint: "Scores, confiance, termes" },
   { id: "consignes", label: "Consignes maison", hint: "Ton, style, expressions" },
   { id: "couts", label: "Coût du modèle", hint: "Prix par million de jetons" },
   { id: "emails", label: "Emails", hint: "Pied, mise en page, relève" },
   { id: "rdv", label: "Rendez-vous", hint: "Jours et horaires" },
 ] as const;
-const ICONS: Record<string, LucideIcon> = { ia: Sparkles, agent: Bot, consignes: PenLine, couts: Coins, emails: Mail, rdv: CalendarClock };
+const ICONS: Record<string, LucideIcon> = { ia: Sparkles, agent: Bot, alertes: Bell, seuils: ShieldCheck, consignes: PenLine, couts: Coins, emails: Mail, rdv: CalendarClock };
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 /** Premier champ signalé (valeur vide ou hors bornes), dans n'importe quelle section. */
@@ -300,6 +311,14 @@ function Settings() {
 
           <div data-section="agent" className="contents">
             <AgentSection {...sectionProps} hidden={active !== "agent"} dirty={dirty} canSimulate={canUseSimulator(user?.role)} />
+          </div>
+
+          <div data-section="alertes" className="contents">
+            <AlertsSection {...sectionProps} hidden={active !== "alertes"} />
+          </div>
+
+          <div data-section="seuils" className="contents">
+            <GuardrailsSection {...sectionProps} hidden={active !== "seuils"} />
           </div>
 
           <div data-section="consignes" className="contents">

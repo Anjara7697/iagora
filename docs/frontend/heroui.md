@@ -253,7 +253,8 @@ un écran connu de la console, jamais une adresse externe).
 **Administration** (`app/settings`)
 
 31. **Paramètres** (écarts aux règles 3 et 21, décidés pour cet écran) : les catégories sont un menu vertical avec
-    une aide sous chaque intitulé (une liste sur mobile), la catégorie ouverte dans l'adresse (`?section=`) ; une
+    une aide sous chaque intitulé (une liste sur mobile) ; « Réponses et relances », « Alertes » et « Seuils et
+    garde-fous » sont trois catégories distinctes (D-64), la catégorie ouverte dans l'adresse (`?section=`) ; une
     seule barre « Enregistrer les paramètres », commune aux catégories, posée dans le flux sous la catégorie
     ouverte : elle ne recouvre ni un champ, ni une note, ni la notification (UX-15, A11Y-04). Les nombres se
     saisissent dans `NumberInput` (bornes du serveur) : une valeur vide ou hors bornes est signalée sous son
