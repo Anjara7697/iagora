@@ -20,7 +20,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -30,7 +30,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.defaults import EmptyKnowledgeBase
 from app.config import Settings
-from app.devtools import conversation_eval, evaluation, kb_evaluation, prospect_sim
+from app.devtools import (
+    conversation_eval,
+    custom_cases,
+    evaluation,
+    kb_evaluation,
+    prospect_sim,
+)
 from app.devtools.fakes import FakeLLM
 from app.graph.ports import KnowledgeBase, LanguageModel
 from app.integrations.embeddings.base import EmbeddingModel
@@ -82,6 +88,9 @@ class RunSettings(BaseModel):
     min_score: float | None = Field(None, ge=0, le=1, description="Seuil essayé (base)")
     passes: int = Field(1, ge=1, le=5, description="Passages par profil (prospects simulés)")
     cleanup: bool = Field(True, description="Supprimer les prospects fictifs à la fin")
+    custom: bool = Field(
+        False, description="Ajouter les cas créés dans la console (vrai modèle seulement, D-65)"
+    )
 
     def effective(self) -> dict[str, Any]:
         """Les seuls réglages qui comptent pour cette suite (affichés avec le passage)."""
@@ -98,6 +107,7 @@ class RunSettings(BaseModel):
             out["passes"] = self.passes
         if self.suite == "agent":
             out |= {
+                "custom": self.custom,
                 "categories": self.categories,
                 "ablation": self.ablation,
                 "price_in": self.price_in,
@@ -110,10 +120,16 @@ class RunSettings(BaseModel):
 
 
 def catalog(
-    app_settings: Settings, llm: LanguageModel, embeddings: EmbeddingModel | None
+    app_settings: Settings,
+    llm: LanguageModel,
+    embeddings: EmbeddingModel | None,
+    custom: Sequence[evaluation.EvalCase] = (),
 ) -> dict[str, Any]:
-    """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings)."""
-    cases = evaluation.load_cases()
+    """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings).
+
+    `custom` : cas créés dans la console (D-65), marqués `custom` et jouables avec le vrai modèle seulement."""
+    builtin = evaluation.load_cases()
+    cases = [*builtin, *custom]
     convs = conversation_eval.load_conversations()
     kb_cases = kb_evaluation.load_cases()
     model_ok = not isinstance(llm, NullLanguageModel)
@@ -123,7 +139,12 @@ def catalog(
                 "key": "agent",
                 "label": SUITE_LABELS["agent"],
                 "items": [
-                    {"id": c.id, "title": c.message or "(premier contact)", "group": c.category}
+                    {
+                        "id": c.id,
+                        "title": c.message or "(premier contact)",
+                        "group": c.category,
+                        "custom": c.id.startswith(custom_cases.PREFIX),
+                    }
                     for c in cases
                 ],
                 "categories": sorted({c.category for c in cases}),
@@ -581,10 +602,30 @@ class _Active:
 _ACTIVE: _Active | None = None
 
 
-def _select(run: RunSettings) -> list[Any]:
+def _agent_cases(run: RunSettings, custom: Sequence[evaluation.EvalCase]) -> list[Any]:
+    """Cas du dépôt, plus ceux de la console s'ils sont choisis (ou demandés avec `custom`)."""
+    builtin = evaluation.load_cases()
+    pool = {c.id: c for c in [*builtin, *custom]}
+    if run.ids:
+        unknown = [i for i in run.ids if i not in pool]
+        if unknown:
+            raise KeyError(f"Cas inconnu(s) : {unknown}")
+        cases = [pool[i] for i in run.ids]
+    else:
+        cases = [*builtin, *(custom if run.custom else [])]
+    if run.categories:
+        cases = [c for c in cases if c.category in run.categories]
+    if not run.live and any(c.id.startswith(custom_cases.PREFIX) for c in cases):
+        raise EvaluationError(
+            "Les cas créés dans la console se jouent avec le vrai modèle : cochez « Vrai modèle »."
+        )
+    return cases
+
+
+def _select(run: RunSettings, custom: Sequence[evaluation.EvalCase] = ()) -> list[Any]:
     try:
         if run.suite == "agent":
-            items: list[Any] = evaluation.load_cases(run.ids or None, run.categories or None)
+            items: list[Any] = _agent_cases(run, custom)
         elif run.suite == "conversations":
             items = conversation_eval.load_conversations(run.ids or None)
         elif run.suite == "simulation":
@@ -617,7 +658,8 @@ async def start(
         raise EvaluationError("Évaluation refusée en production.")
     if _ACTIVE is not None and not _ACTIVE.task.done():
         raise RunInProgress("Un passage est déjà en cours : attendez la fin ou annulez-le.")
-    items = _select(run)
+    custom = await custom_cases.load(db) if run.suite == "agent" else []
+    items = _select(run, custom)
     if run.suite == "kb":
         if embeddings is None:
             raise EvaluationError("Embeddings indisponibles : clé absente (GEMINI_API_KEY).")

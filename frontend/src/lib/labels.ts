@@ -31,6 +31,19 @@ export const LEVELS: Record<string, string> = {
   very_hot: "Très chaud",
 };
 
+/** Intentions que l'agent lit dans un message (cas de test de la page Évaluation, D-65). */
+export const INTENTS: Record<string, string> = {
+  question: "Question",
+  interested: "Intérêt",
+  meeting_request: "Demande de rendez-vous",
+  slot_choice: "Choix d’un créneau",
+  meeting_declined: "Refus du rendez-vous",
+  not_interested: "Pas intéressé",
+  opt_out: "Demande d’arrêt",
+  needs_advisor: "Demande un conseiller",
+  other: "Autre",
+};
+
 export const ACTIONS: Record<string, string> = {
   continue_conversation: "Poursuivre l’échange",
   propose_meeting: "Proposer un rendez-vous",

@@ -225,13 +225,15 @@ Les quatre évaluations (cas un par un, conversations, prospects simulés, base 
 l'application (D-35, D-45), avec les mêmes fonctions et donc les mêmes
 chiffres que la ligne de commande. Réservé aux administrateurs, refusé en production.
 
-Dans la console, **Évaluation** (menu Administration, sous Simulateur) :
+Dans la console, **Évaluation** (groupe « Outils de test » du menu, sous Simulateur) :
 
 - **Historique** : tous les passages, lancés ou importés, filtrables par suite ; une ligne ouvre le passage.
 - **Lancer** : suite, nom et notes, faux ou vrai modèle, vraie recherche, pause, éléments joués, catégories, variante,
   prix, seuil essayé, nettoyage. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
   Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
   trois appels par message (lecture, rédaction, et le prospect simulé).
+- **Cas de test** (D-65) : les cas « un message » créés dans la console, à créer, modifier, dupliquer ou supprimer,
+  et les cas du dépôt en lecture seule (« Partir de ce cas » en fait une copie modifiable). Voir plus bas.
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.
@@ -279,3 +281,33 @@ faits réels. Les rapports `--json` s'importent ensuite dans la page Évaluation
 ## Nettoyage
 
 `--cleanup` (scénarios, évaluations) supprime les prospects créés par la recette sans toucher au jeu de démo.
+
+## Écrire ses propres cas de test (D-65)
+
+Depuis l'onglet **Cas de test** de la page Évaluation, un administrateur écrit un cas « un message » sans toucher au
+code : le message du prospect, puis ce qu'on attend de l'agent. Chaque attente laissée vide n'est pas vérifiée ; il
+en faut au moins une.
+
+| Attente | Vérifiée comment |
+|---|---|
+| Intentions acceptées | l'intention lue par le modèle est l'une d'elles |
+| Actions acceptées | la décision de l'agent est l'une d'elles |
+| Transfert (attendu, interdit, sans importance) et motifs | l'agent passe la main, ou non, et pour l'un des motifs choisis |
+| Mots qui doivent apparaître | chaque ligne se retrouve dans la réponse (« a\|b » : l'un ou l'autre ; sans tenir compte des majuscules ni des accents), et l'agent n'a pas transféré |
+| Objet d'email, longueur | objet présent ou absent, nombre de mots entre un minimum et un maximum |
+| Toujours | aucun chiffre, prix, date ou durée non sourcé n'est envoyé (NF-10) |
+
+Ce sont **les mêmes règles** que pour les cas du dépôt (`eval_cases.json`) : aucune IA ne juge l'IA, le résultat se
+lit et s'explique. Les cas de la console :
+
+- sont gardés dans MongoDB (`eval_custom_cases`, 200 au plus), jamais dans Git ;
+- se jouent **avec le vrai modèle seulement** : le faux modèle a besoin d'une réponse écrite d'avance, qu'un cas de la
+  console n'a pas. Dans l'onglet Lancer (suite « Cas un par un »), ils portent « créé dans la console » et ne comptent
+  qu'une fois « Vrai modèle » choisi ; hors ligne, les passages restent faits des seuls cas du dépôt, donc
+  comparables d'un passage à l'autre ;
+- se filtrent par catégorie comme les autres (une catégorie nouvelle apparaît dans la liste) ;
+- ne sont pas joués en ligne de commande (`eval-agent` lit `eval_cases.json` ou le fichier passé avec `--cas`).
+
+API (administrateur, refusée en production) : `GET /evaluations/cases` (cas du dépôt, cas de la console et
+vocabulaire du formulaire), `POST /evaluations/cases`, `PUT /evaluations/cases/{id}`, `DELETE /evaluations/cases/{id}` ;
+`POST /evaluations` accepte `custom: true` pour ajouter tous les cas de la console à un passage en vrai modèle.

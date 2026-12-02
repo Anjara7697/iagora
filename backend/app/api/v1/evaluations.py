@@ -20,7 +20,7 @@ from app.api.dependencies import (
     SessionFactoryDep,
     SettingsDep,
 )
-from app.devtools import eval_runs
+from app.devtools import custom_cases, eval_runs, evaluation
 
 
 def enabled(settings: SettingsDep) -> None:
@@ -52,9 +52,59 @@ def _not_found() -> HTTPException:
 
 
 @router.get("/catalog")
-async def catalog(settings: SettingsDep, llm: Llm, embeddings: EmbeddingsDep) -> dict[str, Any]:
+async def catalog(
+    settings: SettingsDep, llm: Llm, embeddings: EmbeddingsDep, db: MongoDb
+) -> dict[str, Any]:
     """Suites, cas et conversations disponibles, modèle et embeddings utilisables."""
-    return eval_runs.catalog(settings, llm, embeddings)
+    return eval_runs.catalog(settings, llm, embeddings, await custom_cases.load(db))
+
+
+# --- Cas de test créés dans la console (D-65), déclarés avant `/{run_id}` ---
+
+
+def _case_not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "Cas de test introuvable")
+
+
+@router.get("/cases")
+async def list_cases(db: MongoDb) -> dict[str, Any]:
+    """Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire."""
+    builtin = [
+        {k: v for k, v in vars(c).items() if k != "fake"} | {"custom": False}
+        for c in evaluation.load_cases()
+    ]
+    return {
+        "builtin": builtin,
+        "custom": await custom_cases.list_cases(db),
+        "vocabulary": custom_cases.vocabulary(),
+    }
+
+
+@router.post("/cases", status_code=status.HTTP_201_CREATED)
+async def create_case(
+    payload: custom_cases.CustomCaseIn, db: MongoDb, user: CurrentUser
+) -> dict[str, Any]:
+    try:
+        return await custom_cases.create(db, payload, user.id)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+
+@router.put("/cases/{case_id}")
+async def update_case(
+    case_id: str, payload: custom_cases.CustomCaseIn, db: MongoDb
+) -> dict[str, Any]:
+    case = await custom_cases.update(db, case_id, payload)
+    if case is None:
+        raise _case_not_found()
+    return case
+
+
+@router.delete("/cases/{case_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_case(case_id: str, db: MongoDb) -> Response:
+    if not await custom_cases.delete(db, case_id):
+        raise _case_not_found()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("")

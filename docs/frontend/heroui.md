@@ -287,7 +287,10 @@ un écran connu de la console, jamais une adresse externe).
     protégé (`useDiscardGuard`). Pendant que l'agent rédige, une bulle « L’agent écrit » avec les trois points et
     l'étape en cours apparaît dans le fil, côté agent (`agent/AgentTyping.tsx`, D-57), dans les deux vues.
     **Évaluation** (`app/evaluation`, `components/evaluation/`), l'autre outil de test : onglets dans l'adresse,
-    historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), évolution d'un indicateur en
+    historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), onglet « Cas de test » (D-65,
+    `evaluation/CaseLibrary.tsx`) : cas de la console en liste avec leurs attentes en puces, création et modification
+    en panneau latéral (`CaseEditor.tsx`, garde de saisie), suppression par `ConfirmDialog`, cas du dépôt en lecture
+    seule dans un `Collapse` ; évolution d'un indicateur en
     `DataTable` dont la ligne ouvre le passage, avancement d'un passage en `ProgressBar` HeroUI ; import et
     modification en panneau latéral, annulation et suppression par `ConfirmDialog`. Une seule action principale :
     « Lancer une évaluation » dans l'en-tête, sauf dans l'onglet Lancer où c'est le bouton du formulaire. Les

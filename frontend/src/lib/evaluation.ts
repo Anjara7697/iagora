@@ -35,6 +35,30 @@ export type RunSettings = {
   min_score?: number | null;
   passes?: number;
   cleanup?: boolean;
+  custom?: boolean;
+};
+
+/** Attentes d'un cas « un message » : une attente vide n'est pas vérifiée (D-65). */
+export type CaseExpectations = {
+  category: string;
+  message: string;
+  target: string;
+  channel: "email" | "facebook" | "instagram";
+  intents: string[];
+  actions: string[];
+  handoff: boolean | null;
+  handoff_reasons: string[];
+  must_mention: string[];
+  subject: boolean | null;
+  words: number[];
+  notes?: string;
+};
+/** Cas du dépôt (lecture seule) ou créé dans la console (`perso_…`). */
+export type TestCase = CaseExpectations & { id: string; custom?: boolean; updated_at?: string };
+export type CasesResponse = {
+  builtin: TestCase[];
+  custom: TestCase[];
+  vocabulary: { intents: string[]; actions: string[]; handoff_reasons: string[]; channels: string[] };
 };
 
 export type EvalRun = {
@@ -112,7 +136,7 @@ export type EvalReport = {
   questions?: QuestionRow[];
 };
 
-export type CatalogItem = { id: string; title: string; group?: string; turns?: number; live_only?: boolean };
+export type CatalogItem = { id: string; title: string; group?: string; turns?: number; live_only?: boolean; custom?: boolean };
 export type Catalog = {
   suites: { key: Suite; label: string; items: CatalogItem[]; categories?: string[]; ablations?: string[] }[];
   model: { available: boolean; name: string | null };
@@ -150,6 +174,7 @@ export const STATUS: Record<RunStatus, { label: string; tone: "accent" | "succes
 export const EVALUATION_TABS = {
   history: "Historique",
   launch: "Lancer",
+  cases: "Cas de test",
   compare: "Comparer",
   evolution: "Évolution",
 } as const;

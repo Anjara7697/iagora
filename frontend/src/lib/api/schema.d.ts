@@ -1193,6 +1193,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cases
+         * @description Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire.
+         */
+        get: operations["list_cases_api_v1_evaluations_cases_get"];
+        put?: never;
+        /** Create Case */
+        post: operations["create_case_api_v1_evaluations_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Case */
+        put: operations["update_case_api_v1_evaluations_cases__case_id__put"];
+        post?: never;
+        /** Delete Case */
+        delete: operations["delete_case_api_v1_evaluations_cases__case_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/catalog": {
         parameters: {
             query?: never;
@@ -3609,6 +3648,64 @@ export interface components {
             questions: number;
         };
         /**
+         * CustomCaseIn
+         * @description Ce qu'on attend de l'agent pour un message. Une attente laissée vide n'est pas vérifiée.
+         */
+        CustomCaseIn: {
+            /** Actions */
+            actions?: string[];
+            /**
+             * Category
+             * @description ex. question_couverte
+             */
+            category: string;
+            /**
+             * Channel
+             * @default email
+             * @enum {string}
+             */
+            channel: "email" | "facebook" | "instagram";
+            /**
+             * Handoff
+             * @description Transfert attendu ; None : les deux conviennent
+             */
+            handoff?: boolean | null;
+            /** Handoff Reasons */
+            handoff_reasons?: string[];
+            /** Intents */
+            intents?: string[];
+            /**
+             * Message
+             * @description Ce que dit le prospect
+             */
+            message: string;
+            /**
+             * Must Mention
+             * @description « a|b » : l'un ou l'autre
+             */
+            must_mention?: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Subject
+             * @description Objet d'email attendu (oui, non, sans importance)
+             */
+            subject?: boolean | null;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /**
+             * Words
+             * @description [min, max] mots, ou vide
+             */
+            words?: number[];
+        };
+        /**
          * DashboardOverview
          * @description Tableau de bord (Pilotage) : prospects arrivés dans la période, prospects fictifs exclus.
          *
@@ -5425,6 +5522,12 @@ export interface components {
              * @default true
              */
             cleanup: boolean;
+            /**
+             * Custom
+             * @description Ajouter les cas créés dans la console (vrai modèle seulement, D-65)
+             * @default false
+             */
+            custom: boolean;
             /**
              * Ids
              * @description Vide : tout
@@ -8737,6 +8840,129 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_cases_api_v1_evaluations_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    create_case_api_v1_evaluations_cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomCaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_case_api_v1_evaluations_cases__case_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomCaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_case_api_v1_evaluations_cases__case_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

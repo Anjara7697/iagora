@@ -2594,6 +2594,119 @@
         "title": "Coverage",
         "type": "object"
       },
+      "CustomCaseIn": {
+        "description": "Ce qu'on attend de l'agent pour un message. Une attente laissée vide n'est pas vérifiée.",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Actions",
+            "type": "array"
+          },
+          "category": {
+            "description": "ex. question_couverte",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "channel": {
+            "default": "email",
+            "enum": [
+              "email",
+              "facebook",
+              "instagram"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transfert attendu ; None : les deux conviennent",
+            "title": "Handoff"
+          },
+          "handoff_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Handoff Reasons",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "title": "Intents",
+            "type": "array"
+          },
+          "message": {
+            "description": "Ce que dit le prospect",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "must_mention": {
+            "description": "« a|b » : l'un ou l'autre",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Mention",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Objet d'email attendu (oui, non, sans importance)",
+            "title": "Subject"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "words": {
+            "description": "[min, max] mots, ou vide",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "message"
+        ],
+        "title": "CustomCaseIn",
+        "type": "object"
+      },
       "DashboardOverview": {
         "description": "Tableau de bord (Pilotage) : prospects arrivés dans la période, prospects fictifs exclus.\n\nLes étapes sont comptées « atteintes » (historique des étapes) : un prospect passé par un\nrendez-vous puis perdu compte dans « Rendez-vous ». Les répartitions totalisent `leads`.",
         "properties": {
@@ -7433,6 +7546,12 @@
             "default": true,
             "description": "Supprimer les prospects fictifs à la fin",
             "title": "Cleanup",
+            "type": "boolean"
+          },
+          "custom": {
+            "default": false,
+            "description": "Ajouter les cas créés dans la console (vrai modèle seulement, D-65)",
+            "title": "Custom",
             "type": "boolean"
           },
           "ids": {
@@ -13591,6 +13710,178 @@
           }
         ],
         "summary": "Start Run",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/cases": {
+      "get": {
+        "description": "Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire.",
+        "operationId": "list_cases_api_v1_evaluations_cases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Cases Api V1 Evaluations Cases Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Cases",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create_case_api_v1_evaluations_cases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomCaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Case Api V1 Evaluations Cases Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Case",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/cases/{case_id}": {
+      "delete": {
+        "operationId": "delete_case_api_v1_evaluations_cases__case_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Case",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update_case_api_v1_evaluations_cases__case_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomCaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Case Api V1 Evaluations Cases  Case Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Case",
         "tags": [
           "evaluations"
         ]
