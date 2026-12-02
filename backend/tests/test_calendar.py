@@ -104,6 +104,7 @@ class Server:
         zoom_statuses=(),
         event_reads=(),
         event_deletes=(),
+        event_patches=(),
     ):
         self.calls: list[tuple[str, str, dict]] = []
         self.params: list[dict[str, str]] = []
@@ -118,6 +119,7 @@ class Server:
         # (statut, événement) des relectures d'événement, puis statuts des suppressions.
         self.event_reads = list(event_reads)
         self.event_deletes = list(event_deletes)
+        self.event_patches = list(event_patches)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -134,6 +136,8 @@ class Server:
                 {"errors": [{"reason": "notFound"}]} if self.calendar_error else {"busy": self.busy}
             )
             return httpx.Response(200, json={"calendars": {cal: entry}})
+        if "/events/" in url and request.method == "PATCH":
+            return httpx.Response(self.event_patches.pop(0) if self.event_patches else 200, json={})
         if "/events/" in url and request.method == "DELETE":
             return httpx.Response(self.event_deletes.pop(0) if self.event_deletes else 204)
         if "/events/" in url and request.method == "GET":
@@ -143,6 +147,8 @@ class Server:
             if self.event_statuses:
                 return httpx.Response(self.event_statuses.pop(0), json={})
             return httpx.Response(200, json={"id": "evt-123"})
+        if "api.zoom.us" in url and request.method == "PATCH":
+            return httpx.Response(self.zoom_statuses.pop(0) if self.zoom_statuses else 204)
         if "api.zoom.us" in url and request.method == "DELETE":
             return httpx.Response(self.zoom_statuses.pop(0) if self.zoom_statuses else 204)
         if "api.zoom.us" in url:
@@ -396,3 +402,39 @@ def test_a_refused_deletion_raises_and_a_zoom_failure_is_left_to_do_by_hand():
         calendar.cancel_event("evt-1", zoom_meeting_id="987", advisor_email="conseil@datum.test")
     )
     assert len(notes) == 1 and "à supprimer à la main" in notes[0]
+
+
+def test_moving_checks_the_slot_then_moves_the_event_and_the_zoom_meeting():
+    server = Server()
+    calendar = agenda(server)
+    notes = asyncio.run(
+        calendar.move_event(
+            "evt-1", SLOT, zoom_meeting_id="987", advisor_email="conseil@datum.test"
+        )
+    )
+    assert notes == []
+    calls = [c for c in server.calls if "oauth" not in c[1]]
+    assert calls[0][1].endswith("/freeBusy")  # revérifié libre juste avant
+
+    patch = next(c for c in server.calls if c[0] == "PATCH" and "/events/" in c[1])
+    assert patch[1].endswith("/calendars/conseil@datum.test/events/evt-1")
+    assert patch[2]["start"] == {"dateTime": "2099-01-05T10:00:00Z"}
+    assert patch[2]["end"] == {"dateTime": "2099-01-05T10:30:00Z"}
+    zoom = next(c for c in server.calls if c[0] == "PATCH" and "zoom.us" in c[1])
+    assert zoom[1].endswith("/meetings/987") and zoom[2]["duration"] == 30
+
+
+def test_a_taken_slot_or_a_refused_move_raises_and_a_zoom_failure_is_left_to_do_by_hand():
+    taken = Server(busy=[{"start": "2099-01-05T10:00:00Z", "end": "2099-01-05T10:30:00Z"}])
+    with pytest.raises(CalendarError, match="pris entre-temps"):
+        asyncio.run(agenda(taken).move_event("evt-1", SLOT, advisor_email="c@d.test"))
+    with pytest.raises(CalendarError, match="introuvable"):
+        asyncio.run(
+            agenda(Server(event_patches=[404])).move_event("evt-1", SLOT, advisor_email="c@d.test")
+        )
+    notes = asyncio.run(
+        agenda(Server(zoom_statuses=[500, 500, 500])).move_event(
+            "evt-1", SLOT, zoom_meeting_id="987", advisor_email="c@d.test"
+        )
+    )
+    assert len(notes) == 1 and "à déplacer à la main" in notes[0]

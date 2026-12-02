@@ -232,6 +232,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{appointment_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reschedule Appointment
+         * @description Déplace un rendez-vous à venir sur un créneau libre : événement, réunion et prospect.
+         *
+         *     409 si le créneau n'est plus libre ou le rendez-vous plus planifié ; 502 si l'agenda refuse.
+         */
+        post: operations["reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appointment Slots
+         * @description Créneaux libres de l'agenda du conseiller pour déplacer ce rendez-vous (lus maintenant).
+         */
+        get: operations["appointment_slots_api_v1_appointments__appointment_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -2803,6 +2845,47 @@ export interface components {
             status_changed_by_name?: string | null;
             /** Status Reason */
             status_reason?: string | null;
+        };
+        /** AppointmentReschedule */
+        AppointmentReschedule: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /** AppointmentSlot */
+        AppointmentSlot: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /**
+         * AppointmentSlots
+         * @description Créneaux libres de l'agenda du conseiller, pour déplacer un rendez-vous (D-60).
+         */
+        AppointmentSlots: {
+            /** Items */
+            items: components["schemas"]["AppointmentSlot"][];
+            /**
+             * Timezone
+             * @description Fuseau des rendez-vous (Paramètres)
+             */
+            timezone: string;
         };
         /**
          * AppointmentStatus
@@ -6845,6 +6928,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentReschedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    appointment_slots_api_v1_appointments__appointment_id__slots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSlots"];
                 };
             };
             /** @description Validation Error */

@@ -834,4 +834,17 @@ l'apprenait qu'avant le rappel (D-59). Aucun rendez-vous passé n'était marqué
 - Un rendez-vous terminé encore « planifié » apparaît dans « À traiter » (« Rendez-vous à clôturer », priorité
   moyenne), avec les mêmes boutons.
 - Motif, auteur et date sont gardés sur le rendez-vous (migration 0019). Une seconde décision est refusée (409).
-- Hors périmètre : déplacer un rendez-vous (prochaine étape, sur un créneau réellement libre).
+- Hors périmètre : déplacer un rendez-vous (D-61).
+
+## D-61 — Déplacer un rendez-vous depuis la console
+
+**Contexte.** Après D-60, un rendez-vous à déplacer devait être annulé puis reproposé au prospect.
+
+**Décision** (responsable du projet, 02/12/2026 : « nouveaux créneaux libres »).
+- Mêmes droits que D-60. Seul un rendez-vous planifié et pas encore commencé se déplace.
+- Les créneaux proposés sont ceux de l'agenda du conseiller, lus à l'ouverture de la fenêtre, jamais saisis à la
+  main (NF-10). Le serveur revérifie le créneau choisi juste avant, sous le même verrou que la réservation.
+- L'événement Google et la réunion Zoom changent d'heure, le lien reste le même ; un message écrit par le code donne
+  la nouvelle heure au prospect ; le rappel de la veille repart pour la nouvelle heure.
+- Si Google refuse, rien ne change ; si Zoom refuse, la réunion est signalée à déplacer à la main.
+- La trace « Déplacé » (note, auteur, date) reprend les colonnes de la migration 0019 : pas de nouvelle migration.

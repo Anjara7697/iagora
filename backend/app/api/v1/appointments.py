@@ -21,6 +21,8 @@ from app.schemas.appointment import (
     AppointmentCancel,
     AppointmentClose,
     AppointmentRead,
+    AppointmentReschedule,
+    AppointmentSlots,
 )
 from app.schemas.common import Page
 from app.services import appointments
@@ -103,5 +105,50 @@ async def close_appointment(
         user,
         reason=payload.reason,
         notify_prospect=payload.notify_prospect,
+        timezone=settings.calendar_timezone,
+    )
+
+
+@router.get("/{appointment_id}/slots", response_model=AppointmentSlots, dependencies=[CAN_WRITE])
+async def appointment_slots(
+    appointment_id: int,
+    session: DbSession,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+    scope: CurrentScope,
+) -> AppointmentSlots:
+    """Créneaux libres de l'agenda du conseiller pour déplacer ce rendez-vous (lus maintenant)."""
+    return await appointments.free_slots(
+        session, calendar, scope, appointment_id, timezone=settings.calendar_timezone
+    )
+
+
+@router.post(
+    "/{appointment_id}/reschedule", response_model=AppointmentAction, dependencies=[CAN_WRITE]
+)
+async def reschedule_appointment(
+    appointment_id: int,
+    payload: AppointmentReschedule,
+    session: DbSession,
+    db: MongoDb,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+    scope: CurrentScope,
+    user: CurrentUser,
+) -> AppointmentAction:
+    """Déplace un rendez-vous à venir sur un créneau libre : événement, réunion et prospect.
+
+    409 si le créneau n'est plus libre ou le rendez-vous plus planifié ; 502 si l'agenda refuse.
+    """
+    return await appointments.reschedule(
+        session,
+        db,
+        calendar,
+        scope,
+        appointment_id,
+        payload.start_at,
+        payload.end_at,
+        user,
+        reason=payload.reason,
         timezone=settings.calendar_timezone,
     )

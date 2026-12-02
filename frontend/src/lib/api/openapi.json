@@ -656,6 +656,81 @@
         "title": "AppointmentRead",
         "type": "object"
       },
+      "AppointmentReschedule": {
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "AppointmentReschedule",
+        "type": "object"
+      },
+      "AppointmentSlot": {
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "AppointmentSlot",
+        "type": "object"
+      },
+      "AppointmentSlots": {
+        "description": "Créneaux libres de l'agenda du conseiller, pour déplacer un rendez-vous (D-60).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentSlot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "timezone": {
+            "description": "Fuseau des rendez-vous (Paramètres)",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "timezone"
+        ],
+        "title": "AppointmentSlots",
+        "type": "object"
+      },
       "AppointmentStatus": {
         "enum": [
           "proposed",
@@ -10498,6 +10573,112 @@
           }
         ],
         "summary": "Close Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/reschedule": {
+      "post": {
+        "description": "Déplace un rendez-vous à venir sur un créneau libre : événement, réunion et prospect.\n\n409 si le créneau n'est plus libre ou le rendez-vous plus planifié ; 502 si l'agenda refuse.",
+        "operationId": "reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentReschedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reschedule Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/slots": {
+      "get": {
+        "description": "Créneaux libres de l'agenda du conseiller pour déplacer ce rendez-vous (lus maintenant).",
+        "operationId": "appointment_slots_api_v1_appointments__appointment_id__slots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentSlots"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Appointment Slots",
         "tags": [
           "appointments"
         ]

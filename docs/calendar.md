@@ -169,7 +169,7 @@ La consultation ne contacte ni Google ni Zoom. Les modifications ou annulations 
 directement dans Google ne sont reprises dans IAGORA qu'à la relecture qui précède le rappel
 de la veille (D-59) ; sinon, les statuts affichés sont ceux stockés dans IAGORA.
 
-## Annuler et clôturer un rendez-vous (D-60)
+## Annuler, déplacer et clôturer un rendez-vous (D-60, D-61)
 
 Le conseiller du prospect, ou un administrateur, agit depuis l'écran **Rendez-vous** ; un
 observateur consulte seulement.
@@ -184,6 +184,17 @@ observateur consulte seulement.
   - si Google refuse la suppression, rien ne change dans IAGORA et l'écran le dit ; si
     l'agenda n'est plus branché ou si Zoom refuse, l'annulation est enregistrée et l'écran
     dit ce qui reste à supprimer à la main.
+- **Déplacer** (rendez-vous à venir, D-61) : la fenêtre propose les créneaux libres de l'agenda
+  du conseiller, lus à son ouverture (mêmes règles de disponibilité que les propositions de
+  l'agent). Juste avant de déplacer, le serveur vérifie que le créneau choisi est toujours libre
+  (sinon 409, rien ne bouge), avec le même verrou que la réservation. Puis :
+  - l'événement Google change d'heure (Google prévient le prospect invité) et la réunion Zoom
+    aussi ; le lien de connexion ne change pas ;
+  - un court message écrit par le code donne la nouvelle heure au prospect et rappelle le lien ;
+  - le rappel de la veille est préparé de nouveau pour la nouvelle heure ;
+  - « Déplacé », avec la note facultative, son auteur et sa date, s'affiche sous le statut.
+  Si Google refuse, rien ne change (502) ; si Zoom refuse, l'écran dit que la réunion est à
+  déplacer à la main.
 - **Réalisé** ou **Absent** (rendez-vous commencé) :
   - « Réalisé » fait passer les parcours du prospect encore à « Rendez-vous planifié » à
     « Rendez-vous réalisé », avec le nom du conseiller dans l'historique ;
@@ -195,5 +206,6 @@ observateur consulte seulement.
 - Chaque décision garde son motif, son auteur et sa date (`status_reason`, `status_changed_by`,
   `status_changed_at`, migration 0019). Une seconde décision sur le même rendez-vous est refusée
   (409).
-- API : `POST /appointments/{id}/cancel` (`reason`) et `POST /appointments/{id}/close`
-  (`outcome` : `done` ou `no_show`, `reason`, `notify_prospect`).
+- API : `POST /appointments/{id}/cancel` (`reason`), `GET /appointments/{id}/slots`,
+  `POST /appointments/{id}/reschedule` (`start_at`, `end_at`, `reason`) et
+  `POST /appointments/{id}/close` (`outcome` : `done` ou `no_show`, `reason`, `notify_prospect`).

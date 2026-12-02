@@ -110,6 +110,30 @@ class ZoomClient:
                 f"Zoom : suppression de la réunion refusée ({response.status_code})"
             )
 
+    async def move_meeting(
+        self, meeting_id: str, *, start: datetime, minutes: int, tz: str
+    ) -> None:
+        """Change l'heure d'une réunion existante (le lien de connexion ne change pas)."""
+        token = await self._access_token()
+        payload = {
+            "start_time": start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "duration": minutes,
+            "timezone": tz,
+        }
+        try:
+            response = await retry.send(
+                lambda: self._http.patch(
+                    f"{API}/meetings/{meeting_id}",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json=payload,
+                ),
+                read_only=True,  # même heure envoyée deux fois : sans effet de plus
+            )
+        except httpx.HTTPError as exc:
+            raise CalendarError(f"Zoom injoignable ({type(exc).__name__})") from exc
+        if response.status_code >= 400:
+            raise CalendarError(f"Zoom : déplacement de la réunion refusé ({response.status_code})")
+
     async def create_meeting(
         self, *, topic: str, start: datetime, minutes: int, tz: str, host: str | None
     ) -> tuple[str, str]:
