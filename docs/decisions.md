@@ -863,6 +863,22 @@ mêlés à l'administration.
 - Les outils de test restent visibles quand le simulateur est activé, dans leur propre groupe en fin de menu.
 - Tableau de bord et Analyses restent deux pages.
 
+## D-63 — Onglet « Agent » et carte « Prête pour l’agent » sur la campagne
+
+**Contexte.** L'onglet Réglages d'une campagne empilait six blocs (responsable, programmes, fiche, autonomie, objet et
+liens, documents), chacun avec son bouton. L'assistant de création s'arrêtait aux sources : rien n'indiquait ensuite
+que la fiche, les liens et les documents restaient à remplir, et une campagne pouvait tourner sans contexte pour
+l'agent. Enregistrer la fiche ou les liens affichait aussi « Programmes enregistrés ».
+
+**Décision** (responsable du projet, 02/12/2026).
+- Nouvel onglet **Agent** entre Sources et Réglages : fiche, autonomie, objet et liens validés, documents. Réglages
+  garde le responsable et les programmes. Les liens directs `?tab=settings` restent valables.
+- Carte **« Prête pour l’agent »** en tête de la vue d’ensemble : programmes, responsable, sources, fiche (au moins
+  une rubrique citable sur trois) et liens validés ; les documents sont affichés mais facultatifs. Chaque point
+  manquant ouvre l'onglet où le compléter. C'est là qu'on arrive après la création.
+- Chaque enregistrement est confirmé par un Toast qui nomme ce qui a été enregistré.
+- Pas de changement côté serveur.
+
 ## D-64 — Trois catégories à la place de « Agent et relances » dans Paramètres
 
 **Contexte.** La catégorie « Agent et relances » mêlait des réglages sans rapport : réponse automatique, fenêtre et
