@@ -878,3 +878,17 @@ l'agent. Enregistrer la fiche ou les liens affichait aussi « Programmes enregis
   manquant ouvre l'onglet où le compléter. C'est là qu'on arrive après la création.
 - Chaque enregistrement est confirmé par un Toast qui nomme ce qui a été enregistré.
 - Pas de changement côté serveur.
+
+## D-64 — Trois catégories à la place de « Agent et relances » dans Paramètres
+
+**Contexte.** La catégorie « Agent et relances » mêlait des réglages sans rapport : réponse automatique, fenêtre et
+nombre de relances, alertes des conseillers, adresse de la console, seuils de décision et termes qui engagent
+l'école.
+
+**Décision** (responsable du projet, 02/12/2026).
+- **Réponses et relances** (`?section=agent`, adresse inchangée) : réponse automatique, fenêtre, nombre et jours des
+  relances, et le lien « Tester les réglages enregistrés ».
+- **Alertes** (`?section=alertes`) : alertes des conseillers par email, heure du récapitulatif, adresse de la console.
+- **Seuils et garde-fous** (`?section=seuils`) : scores de rendez-vous et de prospect froid, confiance minimale, termes
+  qui engagent l'école ; l'intro rappelle que les règles de l'agent restent les mêmes.
+- Mêmes champs, même barre « Enregistrer les paramètres » : pas de changement côté serveur.

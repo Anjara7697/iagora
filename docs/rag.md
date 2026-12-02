@@ -103,7 +103,7 @@ par Git ni par un outil externe.
 2. Les déposer depuis la console (Base de connaissances → « Ajouter un document »), ou sur le serveur :
    `docker compose … exec iagora-api python -m app.cli kb-ingest /chemin/vers/le/dossier`.
 3. Lancer `kb-eval` puis ajuster `RAG_MIN_SCORE` si besoin (voir ci-dessous).
-4. Ajouter dans Paramètres → « Agent et relances » les termes propres à DATUM qui engagent l'école (dispositifs de
+4. Ajouter dans Paramètres → « Seuils et garde-fous » les termes propres à DATUM qui engagent l'école (dispositifs de
    financement, labels) : une réponse qui les cite sans document validé sera bloquée.
 5. Vérifier avec le simulateur ou `eval-agent --live` que l'agent répond à partir des nouveaux documents.
 

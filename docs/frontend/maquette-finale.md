@@ -219,7 +219,7 @@ reste la règle. L’activité sur 7 jours vient de `GET /dashboard/activity?day
 
 Contenu : état actuel et « Arrêt d’urgence » ; mode de fonctionnement (Assisté,
 Manuel, Automatique) ; ce que l’agent fait (lecture seule, avec lien vers
-Paramètres › Agent et relances) ; activité sur 7 jours ; état des intégrations.
+Paramètres › Réponses et relances) ; activité sur 7 jours ; état des intégrations.
 
 Données existantes : `GET/PUT /agent/mode` (déjà utilisé par
 `components/AgentModeCard.tsx` : réutiliser sa logique et ses confirmations),
