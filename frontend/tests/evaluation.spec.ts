@@ -154,6 +154,7 @@ async function mockApi(page: Page, opts: { role?: string; custom?: Record<string
     else if (path === "/auth/me") body = { id: 1, username: "admin", role: opts.role ?? "ADMIN", email: "a@example.com" };
     else if (path === "/todo") body = { items: [], total: 0, limit: 1, offset: 0, counts: {} };
     else if (path === "/agent/mode") body = { mode: "assisted" };
+    else if (path === "/knowledge/documents") body = [{ slug: "master-ebihar", title: "Master eBIHAR", chunks: 3 }];
     else if (path === "/evaluations" && method === "GET") body = RUNS;
     else if (path === "/evaluations/catalog") {
       const agent = CATALOG.suites[0];
@@ -427,7 +428,7 @@ test("un seul ordre des suites partout : filtres, lancement, cas de test", async
   const order = ["Cas un par un", "Conversations", "Prospects simulés", "Base de connaissances"];
   await expect(page.getByRole("tablist", { name: "Suite à jouer" }).getByRole("tab")).toHaveText(order);
   await page.getByRole("tab", { name: "Cas de test" }).click();
-  await expect(page.getByRole("tablist", { name: "Sorte d’élément" }).getByRole("tab")).toHaveText(order.slice(0, 3));
+  await expect(page.getByRole("tablist", { name: "Sorte d’élément" }).getByRole("tab")).toHaveText(order);
 });
 
 test("lancer : les cas de la console ne se jouent qu'avec le vrai modèle (D-65)", async ({ page }) => {
@@ -505,4 +506,28 @@ test("profils de prospects simulés écrits dans la console (D-66)", async ({ pa
   await mine.getByRole("button", { name: "Supprimer : Parent qui se renseigne" }).click();
   await page.getByRole("alertdialog", { name: "Supprimer ce profil ?" }).getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByText("Profil supprimé", { exact: true })).toBeVisible();
+});
+
+test("questions sur la vraie base de connaissances écrites dans la console (D-67)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases");
+  await page.getByRole("tab", { name: "Base de connaissances" }).click();
+  await expect(page).toHaveURL(/suite=kb/);
+  await page.getByRole("button", { name: "Nouvelle question" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouvelle question" });
+  const create = panel.getByRole("button", { name: "Créer", exact: true });
+  await panel.getByLabel("Question du prospect").fill("Combien de temps dure le master ?");
+  await expect(create).toBeDisabled();
+  await panel.getByLabel("Document qui doit répondre").click();
+  await page.getByRole("option", { name: "Master eBIHAR", exact: true }).click();
+  await auditA11y(page, "évaluation : nouvelle question sur la base", [], { strict: true });
+  await create.click();
+  await expect(page.getByText("Question créée", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({
+    method: "POST",
+    path: "/evaluations/custom-kb",
+    body: { expect: "master-ebihar", same_topic: false },
+  });
+  const mine = page.getByRole("region", { name: "Questions créées dans la console" });
+  await expect(mine.getByText("Attendu : Master eBIHAR")).toBeVisible();
 });

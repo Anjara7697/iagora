@@ -2746,6 +2746,54 @@
         "title": "CustomConversationIn",
         "type": "object"
       },
+      "CustomKbQuestionIn": {
+        "description": "Question type sur la vraie base de connaissances (D-67) : le document qui doit répondre,\nou aucun (hors sujet : rien ne doit être retenu), ou « même sujet, sans réponse ».",
+        "properties": {
+          "expect": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document attendu (identifiant)",
+            "title": "Expect"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "same_topic": {
+            "default": false,
+            "description": "Même sujet, sans réponse : mesurée, jamais en échec",
+            "title": "Same Topic",
+            "type": "boolean"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "CustomKbQuestionIn",
+        "type": "object"
+      },
       "CustomPersonaIn": {
         "description": "Profil de prospect simulé : un second modèle joue ce prospect, message après message.",
         "properties": {
@@ -14251,6 +14299,180 @@
           }
         ],
         "summary": "Update /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-kb": {
+      "get": {
+        "operationId": "list__custom_kb_api_v1_evaluations_custom_kb_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Kb Api V1 Evaluations Custom Kb Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_kb_api_v1_evaluations_custom_kb_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomKbQuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Kb Api V1 Evaluations Custom Kb Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-kb/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_kb_api_v1_evaluations_custom_kb__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomKbQuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Kb Api V1 Evaluations Custom Kb  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Kb",
         "tags": [
           "evaluations"
         ]

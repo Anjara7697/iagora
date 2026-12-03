@@ -1288,6 +1288,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/custom-kb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Kb */
+        get: operations["list__custom_kb_api_v1_evaluations_custom_kb_get"];
+        put?: never;
+        /** Create /Custom-Kb */
+        post: operations["create__custom_kb_api_v1_evaluations_custom_kb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-kb/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Kb */
+        put: operations["update__custom_kb_api_v1_evaluations_custom_kb__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Kb */
+        delete: operations["delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/custom-personas": {
         parameters: {
             query?: never;
@@ -3797,6 +3833,36 @@ export interface components {
             title: string;
             /** Turns */
             turns: components["schemas"]["TurnIn"][];
+        };
+        /**
+         * CustomKbQuestionIn
+         * @description Question type sur la vraie base de connaissances (D-67) : le document qui doit répondre,
+         *     ou aucun (hors sujet : rien ne doit être retenu), ou « même sujet, sans réponse ».
+         */
+        CustomKbQuestionIn: {
+            /**
+             * Expect
+             * @description Document attendu (identifiant)
+             */
+            expect?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Question */
+            question: string;
+            /**
+             * Same Topic
+             * @description Même sujet, sans réponse : mesurée, jamais en échec
+             * @default false
+             */
+            same_topic: boolean;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
         };
         /**
          * CustomPersonaIn
@@ -9246,6 +9312,129 @@ export interface operations {
         };
     };
     delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__custom_kb_api_v1_evaluations_custom_kb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_kb_api_v1_evaluations_custom_kb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomKbQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_kb_api_v1_evaluations_custom_kb__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomKbQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete: {
         parameters: {
             query?: never;
             header?: never;

@@ -17,6 +17,7 @@ import { EmptyPanel, ErrorState } from "@/components/ds/layout";
 import { Skeleton } from "@/components/ds/ui";
 import CaseEditor, { EMPTY_CASE } from "@/components/evaluation/CaseEditor";
 import ConsoleItems from "@/components/evaluation/ConsoleItems";
+import KbQuestions from "@/components/evaluation/KbQuestions";
 import { api, failure } from "@/lib/api";
 import type { CaseExpectations, CasesResponse, TestCase } from "@/lib/evaluation";
 import { ACTIONS, CHANNELS, HANDOFF_REASONS, INTENTS, label } from "@/lib/labels";
@@ -64,7 +65,7 @@ function CaseRow({ c, actions }: { c: TestCase; actions: React.ReactNode }) {
   );
 }
 
-type CaseKind = "agent" | "conversations" | "simulation";
+type CaseKind = "agent" | "conversations" | "simulation" | "kb";
 
 export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: (kind: CaseKind) => void }) {
   const cases = useApi<CasesResponse>("/evaluations/cases");
@@ -99,6 +100,7 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
         { value: "agent", text: "Cas un par un" },
         { value: "conversations", text: "Conversations" },
         { value: "simulation", text: "Prospects simulés" },
+        { value: "kb", text: "Base de connaissances" },
       ]}
     />
   );
@@ -106,7 +108,11 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
     return (
       <div className="flex flex-col gap-4">
         {kinds}
-        <ConsoleItems kind={kind === "conversations" ? "conversations" : "personas"} vocabulary={vocabulary} />
+        {kind === "kb" ? (
+          <KbQuestions />
+        ) : (
+          <ConsoleItems kind={kind === "conversations" ? "conversations" : "personas"} vocabulary={vocabulary} />
+        )}
       </div>
     );
 
