@@ -3355,7 +3355,7 @@ export interface components {
              * Offer
              * @description Offre et message clé
              * @default
-             * @example Rentrée de janvier en alternance : frais de dossier offerts
+             * @example Rentrée d'octobre : inscriptions ouvertes toute l'année
              */
             offer: string;
         };

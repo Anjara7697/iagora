@@ -24,8 +24,8 @@ def reply(history=None, **kw):
     )
 
 
-def test_catalogue_lists_the_three_programmes_without_any_figure():
-    for name in ("eBIHAR", "Les Compagnons", "Master eBIHAR"):
+def test_catalogue_lists_the_two_programmes_without_any_figure():
+    for name in ("eBIHAR", "Les Compagnons"):
         assert name in prompts.CATALOGUE
     assert not re.search(r"\d", prompts.CATALOGUE)  # NF-10 : aucun prix, durée ni date en dur
     assert prompts.CATALOGUE in reply()

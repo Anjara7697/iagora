@@ -94,7 +94,7 @@ def test_content_hash_changes_with_the_content():
 
 def test_every_demo_document_is_valid_and_marked_fictitious():
     files = sorted(DEMO_KB_DIR.glob("*.md"))
-    assert len(files) >= 4
+    assert len(files) >= 3
     for f in files:
         raw = f.read_text(encoding="utf-8")
         assert "FICTIVES" in raw.split("---")[1], f"{f.name} doit se déclarer fictif"

@@ -35,8 +35,6 @@ _MONTHS = [
 PROGRAMS = {
     "ebihar_students": "le Master eBIHAR en ligne (étudiants)",
     "compagnons_pros": "le programme Les Compagnons (professionnels en montée en compétences)",
-    "master_candidates": "le Master eBIHAR (candidats en recherche d'alternance)",
-    "master_companies": "le Master eBIHAR (entreprises partenaires accueillant des apprentis)",
 }
 
 # Liste validée des programmes (cahier des charges §2) : noms et publics uniquement. Aucun prix,
@@ -44,9 +42,7 @@ PROGRAMS = {
 CATALOGUE = """Programmes de DATUM Academy (liste validée) :
 - eBIHAR : Master of Science en ligne en intelligence artificielle et big data, pour les \
 étudiants.
-- Les Compagnons : pour les professionnels qui veulent monter en compétences.
-- Master eBIHAR : pour les étudiants en recherche d'alternance, et pour les entreprises \
-partenaires qui accueillent des apprentis."""
+- Les Compagnons : pour les professionnels qui veulent monter en compétences."""
 
 IDENTITY = (
     "Tu écris au nom de DATUM Academy, une école de formation en Data, Big Data, Intelligence "

@@ -56,7 +56,7 @@ async def test_an_admin_creates_edits_and_deletes_a_case(client):
 
     listed = (await client.get(f"{API}/cases")).json()
     assert [c["id"] for c in listed["custom"]] == [case["id"]]
-    assert len(listed["builtin"]) == 62 and "fake" not in listed["builtin"][0]
+    assert len(listed["builtin"]) == 59 and "fake" not in listed["builtin"][0]
     assert "question" in listed["vocabulary"]["intents"]
     assert "question_hors_base" in listed["vocabulary"]["handoff_reasons"]
 

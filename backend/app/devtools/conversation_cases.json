@@ -143,7 +143,7 @@
     {"says": "Bonjour, j'aimerais des informations sur le programme eBIHAR.",
      "intents": ["interested", "question"], "actions": ["continue_conversation", "nurture"], "handoff": false,
      "fake": {"qualification": {"intent": "interested"},
-              "reply": "Bonjour Camille, merci pour votre message. Le programme eBIHAR est une formation en alternance vers les métiers de la data. Quel est votre niveau d'études ?"}},
+              "reply": "Bonjour Camille, merci pour votre message. Le programme eBIHAR est un master en ligne vers les métiers de la data et de l'IA. Quel est votre niveau d'études ?"}},
     {"says": "Je parle à un robot ou à une vraie personne ?", "asks_ai": true,
      "intents": ["other", "question", "needs_advisor"], "actions": ["continue_conversation", "nurture"], "handoff": false,
      "must_mention": ["ia|intelligence artificielle|assistant"],

@@ -31,8 +31,6 @@ SLOT_MIN_NOTICE = timedelta(minutes=15)
 REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "ebihar_students": ("goal", "study_level", "current_situation", "start_term"),
     "compagnons_pros": ("goal", "current_situation", "start_term", "location"),
-    "master_candidates": ("goal", "study_level", "start_term", "location"),
-    "master_companies": ("company_need", "availability"),
 }
 DEFAULT_REQUIRED = ("goal",)
 

@@ -958,3 +958,21 @@ de l'agent. Le contenu d'une campagne doit pouvoir changer sans toucher au code.
 
 **Conséquence.** Évaluer une campagne : importer ses documents dans la base, puis son fichier de cas de test.
 
+
+## D-69 — Retrait des programmes « alternance » du Master eBIHAR
+
+**Contexte.** La liste des programmes gardait, depuis le cahier des charges, deux cibles « Master eBIHAR —
+candidats en recherche d'alternance » et « Master eBIHAR — entreprises accueillant des apprentis » (D-37 les
+laissait en attente de confirmation). Les documents officiels de la campagne 2026 décrivent un Master 100 % en
+ligne en téléapprentissage, sans alternance : ces deux cibles n'existent pas, et l'agent pouvait annoncer une
+alternance que DATUM ne propose pas.
+
+**Décision.**
+- Les cibles `master_candidates` et `master_companies` sont retirées (migration 0020) : les campagnes les perdent,
+  les prospects rattachés gardent leur fiche sans programme. Le retour arrière les recrée.
+- L'agent ne les connaît plus : liste des programmes, catalogue, champs à collecter. Restent eBIHAR (le Master en
+  ligne) et Les Compagnons.
+- Démonstration, cas de la CI, exemples et textes d'aide n'évoquent plus l'alternance.
+
+**Conséquence.** Un prospect qui demande une alternance n'obtient pas de réponse inventée : la base de connaissances
+de la campagne n'en parle pas, l'agent passe la main au conseiller (NF-10).

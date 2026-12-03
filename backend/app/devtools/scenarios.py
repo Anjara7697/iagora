@@ -292,7 +292,7 @@ SCENARIOS: list[Scenario] = [
             Turn(
                 says="Quelles formations proposez-vous ?",
                 qualification=Qualification(intent="question", asks_catalogue=True),
-                reply="Nous proposons eBIHAR pour les étudiants, Les Compagnons pour les professionnels et le Master eBIHAR en alternance.",
+                reply="Nous proposons eBIHAR pour les étudiants et Les Compagnons pour les professionnels.",
                 expect=Expect(handoff_reason=None, reply=True, conversation="open"),
             )
         ],

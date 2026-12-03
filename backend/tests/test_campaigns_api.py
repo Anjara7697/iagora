@@ -66,10 +66,10 @@ async def test_targets_of_a_campaign_can_be_replaced(client):
     camp = (await _create(client)).json()
     r = await client.patch(
         f"/api/v1/campaigns/{camp['id']}",
-        json={"target_codes": ["compagnons_pros", "master_candidates", "compagnons_pros"]},
+        json={"target_codes": ["compagnons_pros", "ebihar_students", "compagnons_pros"]},
     )
     assert r.status_code == 200
-    assert [t["code"] for t in r.json()["targets"]] == ["compagnons_pros", "master_candidates"]
+    assert [t["code"] for t in r.json()["targets"]] == ["ebihar_students", "compagnons_pros"]
     unknown = await client.patch(f"/api/v1/campaigns/{camp['id']}", json={"target_codes": ["nope"]})
     assert unknown.status_code == 422
     kept = await client.patch(f"/api/v1/campaigns/{camp['id']}", json={"name": "Renommée"})

@@ -288,7 +288,7 @@ export function DraftPanel({
               maxLength={INSTRUCTION_MAX}
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
-              placeholder="Ex. plus court, parlez de l’alternance"
+              placeholder="Ex. plus court, parlez des certifications"
             />
           </Field>
           <div role="group" aria-label="Consignes rapides" className="flex flex-wrap gap-1.5">

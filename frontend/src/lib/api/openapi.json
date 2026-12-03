@@ -1355,7 +1355,7 @@
             "default": "",
             "description": "Offre et message clé",
             "examples": [
-              "Rentrée de janvier en alternance : frais de dossier offerts"
+              "Rentrée d'octobre : inscriptions ouvertes toute l'année"
             ],
             "maxLength": 800,
             "title": "Offer",
