@@ -1252,6 +1252,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/console/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Console Items
+         * @description Fichier des éléments écrits dans la console (D-68) : à garder hors Git, réimportable.
+         */
+        get: operations["export_console_items_api_v1_evaluations_console_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/console/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Console Items
+         * @description Ajoute les éléments d'un fichier ; ceux déjà présents à l'identique sont sautés.
+         */
+        post: operations["import_console_items_api_v1_evaluations_console_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/custom-conversations": {
         parameters: {
             query?: never;
@@ -3608,6 +3648,26 @@ export interface components {
          * @enum {string}
          */
         ConsentStatus: "unknown" | "granted" | "opted_out";
+        /**
+         * ConsolePack
+         * @description Fichier de cas de test : cas un par un, conversations, profils simulés, questions sur la base.
+         *     Chaque élément est validé comme s'il était écrit dans la console ; une sorte absente est ignorée.
+         */
+        ConsolePack: {
+            /** Cases */
+            cases?: components["schemas"]["CustomCaseIn"][];
+            /** Conversations */
+            conversations?: components["schemas"]["CustomConversationIn"][];
+            /** Kb */
+            kb?: components["schemas"]["CustomKbQuestionIn"][];
+            /** Personas */
+            personas?: components["schemas"]["CustomPersonaIn"][];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /** ConversationCreate */
         ConversationCreate: {
             /**
@@ -9213,6 +9273,65 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    export_console_items_api_v1_evaluations_console_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    import_console_items_api_v1_evaluations_console_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsolePack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

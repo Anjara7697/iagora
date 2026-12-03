@@ -20,7 +20,7 @@ from app.api.dependencies import (
     SessionFactoryDep,
     SettingsDep,
 )
-from app.devtools import custom_cases, eval_runs, evaluation
+from app.devtools import custom_cases, eval_runs
 
 
 def enabled(settings: SettingsDep) -> None:
@@ -79,7 +79,7 @@ async def list_cases(db: MongoDb) -> dict[str, Any]:
     """Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire."""
     builtin = [
         {k: v for k, v in vars(c).items() if k != "fake"} | {"custom": False}
-        for c in evaluation.load_cases()
+        for c in eval_runs.repo_items("agent")
     ]
     return {
         "builtin": builtin,
@@ -203,6 +203,23 @@ _custom_routes(
     custom_cases.CustomPersonaIn,
     "Profil",
 )
+
+
+@router.get("/console/export")
+async def export_console_items(db: MongoDb) -> dict[str, Any]:
+    """Fichier des éléments écrits dans la console (D-68) : à garder hors Git, réimportable."""
+    return await custom_cases.export_pack(db)
+
+
+@router.post("/console/import")
+async def import_console_items(
+    pack: custom_cases.ConsolePack, db: MongoDb, user: CurrentUser
+) -> dict[str, dict[str, int]]:
+    """Ajoute les éléments d'un fichier ; ceux déjà présents à l'identique sont sautés."""
+    try:
+        return await custom_cases.import_pack(db, pack, user.id)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 @router.post("/import", status_code=status.HTTP_201_CREATED)

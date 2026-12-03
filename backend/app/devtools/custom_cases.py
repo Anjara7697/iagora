@@ -351,3 +351,65 @@ async def load_kb_questions(db: Any) -> list[KbCase]:
         KbCase(d["question"], d["target"], d.get("expect"), bool(d.get("same_topic")), d["_id"])
         async for d in docs
     ]
+
+
+# --- Fichier d'import et d'export (D-68) : le contenu d'une campagne, gardé hors Git ---
+
+PACK_VERSION = 1
+# Sorte d'élément du fichier -> (collection, préfixe de l'identifiant, schéma).
+PACK_KINDS: dict[str, tuple[str, str, type[BaseModel]]] = {
+    "cases": (COLLECTION, PREFIX, CustomCaseIn),
+    "conversations": (CONVERSATIONS, f"{PREFIX}conv_", CustomConversationIn),
+    "personas": (PERSONAS, f"{PREFIX}profil_", CustomPersonaIn),
+    "kb": (KB_QUESTIONS, f"{PREFIX}kb_", CustomKbQuestionIn),
+}
+
+
+class ConsolePack(BaseModel):
+    """Fichier de cas de test : cas un par un, conversations, profils simulés, questions sur la base.
+    Chaque élément est validé comme s'il était écrit dans la console ; une sorte absente est ignorée."""
+
+    version: int = Field(PACK_VERSION, ge=1, le=PACK_VERSION)
+    cases: list[CustomCaseIn] = Field(default_factory=list, max_length=MAX_CASES)
+    conversations: list[CustomConversationIn] = Field(default_factory=list, max_length=MAX_CASES)
+    personas: list[CustomPersonaIn] = Field(default_factory=list, max_length=MAX_CASES)
+    kb: list[CustomKbQuestionIn] = Field(default_factory=list, max_length=MAX_CASES)
+
+
+def _content(doc: dict[str, Any], schema: type[BaseModel]) -> dict[str, Any]:
+    return {k: doc[k] for k in schema.model_fields if k in doc}
+
+
+async def export_pack(db: Any) -> dict[str, Any]:
+    """Tout ce qui a été écrit dans la console, sans identifiants ni auteurs : réimportable ailleurs."""
+    out: dict[str, Any] = {"version": PACK_VERSION}
+    for kind, (collection, _, schema) in PACK_KINDS.items():
+        docs = db[collection].find().sort([("created_at", 1)])
+        out[kind] = [_content(d, schema) async for d in docs]
+    return out
+
+
+async def import_pack(db: Any, pack: ConsolePack, user_id: int) -> dict[str, dict[str, int]]:
+    """Ajoute les éléments du fichier ; un élément identique à un élément déjà présent est sauté.
+    Rien n'est écrit si une sorte dépasserait la limite de la console."""
+    plan: dict[str, tuple[list[BaseModel], int]] = {}
+    for kind, (collection, _, schema) in PACK_KINDS.items():
+        existing = [_content(d, schema) async for d in db[collection].find()]
+        new: list[BaseModel] = []
+        for item in getattr(pack, kind):
+            content = item.model_dump()
+            if content not in existing:
+                existing.append(content)
+                new.append(item)
+        if len(existing) > MAX_CASES:
+            raise ValueError(
+                f"{MAX_CASES} éléments au plus par sorte : le fichier en ajouterait trop"
+            )
+        plan[kind] = (new, len(getattr(pack, kind)) - len(new))
+    counts: dict[str, dict[str, int]] = {}
+    for kind, (new, skipped) in plan.items():
+        collection, prefix, _ = PACK_KINDS[kind]
+        for item in new:
+            await create_item(db, collection, prefix, item, user_id)
+        counts[kind] = {"added": len(new), "skipped": skipped}
+    return counts
