@@ -5,6 +5,7 @@ l'état plus une entrée de journal. Aucune dépendance à une API ou à un SDK 
 """
 
 import logging
+import re
 from typing import Any
 
 from app.graph import policy, prompts
@@ -44,6 +45,37 @@ HANDOFF_MESSAGE = (
     "Je transmets votre demande à un conseiller de DATUM Academy, qui reprendra la "
     "conversation avec vous."
 )
+
+
+def handoff_message(topic: str | None) -> str:
+    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné."""
+    if not topic:
+        return HANDOFF_MESSAGE
+    return (
+        f"Pour votre question {topic}, je transmets votre demande à un conseiller de DATUM "
+        "Academy, qui reprendra la conversation avec vous."
+    )
+
+
+SUMMARY_SYSTEM = (
+    "Tu rédiges une note interne pour un conseiller commercial. Résume en 3 phrases maximum la "
+    "conversation fournie entre un prospect et l'agent : ce que le prospect cherche, ce qu'il a "
+    "déjà dit, ce qui est en attente. N'ajoute aucune information absente de la conversation. "
+    "Ne t'adresse ni au prospect ni au conseiller : écris seulement le résumé."
+)
+_NOT_A_SUMMARY = re.compile(
+    r"\b(veuillez|transmettez|pourriez-vous|pouvez-vous|je n'ai pas|aucune conversation)\b",
+    re.IGNORECASE,
+)
+
+
+def transcript(history: Any, limit: int = 12) -> str:
+    """Conversation en texte, à résumer (et non à continuer)."""
+    return "\n".join(
+        f"{'Prospect' if m.role == 'prospect' else 'Agent'} : {m.content}" for m in history[-limit:]
+    )
+
+
 NUMBER_OF_SLOTS = 3
 
 
@@ -346,6 +378,7 @@ class WorkflowNodes:
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
+                "handoff_topic": prompts.advisor_topic(reply),
                 "trace": _t(
                     "generate_response",
                     "réponse absente des extraits : transfert"
@@ -608,15 +641,18 @@ class WorkflowNodes:
             target_code=ctx.target_code,
         )
         await self.deps.gateway.save_handoff(ctx.conversation_id, sheet)
+        message = handoff_message(
+            state.get("handoff_topic") if reason == "question_hors_base" else None
+        )
         update: Update = {
             "handoff_reason": reason,
             "needs_human": True,
-            "reply_text": HANDOFF_MESSAGE,
+            "reply_text": message,
             "reply_metadata": {"mode": "handoff", "reason": reason},
             "trace": _t("human_handoff", f"transfert au conseiller : {reason}"),
         }
         try:
-            await self.deps.messenger.send(ctx, HANDOFF_MESSAGE, update["reply_metadata"])
+            await self.deps.messenger.send(ctx, message, update["reply_metadata"])
         except MessageBlockedError:
             update["reply_text"] = None
         return update
@@ -645,15 +681,18 @@ class WorkflowNodes:
         if state.get("llm_failed") or not ctx.history:
             return fallback
         try:
+            # La conversation est donnée comme un texte à résumer : en messages, le modèle
+            # répondait parfois au prospect (« Veuillez me transmettre la conversation… »).
             summary = await self.deps.llm.generate(
-                "Résume en 3 phrases maximum, pour un conseiller commercial, cette conversation "
-                "avec un prospect : ce qu'il cherche, ce qu'il a déjà dit, ce qui est en attente. "
-                "N'ajoute aucune information absente de la conversation.",
-                prompts.to_chat(ctx.history),
+                SUMMARY_SYSTEM,
+                [ChatMessage(role="user", content=f"Conversation :\n{transcript(ctx.history)}")],
             )
-            return summary.strip() or fallback
         except LLMError:
             return fallback
+        summary = summary.strip()
+        if not summary or _NOT_A_SUMMARY.search(summary):
+            return fallback
+        return summary
 
     async def handle_opt_out(self, state: SalesAgentState) -> Update:
         ctx = state["ctx"]

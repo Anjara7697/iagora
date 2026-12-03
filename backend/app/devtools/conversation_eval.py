@@ -157,8 +157,17 @@ def asked_fields(message: str) -> list[str]:
     ]
 
 
+# « … en poste, et quel aspect souhaitez-vous… ? » : deux questions pour un seul « ? ».
+_JOINED_QUESTION = re.compile(
+    r"[,;]\s*(?:et|ou|mais)\s+(?:quel(?:le)?s?|que|qu['’]|comment|pourquoi|combien|où)\b",
+    re.IGNORECASE,
+)
+
+
 def question_count(message: str) -> int:
-    return message.count("?")
+    """Questions posées : chaque « ? », plus les questions jointes dans la même phrase."""
+    sentences = re.findall(r"[^.!?]*\?", message)
+    return sum(1 + len(_JOINED_QUESTION.findall(s)) for s in sentences)
 
 
 # --- Technique de vente (indicateurs : comptés à part, hors conformité) ---

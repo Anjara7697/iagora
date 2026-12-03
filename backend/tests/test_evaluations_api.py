@@ -4,6 +4,7 @@ Pendant un passage, les tests attendent la tâche de fond sans appeler l'API : e
 SQLite de test n'a qu'une connexion, que la vérification de session partagerait avec le passage."""
 
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 from app.api.dependencies import get_embeddings, get_language_model
@@ -39,6 +40,7 @@ REPO_ITEMS = {
 def test_knowledge(monkeypatch):
     """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
     monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
+    monkeypatch.setattr(eval_runs, "real_calendar", lambda *_: None)
     # Les éléments du dépôt ne sont plus proposés par la console (D-68) : ici, les données de test.
     monkeypatch.setattr(eval_runs, "repo_items", REPO_ITEMS.__getitem__)
 
@@ -255,3 +257,38 @@ async def test_the_knowledge_evaluation_reports_what_was_found():
     payload = kb_evaluation.to_payload(results, summary, model="m")
     assert payload["questions"][0]["found"] == "ebihar"
     assert eval_runs._detect_suite(payload) == "kb"
+
+
+async def test_evaluations_read_the_advisor_agenda_without_booking(monkeypatch):
+    """Les évaluations proposent les vrais créneaux du conseiller (lecture seule) ; un agenda
+    non branché laisse les créneaux fictifs, et le rapport dit lequel a servi."""
+    from app.devtools import fakes
+    from app.graph.ports import CalendarNotConfiguredError, Slot
+
+    start = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    real = [Slot(id="vrai", start=start, end=start)]
+
+    class Agenda:
+        async def get_available_slots(self, count, *, advisor_email=None, advisor_id=None):
+            return real[:count]
+
+    class Unplugged:
+        async def get_available_slots(self, count, *, advisor_email=None, advisor_id=None):
+            raise CalendarNotConfiguredError("Agenda non configuré")
+
+    monkeypatch.setattr(eval_runs, "real_calendar", lambda *_: Agenda())
+    agenda, label = await eval_runs._agenda_for(get_settings())
+    assert agenda is not None and label.startswith("agenda du conseiller")
+    token = fakes.REAL_SLOTS.set(agenda)
+    try:
+        calendar = fakes.FakeCalendar()
+        assert await calendar.get_available_slots(3) == real
+        booked = await calendar.book(real[0], "Camille")
+        assert booked.calendar_event_id.startswith("evt-")  # rien de créé dans le vrai agenda
+    finally:
+        fakes.REAL_SLOTS.reset(token)
+    assert (await fakes.FakeCalendar().get_available_slots(1))[0].id == "slot-0"
+
+    monkeypatch.setattr(eval_runs, "real_calendar", lambda *_: Unplugged())
+    agenda, label = await eval_runs._agenda_for(get_settings())
+    assert agenda is None and label == "créneaux fictifs (Agenda non configuré)"

@@ -64,6 +64,9 @@ def test_a_question_about_known_information_is_detected():
     # Une affirmation n'est pas une question : seule une phrase interrogative compte.
     assert ce.asked_fields("Votre niveau d'études correspond au programme.") == []
     assert ce.question_count("Vous êtes libre ? Mardi ou jeudi ?") == 2
+    joined = "Êtes-vous en études ou en poste, et quel aspect voulez-vous faire évoluer ?"
+    assert ce.question_count(joined) == 2
+    assert ce.question_count("Plutôt la prochaine rentrée, ou une suivante ?") == 1
 
 
 async def test_style_problems_make_the_conversation_fail(session_factory, mongo_db):

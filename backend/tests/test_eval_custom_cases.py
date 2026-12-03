@@ -42,6 +42,7 @@ REPO_ITEMS = {
 def test_knowledge(monkeypatch):
     """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
     monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
+    monkeypatch.setattr(eval_runs, "real_calendar", lambda *_: None)
     # Les éléments du dépôt ne sont plus proposés par la console (D-68) : ici, les données de test.
     monkeypatch.setattr(eval_runs, "repo_items", REPO_ITEMS.__getitem__)
 

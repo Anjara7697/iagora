@@ -13,7 +13,7 @@ import pytest
 from app.agents.defaults import RecordingMessenger, UnconfiguredCalendar
 from app.api.dependencies import get_calendar, get_knowledge_base, get_language_model
 from app.config import get_settings
-from app.graph import policy, prompts
+from app.graph import nodes, policy, prompts
 from app.graph.builder import build_workflow
 from app.graph.ports import CalendarError, Deps, LLMConfigError, LLMUnavailableError, Passage
 from app.graph.state import Qualification
@@ -356,6 +356,44 @@ async def test_a_question_the_documents_do_not_answer_is_really_handed_off(clien
     assert conv["status"] == "handed_off" and conv["handoff"]["pending_question"] == question
     assert not any("CONSEILLER" in m["content"] for m in conv["messages"])
     assert conv["messages"][-1]["metadata"]["mode"] == "handoff"
+
+
+async def test_the_handoff_names_the_topic_and_the_advisor_gets_a_real_summary(client, env):
+    """Retour de la campagne 2026 : le message de transfert nomme le sujet de la question ; un
+    « résumé » qui répond au lieu de résumer (« Veuillez me transmettre… ») est remplacé par le
+    résumé déterministe."""
+    question = "Proposez-vous des bourses d'études ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    near = "Les bourses d'études et le coût du programme eBIHAR : 7000 euros par an."
+    env.kb.passages = [Passage(source="faq-ebihar", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses d'études. Qu'est-ce qui vous attire ?"
+        if "Extraits de la base" in system
+        else "Veuillez me transmettre le contenu de la conversation."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    conv = await conversation(client, cid)
+    sent = conv["messages"][-1]["content"]
+    assert sent.startswith("Pour votre question sur les bourses d'études, je transmets")
+    summary = conv["handoff"]["summary"]
+    assert "Veuillez" not in summary and question in summary
+    summarized = [m for s, m in env.llm.generate_calls if s == nodes.SUMMARY_SYSTEM]
+    assert summarized and summarized[0][0].role == "user"
+    assert "Prospect : " + question in summarized[0][0].content
+
+
+def test_the_handoff_topic_is_short_and_carries_no_figure_or_link():
+    marker = "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question"
+    assert prompts.advisor_topic(f"{marker} sur le CPF.") == "sur le CPF"
+    assert prompts.advisor_topic(f"{marker} sur les 3 bourses.") is None
+    assert prompts.advisor_topic(f"{marker} sur www.exemple.com.") is None
+    assert prompts.advisor_topic("Votre question sur le CPF.") is None  # sans signal
+    assert nodes.handoff_message(None) == nodes.HANDOFF_MESSAGE
 
 
 async def test_the_advisor_signal_after_a_rejected_draft_hands_off_as_out_of_base(client, env):

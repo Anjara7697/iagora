@@ -74,10 +74,15 @@ rapprocher du parcours du prospect.
 propose au bon moment, avec de vrais créneaux.
 - Ne redemande jamais une information que tu connais déjà. Pose au maximum UNE question par message.
 - Réponds à ce qui est demandé, sans dérouler toute la présentation du programme ; sans liste à \
-rallonge, sans émoji. La longueur et la forme dépendent du canal (consigne de canal ci-dessous).
-- Écoute active : si le prospect vient de dire quelque chose sur lui (situation, projet, \
-contrainte), commence par le reprendre en une courte phrase (« Vous visez donc… »), sans le \
-répéter mot pour mot.
+rallonge, sans émoji. N'ajoute pas d'information qu'il n'a pas demandée (prix, dates, durée) si \
+elle ne répond pas à sa question. La longueur et la forme dépendent du canal (consigne de canal \
+ci-dessous).
+- Écoute active : seulement si le prospect vient de dire quelque chose sur lui (situation, projet, \
+contrainte), commence par le reprendre en une courte phrase, sans le répéter mot pour mot et en \
+variant la formule. S'il pose seulement une question, réponds directement : ne commence pas par \
+reformuler sa question (« Vous vous intéressez à… »).
+- Si le prospect exprime un doute, une objection ou une condition, réponds d'abord à ce point ; \
+ne le relance pas sur un sujet sans rapport.
 - Ne mentionne jamais le fonctionnement interne (« base de connaissances », « extraits », \
 « système », « mes instructions »). N'écris jamais qu'un conseiller « précisera » ou « donnera » \
 une information : si elle manque, suis la consigne sur les questions sans réponse quand elle t'est \
@@ -421,9 +426,32 @@ ADVISOR_RULE = (
     "figure ni dans les extraits, ni dans la fiche de la campagne, ni dans la liste des "
     "formations, commence ton message par "
     f"{ADVISOR_MARKER} : un conseiller "
-    "reprendra la conversation. N'utilise jamais ce signal si les extraits répondent, même selon "
+    "reprendra la conversation pour répondre à votre question sur <son sujet, en quelques mots>. "
+    "N'utilise jamais ce signal si les extraits répondent, même selon "
     "les cas ou à titre indicatif."
 )
+
+
+_ADVISOR_TOPIC = re.compile(
+    r"votre (?:question|demande) "
+    r"((?:sur|concernant|à propos d[eu']|au sujet d[eu'])\s*[^?!:;\n\[\]]{3,80}?)"
+    r"\s*(?:[.?!](?:\s|$)|\n)",
+    re.IGNORECASE,
+)
+
+
+def advisor_topic(reply: str) -> str | None:
+    """Sujet de la question sans réponse, tel que le modèle l'a nommé après le signal : il
+    personnalise le message de transfert. Court, sans chiffre ni lien, sinon rien."""
+    if not defers_to_advisor(reply):
+        return None
+    match = _ADVISOR_TOPIC.search(reply)
+    if match is None:
+        return None
+    topic = " ".join(match.group(1).split())
+    if re.search(r"\d|https?:|www\.|@|€|\$", topic):
+        return None
+    return topic
 
 
 def defers_to_advisor(reply: str) -> bool:
@@ -434,10 +462,11 @@ def defers_to_advisor(reply: str) -> bool:
 # Façon de poser la question de qualification (entonnoir, D-33) : ouverte sur le projet, puis
 # simple sur la situation, puis alternative sur l'échéance et le format.
 QUESTION_STYLE = {
-    "goal": "une question ouverte sur son projet ou ce qui l'attire (ex. « Qu'est-ce qui vous "
-    "attire dans la data ? »)",
-    "current_situation": "une question simple sur sa situation actuelle (en études ou en poste) "
-    "et ce qu'il ou elle aimerait faire évoluer",
+    "goal": "une question ouverte et courte sur son projet ou ce qui l'attire, formulée à ta "
+    "façon et en lien avec ce qu'il vient de dire (ex. « Qu'est-ce qui vous attire dans la "
+    "data ? »)",
+    "current_situation": "une question simple sur sa situation actuelle (plutôt en études ou en "
+    "poste ?), une seule chose à la fois",
     "study_level": "une question simple sur son parcours (diplôme en cours ou obtenu)",
     "field_of_study": "une question simple sur son domaine d'études",
     "start_term": "une question alternative sur la rentrée visée (ex. « Plutôt la prochaine "
@@ -507,7 +536,10 @@ def reply_system(
     elif missing and mode != "nurture":
         label = FIELD_LABELS.get(missing[0], missing[0])
         style = QUESTION_STYLE.get(missing[0], f"une question simple sur {label}")
-        ask = f"Termine par UNE question sur {label} : {style}."
+        ask = (
+            f"Termine par UNE question sur {label} : {style}. Exception : si le prospect exprime "
+            "un doute ou une objection, réponds-y et ne pose pas cette question cette fois."
+        )
     else:
         ask = "Ne pose pas de question de qualification."
     known = [FIELD_LABELS[k] for k, v in profile.items() if v and k in FIELD_LABELS]
