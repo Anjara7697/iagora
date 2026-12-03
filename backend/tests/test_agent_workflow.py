@@ -396,6 +396,65 @@ def test_the_handoff_topic_is_short_and_carries_no_figure_or_link():
     assert nodes.handoff_message(None) == nodes.HANDOFF_MESSAGE
 
 
+async def test_the_answered_part_goes_before_the_handoff(client, env):
+    """D-71 : le modèle répond aux examens et transfère le reste : la réponse sourcée part devant
+    le message de transfert ; la question de relance et le hors-sujet ne partent pas."""
+    question = "Je vis au Maroc : comment se passent les examens, et avez-vous des bourses ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    source = "Les examens se passent en ligne sur Moodle, surveillés par ProctorExam."
+    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses.\n\nLes examens se passent en ligne sur Moodle, surveillés par "
+        "ProctorExam. Le programme vise le métier de data scientist.\n\nPlutôt quelle rentrée ?"
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    sent = (await conversation(client, cid))["messages"][-1]["content"]
+    assert sent.startswith("Les examens se passent en ligne sur Moodle, surveillés par")
+    assert "Pour votre question sur les bourses, je transmets" in sent
+    assert "data scientist" not in sent and "?" not in sent
+
+
+async def test_the_reply_drops_a_copied_ai_notice_and_a_second_greeting(client, env):
+    """D-71 : la mention IA est ajoutée par l'application ; en pleine conversation, pas de
+    « Bonjour Camille » en tête."""
+    question = "Les cours sont-ils en ligne ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    source = "Les cours du Master eBIHAR sont entièrement en ligne."
+    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "Bonjour Camille,\n\nLes cours du Master eBIHAR sont entièrement en ligne.\n\n"
+        "*Je suis une intelligence artificielle. Un conseiller relit nos échanges.*"
+    )
+    await run(client, cid)
+    sent = (await conversation(client, cid))["messages"][-1]["content"]
+    assert sent.startswith("Les cours du Master eBIHAR sont entièrement en ligne.")
+    assert "Je suis une intelligence artificielle" not in sent
+    assert "Bonjour" not in sent
+
+
+def test_a_reply_citing_its_sources_is_a_handoff_in_words():
+    assert policy.defers_to_advisor_in_words(
+        "Les extraits à notre disposition ne mentionnent pas Erasmus Mundus."
+    )
+    assert policy.defers_to_advisor_in_words(
+        "Les informations transmises dans les documents officiels ne précisent pas ce point."
+    )
+    assert not policy.defers_to_advisor_in_words("Les documents à fournir sont listés en ligne.")
+    frank = "Oui, je suis une intelligence artificielle ; un conseiller relit nos échanges."
+    assert policy.strip_ai_notice(frank) == frank
+    assert policy.strip_greeting("Bonjour") == "Bonjour"
+
+
 async def test_the_advisor_signal_after_a_rejected_draft_hands_off_as_out_of_base(client, env):
     pid, mid, cid = await lead(client, "Ma formation est-elle finançable par le CPF ?")
     near = "La formation eBIHAR se déroule en alternance."
