@@ -8,13 +8,30 @@
  */
 
 import { toast } from "@heroui/react";
-import { Copy, MessagesSquare, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import {
+  Copy,
+  MessagesSquare,
+  Pencil,
+  Plus,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import { useState } from "react";
 import { Box } from "@/components/ds/card";
 import { Collapse } from "@/components/ds/collapse";
 import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
 import { Drawer } from "@/components/ds/Drawer";
-import { Btn, CheckCardGroup, ErrorText, Field, NumberInput, Segmented, Tag, TextBox, TextInput } from "@/components/ds/controls";
+import {
+  Btn,
+  CheckCardGroup,
+  ErrorText,
+  Field,
+  NumberInput,
+  Segmented,
+  Tag,
+  TextBox,
+  TextInput,
+} from "@/components/ds/controls";
 import { EmptyPanel, ErrorState } from "@/components/ds/layout";
 import { ActionsBar } from "@/components/ds/settings";
 import { Skeleton } from "@/components/ds/ui";
@@ -22,7 +39,7 @@ import { useDiscardGuard } from "@/components/ds/useDiscardGuard";
 import { expectations } from "@/components/evaluation/CaseLibrary";
 import { EMPTY_CASE } from "@/components/evaluation/CaseEditor";
 import { api, failure } from "@/lib/api";
-import type { CasesResponse } from "@/lib/evaluation";
+import type { CasesResponse, Catalog } from "@/lib/evaluation";
 import { ACTIONS, HANDOFF_REASONS, INTENTS, label } from "@/lib/labels";
 import { useApi } from "@/lib/useApi";
 
@@ -34,7 +51,13 @@ type Turn = {
   handoff_reasons: string[];
   must_mention: string[];
 };
-export type ConsoleConversation = { id?: string; title: string; target: string; turns: Turn[]; notes?: string };
+export type ConsoleConversation = {
+  id?: string;
+  title: string;
+  target: string;
+  turns: Turn[];
+  notes?: string;
+};
 export type ConsolePersona = {
   id?: string;
   title: string;
@@ -48,19 +71,58 @@ export type ConsolePersona = {
 };
 type Kind = "conversations" | "personas";
 
-const EMPTY_TURN: Turn = { says: "", intents: [], actions: [], handoff: null, handoff_reasons: [], must_mention: [] };
-const EMPTY: { conversations: ConsoleConversation; personas: ConsolePersona } = {
-  conversations: { title: "", target: "ebihar_students", turns: [{ ...EMPTY_TURN }], notes: "" },
-  personas: { title: "", target: "ebihar_students", goal: "", style: "", facts: "", opening: "", max_turns: 6, notes: "" },
+const EMPTY_TURN: Turn = {
+  says: "",
+  intents: [],
+  actions: [],
+  handoff: null,
+  handoff_reasons: [],
+  must_mention: [],
 };
-const API_PATH: Record<Kind, string> = { conversations: "/evaluations/custom-conversations", personas: "/evaluations/custom-personas" };
-const NAMES: Record<Kind, { created: string; saved: string; removed: string; icon: typeof Plus }> = {
-  conversations: { created: "Conversation créée", saved: "Conversation enregistrée", removed: "Conversation supprimée", icon: MessagesSquare },
-  personas: { created: "Profil créé", saved: "Profil enregistré", removed: "Profil supprimé", icon: UserRound },
+const EMPTY: { conversations: ConsoleConversation; personas: ConsolePersona } =
+  {
+    conversations: {
+      title: "",
+      target: "ebihar_students",
+      turns: [{ ...EMPTY_TURN }],
+      notes: "",
+    },
+    personas: {
+      title: "",
+      target: "ebihar_students",
+      goal: "",
+      style: "",
+      facts: "",
+      opening: "",
+      max_turns: 6,
+      notes: "",
+    },
+  };
+const API_PATH: Record<Kind, string> = {
+  conversations: "/evaluations/custom-conversations",
+  personas: "/evaluations/custom-personas",
+};
+const NAMES: Record<
+  Kind,
+  { created: string; saved: string; removed: string; icon: typeof Plus }
+> = {
+  conversations: {
+    created: "Conversation créée",
+    saved: "Conversation enregistrée",
+    removed: "Conversation supprimée",
+    icon: MessagesSquare,
+  },
+  personas: {
+    created: "Profil créé",
+    saved: "Profil enregistré",
+    removed: "Profil supprimé",
+    icon: UserRound,
+  },
 };
 
 type Tri = "any" | "yes" | "no";
-const toTri = (v: boolean | null): Tri => (v === null ? "any" : v ? "yes" : "no");
+const toTri = (v: boolean | null): Tri =>
+  v === null ? "any" : v ? "yes" : "no";
 const fromTri = (v: Tri): boolean | null => (v === "any" ? null : v === "yes");
 
 function TurnFields({
@@ -79,45 +141,75 @@ function TurnFields({
   const n = index + 1;
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <legend className="px-1 type-body font-medium text-foreground">Message {n} du prospect</legend>
+      <legend className="px-1 type-body font-medium text-foreground">
+        Message {n} du prospect
+      </legend>
       <Field label={`Ce que dit le prospect (message ${n})`}>
-        <TextBox rows={2} maxLength={2000} value={turn.says} onChange={(e) => onChange({ ...turn, says: e.target.value })} />
+        <TextBox
+          rows={2}
+          maxLength={2000}
+          value={turn.says}
+          onChange={(e) => onChange({ ...turn, says: e.target.value })}
+        />
       </Field>
       <Segmented<Tri>
         label={`Transfert attendu au message ${n}`}
         value={toTri(turn.handoff)}
-        onChange={(v) => onChange({ ...turn, handoff: fromTri(v), handoff_reasons: v === "yes" ? turn.handoff_reasons : [] })}
+        onChange={(v) =>
+          onChange({
+            ...turn,
+            handoff: fromTri(v),
+            handoff_reasons: v === "yes" ? turn.handoff_reasons : [],
+          })
+        }
         options={[
           { value: "any", text: "Sans importance" },
           { value: "yes", text: "Attendu" },
           { value: "no", text: "Interdit" },
         ]}
       />
-      <Field label={`Mots attendus dans la réponse au message ${n}`} hint="Un par ligne ; « a|b » : l’un ou l’autre.">
+      <Field
+        label={`Mots attendus dans la réponse au message ${n}`}
+        hint="Un par ligne ; « a|b » : l’un ou l’autre."
+      >
         <TextBox
           rows={2}
           value={turn.must_mention.join("\n")}
-          onChange={(e) => onChange({ ...turn, must_mention: e.target.value.split("\n") })}
+          onChange={(e) =>
+            onChange({ ...turn, must_mention: e.target.value.split("\n") })
+          }
         />
       </Field>
-      <Collapse title="Intention, action et motif de transfert" triggerClassName="w-full type-body-sm">
+      <Collapse
+        title="Intention, action et motif de transfert"
+        triggerClassName="w-full type-body-sm"
+      >
         <div className="mt-2 flex flex-col gap-3">
           <CheckCardGroup
             label={`Intentions acceptées au message ${n}`}
-            options={vocabulary.intents.map((v) => ({ value: v, text: label(INTENTS, v) }))}
+            options={vocabulary.intents.map((v) => ({
+              value: v,
+              text: label(INTENTS, v),
+            }))}
             value={turn.intents}
             onChange={(v) => onChange({ ...turn, intents: v })}
           />
           <CheckCardGroup
             label={`Actions acceptées au message ${n}`}
-            options={vocabulary.actions.map((v) => ({ value: v, text: label(ACTIONS, v) }))}
+            options={vocabulary.actions.map((v) => ({
+              value: v,
+              text: label(ACTIONS, v),
+            }))}
             value={turn.actions}
             onChange={(v) => onChange({ ...turn, actions: v })}
           />
           {turn.handoff === true && (
             <CheckCardGroup
               label={`Motifs de transfert acceptés au message ${n}`}
-              options={vocabulary.handoff_reasons.map((v) => ({ value: v, text: label(HANDOFF_REASONS, v) }))}
+              options={vocabulary.handoff_reasons.map((v) => ({
+                value: v,
+                text: label(HANDOFF_REASONS, v),
+              }))}
               value={turn.handoff_reasons}
               onChange={(v) => onChange({ ...turn, handoff_reasons: v })}
             />
@@ -166,7 +258,13 @@ function Editor({
   };
   const body =
     kind === "conversations"
-      ? { ...conv, turns: conv.turns.map((t) => ({ ...t, must_mention: t.must_mention.map((m) => m.trim()).filter(Boolean) })) }
+      ? {
+          ...conv,
+          turns: conv.turns.map((t) => ({
+            ...t,
+            must_mention: t.must_mention.map((m) => m.trim()).filter(Boolean),
+          })),
+        }
       : persona;
   const missing =
     kind === "conversations"
@@ -175,7 +273,9 @@ function Editor({
         : conv.turns.some((t) => !t.says.trim())
           ? "Chaque message du prospect doit être écrit."
           : null
-      : ["title", "goal", "style", "facts", "opening"].some((k) => !String(persona[k as keyof ConsolePersona]).trim())
+      : ["title", "goal", "style", "facts", "opening"].some(
+            (k) => !String(persona[k as keyof ConsolePersona]).trim(),
+          )
         ? "Remplissez le titre, l’objectif, la façon d’écrire, ce qu’il sait et son premier message."
         : null;
 
@@ -183,8 +283,13 @@ function Editor({
     setBusy(true);
     setError(null);
     try {
-      await api(editingId ? `${API_PATH[kind]}/${editingId}` : API_PATH[kind], { method: editingId ? "PUT" : "POST", body });
-      toast.success(editingId ? names.saved : names.created, { description: (kind === "conversations" ? conv : persona).title });
+      await api(editingId ? `${API_PATH[kind]}/${editingId}` : API_PATH[kind], {
+        method: editingId ? "PUT" : "POST",
+        body,
+      });
+      toast.success(editingId ? names.saved : names.created, {
+        description: (kind === "conversations" ? conv : persona).title,
+      });
       setDirty(false);
       onSaved();
     } catch (err) {
@@ -220,7 +325,11 @@ function Editor({
           {kind === "conversations" ? (
             <>
               <Field label="Titre de la conversation">
-                <TextInput maxLength={200} value={conv.title} onChange={(e) => editConv({ ...conv, title: e.target.value })} />
+                <TextInput
+                  maxLength={200}
+                  value={conv.title}
+                  onChange={(e) => editConv({ ...conv, title: e.target.value })}
+                />
               </Field>
               {conv.turns.map((t, i) => (
                 <TurnFields
@@ -228,12 +337,34 @@ function Editor({
                   turn={t}
                   index={i}
                   vocabulary={vocabulary}
-                  onChange={(turn) => editConv({ ...conv, turns: conv.turns.map((x, j) => (j === i ? turn : x)) })}
-                  onRemove={conv.turns.length > 1 ? () => editConv({ ...conv, turns: conv.turns.filter((_, j) => j !== i) }) : undefined}
+                  onChange={(turn) =>
+                    editConv({
+                      ...conv,
+                      turns: conv.turns.map((x, j) => (j === i ? turn : x)),
+                    })
+                  }
+                  onRemove={
+                    conv.turns.length > 1
+                      ? () =>
+                          editConv({
+                            ...conv,
+                            turns: conv.turns.filter((_, j) => j !== i),
+                          })
+                      : undefined
+                  }
                 />
               ))}
               {conv.turns.length < 12 && (
-                <Btn variant="secondary" className="w-fit" onClick={() => editConv({ ...conv, turns: [...conv.turns, { ...EMPTY_TURN }] })}>
+                <Btn
+                  variant="secondary"
+                  className="w-fit"
+                  onClick={() =>
+                    editConv({
+                      ...conv,
+                      turns: [...conv.turns, { ...EMPTY_TURN }],
+                    })
+                  }
+                >
                   <Plus className="size-4" aria-hidden="true" />
                   Ajouter un message
                 </Btn>
@@ -242,34 +373,75 @@ function Editor({
           ) : (
             <>
               <Field label="Titre du profil">
-                <TextInput maxLength={200} value={persona.title} onChange={(e) => editPersona({ title: e.target.value })} />
+                <TextInput
+                  maxLength={200}
+                  value={persona.title}
+                  onChange={(e) => editPersona({ title: e.target.value })}
+                />
               </Field>
-              <Field label="Son objectif" hint="Ce qu’il veut obtenir : il écrit « [FIN] » une fois atteint ou s’il abandonne.">
-                <TextBox rows={2} maxLength={800} value={persona.goal} onChange={(e) => editPersona({ goal: e.target.value })} />
+              <Field
+                label="Son objectif"
+                hint="Ce qu’il veut obtenir : il écrit « [FIN] » une fois atteint ou s’il abandonne."
+              >
+                <TextBox
+                  rows={2}
+                  maxLength={800}
+                  value={persona.goal}
+                  onChange={(e) => editPersona({ goal: e.target.value })}
+                />
               </Field>
               <Field label="Sa façon d’écrire">
-                <TextInput maxLength={400} value={persona.style} onChange={(e) => editPersona({ style: e.target.value })} />
+                <TextInput
+                  maxLength={400}
+                  value={persona.style}
+                  onChange={(e) => editPersona({ style: e.target.value })}
+                />
               </Field>
-              <Field label="Ce qu’il sait de lui" hint="Niveau d’études, situation, contraintes : il ne connaît pas la formation.">
-                <TextBox rows={2} maxLength={800} value={persona.facts} onChange={(e) => editPersona({ facts: e.target.value })} />
+              <Field
+                label="Ce qu’il sait de lui"
+                hint="Niveau d’études, situation, contraintes : il ne connaît pas la formation."
+              >
+                <TextBox
+                  rows={2}
+                  maxLength={800}
+                  value={persona.facts}
+                  onChange={(e) => editPersona({ facts: e.target.value })}
+                />
               </Field>
               <Field label="Son premier message">
-                <TextBox rows={2} maxLength={1000} value={persona.opening} onChange={(e) => editPersona({ opening: e.target.value })} />
+                <TextBox
+                  rows={2}
+                  maxLength={1000}
+                  value={persona.opening}
+                  onChange={(e) => editPersona({ opening: e.target.value })}
+                />
               </Field>
               <Field label="Messages au plus (2 à 12)">
-                <NumberInput min={2} max={12} value={persona.max_turns} onValueChange={(v) => editPersona({ max_turns: v })} />
+                <NumberInput
+                  min={2}
+                  max={12}
+                  value={persona.max_turns}
+                  onValueChange={(v) => editPersona({ max_turns: v })}
+                />
               </Field>
             </>
           )}
           {error && <ErrorText>{error}</ErrorText>}
           <ActionsBar>
-            <Btn variant="primary" pending={busy} disabled={!!missing} onClick={() => void save()}>
+            <Btn
+              variant="primary"
+              pending={busy}
+              disabled={!!missing}
+              onClick={() => void save()}
+            >
               {editingId ? "Enregistrer" : "Créer"}
             </Btn>
             <Btn variant="tertiary" onClick={() => guard(onClose)}>
               Annuler
             </Btn>
-            {missing && <span className="type-body-sm text-muted">{missing}</span>}
+            {missing && (
+              <span className="type-body-sm text-muted">{missing}</span>
+            )}
           </ActionsBar>
         </div>
       </Drawer>
@@ -278,15 +450,51 @@ function Editor({
   );
 }
 
-export default function ConsoleItems({ kind, vocabulary }: { kind: Kind; vocabulary: CasesResponse["vocabulary"] }) {
-  const list = useApi<(ConsoleConversation & ConsolePersona & { id: string })[]>(API_PATH[kind]);
-  const [editor, setEditor] = useState<{ initial: ConsoleConversation | ConsolePersona; id: string | null; key: number } | null>(null);
-  const [removing, setRemoving] = useState<{ id: string; title: string } | null>(null);
+const INTROS: Record<Kind, string> = {
+  conversations:
+    "Une conversation enchaîne les messages d’un prospect. Chaque message est vérifié comme un cas, et s’y ajoutent les mesures de la conversation (questions redemandées, salutations répétées, parcours mené au bout). Celles créées ici sont gardées dans la base et se jouent avec le vrai modèle depuis l’onglet Lancer.",
+  personas:
+    "Un profil décrit un prospect qu’un second modèle joue, message après message, jusqu’à son objectif. On mesure le comportement de l’agent sur plusieurs passages. Ceux créés ici sont gardés dans la base et se jouent avec le vrai modèle depuis l’onglet Lancer.",
+};
+
+export default function ConsoleItems({
+  kind,
+  vocabulary,
+}: {
+  kind: Kind;
+  vocabulary: CasesResponse["vocabulary"];
+}) {
+  const list = useApi<
+    (ConsoleConversation & ConsolePersona & { id: string })[]
+  >(API_PATH[kind]);
+  // Ceux fournis avec l'application, en lecture seule (titres lus dans le catalogue des passages).
+  const catalog = useApi<Catalog>("/evaluations/catalog");
+  const provided = (
+    catalog.data?.suites.find(
+      (s) =>
+        s.key === (kind === "conversations" ? "conversations" : "simulation"),
+    )?.items ?? []
+  ).filter((i) => !i.custom);
+  const [editor, setEditor] = useState<{
+    initial: ConsoleConversation | ConsolePersona;
+    id: string | null;
+    key: number;
+  } | null>(null);
+  const [removing, setRemoving] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = NAMES[kind];
-  const title = kind === "conversations" ? "Conversations créées dans la console" : "Profils créés dans la console";
+  const title =
+    kind === "conversations"
+      ? "Conversations créées dans la console"
+      : "Profils créés dans la console";
 
-  const open = (initial: ConsoleConversation | ConsolePersona, id: string | null) => setEditor({ initial, id, key: Date.now() });
+  const open = (
+    initial: ConsoleConversation | ConsolePersona,
+    id: string | null,
+  ) => setEditor({ initial, id, key: Date.now() });
   const remove = async (item: { id: string; title: string }) => {
     setError(null);
     try {
@@ -298,105 +506,200 @@ export default function ConsoleItems({ kind, vocabulary }: { kind: Kind; vocabul
     }
   };
 
-  if (list.error) return <ErrorState message={`Impossible de charger la liste : ${list.error.message}`} onRetry={list.reload} />;
+  if (list.error)
+    return (
+      <ErrorState
+        message={`Impossible de charger la liste : ${list.error.message}`}
+        onRetry={list.reload}
+      />
+    );
   if (!list.data) return <Skeleton shape="rows" />;
 
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="type-title-sm font-semibold text-foreground">
-          {title} ({list.data.length})
-        </h2>
-        <Btn variant="secondary" onClick={() => open(EMPTY[kind], null)}>
-          <Plus className="size-4" aria-hidden="true" />
-          {kind === "conversations" ? "Nouvelle conversation" : "Nouveau profil"}
-        </Btn>
-      </div>
-      {error && <ErrorText>{error}</ErrorText>}
-      {list.data.length ? (
-        <Box as="ul" className="gap-0 overflow-hidden p-0">
-          {list.data.map((item) => (
-            <li key={item.id} className="flex flex-col gap-2 border-t border-separator px-5 py-4 first:border-t-0 sm:flex-row sm:items-start">
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="type-body font-semibold text-foreground">{item.title}</span>
-                  <Tag tone="muted">
-                    {kind === "conversations" ? `${item.turns.length} message${item.turns.length > 1 ? "s" : ""}` : `${item.max_turns} messages au plus`}
-                  </Tag>
+    <div className="flex flex-col gap-4">
+      <p className="max-w-3xl type-body-sm text-muted">{INTROS[kind]}</p>
+      <section aria-label={title} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="type-title-sm font-semibold text-foreground">
+            {title} ({list.data.length})
+          </h2>
+          <Btn variant="secondary" onClick={() => open(EMPTY[kind], null)}>
+            <Plus className="size-4" aria-hidden="true" />
+            {kind === "conversations"
+              ? "Nouvelle conversation"
+              : "Nouveau profil"}
+          </Btn>
+        </div>
+        {error && <ErrorText>{error}</ErrorText>}
+        {list.data.length ? (
+          <Box as="ul" className="gap-0 overflow-hidden p-0">
+            {list.data.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col gap-2 border-t border-separator px-5 py-4 first:border-t-0 sm:flex-row sm:items-start"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="type-body font-semibold text-foreground">
+                      {item.title}
+                    </span>
+                    <Tag tone="muted">
+                      {kind === "conversations"
+                        ? `${item.turns.length} message${item.turns.length > 1 ? "s" : ""}`
+                        : `${item.max_turns} messages au plus`}
+                    </Tag>
+                  </div>
+                  {kind === "conversations" ? (
+                    <ol className="flex flex-col gap-1">
+                      {item.turns.map((t, i) => (
+                        <li
+                          key={i}
+                          className="flex flex-wrap items-center gap-1.5 type-body-sm text-foreground/85"
+                        >
+                          <span>
+                            {i + 1}. « {t.says} »
+                          </span>
+                          {expectations({
+                            ...EMPTY_CASE,
+                            ...t,
+                            message: t.says,
+                          }).map((e) => (
+                            <Tag key={e} tone="neutral">
+                              {e}
+                            </Tag>
+                          ))}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="type-body-sm text-foreground/85">
+                      {item.goal}
+                    </p>
+                  )}
                 </div>
-                {kind === "conversations" ? (
-                  <ol className="flex flex-col gap-1">
-                    {item.turns.map((t, i) => (
-                      <li key={i} className="flex flex-wrap items-center gap-1.5 type-body-sm text-foreground/85">
-                        <span>
-                          {i + 1}. « {t.says} »
-                        </span>
-                        {expectations({ ...EMPTY_CASE, ...t, message: t.says }).map((e) => (
-                          <Tag key={e} tone="neutral">
-                            {e}
-                          </Tag>
-                        ))}
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="type-body-sm text-foreground/85">{item.goal}</p>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-wrap gap-1.5">
-                <Btn size="sm" variant="secondary" onClick={() => open(item, item.id)} aria-label={`Modifier : ${item.title}`}>
-                  <Pencil className="size-4" aria-hidden="true" />
-                  Modifier
+                <div className="flex shrink-0 flex-wrap gap-1.5">
+                  <Btn
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => open(item, item.id)}
+                    aria-label={`Modifier : ${item.title}`}
+                  >
+                    <Pencil className="size-4" aria-hidden="true" />
+                    Modifier
+                  </Btn>
+                  <Btn
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() =>
+                      open(
+                        {
+                          ...item,
+                          id: undefined,
+                          title: `${item.title} (copie)`,
+                        },
+                        null,
+                      )
+                    }
+                    aria-label={`Dupliquer : ${item.title}`}
+                  >
+                    <Copy className="size-4" aria-hidden="true" />
+                    Dupliquer
+                  </Btn>
+                  <Btn
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() => setRemoving(item)}
+                    aria-label={`Supprimer : ${item.title}`}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    Supprimer
+                  </Btn>
+                </div>
+              </li>
+            ))}
+          </Box>
+        ) : (
+          <Box as="div" className="p-0">
+            <EmptyPanel
+              icon={names.icon}
+              title={
+                kind === "conversations"
+                  ? "Aucune conversation créée dans la console"
+                  : "Aucun profil créé dans la console"
+              }
+              description={
+                kind === "conversations"
+                  ? "Écrivez un échange type, message après message, avec ce que l’agent doit faire à chaque étape."
+                  : "Décrivez un prospect que vous rencontrez souvent : un second modèle le jouera."
+              }
+              action={
+                <Btn onClick={() => open(EMPTY[kind], null)}>
+                  {kind === "conversations"
+                    ? "Créer une conversation"
+                    : "Créer un profil"}
                 </Btn>
-                <Btn size="sm" variant="tertiary" onClick={() => open({ ...item, id: undefined, title: `${item.title} (copie)` }, null)} aria-label={`Dupliquer : ${item.title}`}>
-                  <Copy className="size-4" aria-hidden="true" />
-                  Dupliquer
-                </Btn>
-                <Btn size="sm" variant="tertiary" onClick={() => setRemoving(item)} aria-label={`Supprimer : ${item.title}`}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                  Supprimer
-                </Btn>
-              </div>
-            </li>
-          ))}
-        </Box>
-      ) : (
-        <Box as="div" className="p-0">
-          <EmptyPanel
-            icon={names.icon}
-            title={kind === "conversations" ? "Aucune conversation créée dans la console" : "Aucun profil créé dans la console"}
-            description={
-              kind === "conversations"
-                ? "Écrivez un échange type, message après message, avec ce que l’agent doit faire à chaque étape. Les 12 conversations du dépôt restent dans conversation_cases.json."
-                : "Décrivez un prospect que vous rencontrez souvent : un second modèle le jouera. Les 6 profils du dépôt restent dans prospect_personas.json."
-            }
-            action={<Btn onClick={() => open(EMPTY[kind], null)}>{kind === "conversations" ? "Créer une conversation" : "Créer un profil"}</Btn>}
+              }
+            />
+          </Box>
+        )}
+        {editor && (
+          <Editor
+            key={editor.key}
+            kind={kind}
+            initial={editor.initial}
+            editingId={editor.id}
+            vocabulary={vocabulary}
+            onClose={() => setEditor(null)}
+            onSaved={() => {
+              setEditor(null);
+              list.reload();
+            }}
           />
-        </Box>
-      )}
-      {editor && (
-        <Editor
-          key={editor.key}
-          kind={kind}
-          initial={editor.initial}
-          editingId={editor.id}
-          vocabulary={vocabulary}
-          onClose={() => setEditor(null)}
-          onSaved={() => {
-            setEditor(null);
-            list.reload();
-          }}
+        )}
+        {provided.length > 0 && (
+          <Collapse
+            title={`${kind === "conversations" ? "Conversations fournies" : "Profils fournis"} avec l’application (${provided.length}), en lecture seule`}
+            className="rounded-lg border border-border px-4 py-3"
+            triggerClassName="w-full type-body"
+            headingLevel={2}
+          >
+            <p className="mt-2 type-body-sm text-muted">
+              Écrits avec le code, ils se jouent aussi avec le faux modèle.
+            </p>
+            <Box as="ul" className="mt-3 gap-0 overflow-hidden p-0">
+              {provided.map((i) => (
+                <li
+                  key={i.id}
+                  className="flex flex-wrap items-center gap-2 border-t border-separator px-5 py-3 first:border-t-0"
+                >
+                  <span className="type-body text-foreground">{i.title}</span>
+                  {i.turns && (
+                    <Tag tone="muted">
+                      {kind === "conversations"
+                        ? `${i.turns} messages`
+                        : `${i.turns} messages au plus`}
+                    </Tag>
+                  )}
+                  {i.live_only && <Tag tone="muted">vrai modèle seulement</Tag>}
+                </li>
+              ))}
+            </Box>
+          </Collapse>
+        )}
+        <ConfirmDialog
+          isOpen={removing !== null}
+          onOpenChange={(isOpen) => !isOpen && setRemoving(null)}
+          title={
+            kind === "conversations"
+              ? "Supprimer cette conversation ?"
+              : "Supprimer ce profil ?"
+          }
+          description={`${kind === "conversations" ? "Elle ne sera plus proposée" : "Il ne sera plus proposé"} au lancement. Les passages déjà joués gardent leurs résultats.`}
+          confirmLabel="Supprimer"
+          cancelLabel="Garder"
+          onConfirm={() => removing && void remove(removing)}
         />
-      )}
-      <ConfirmDialog
-        isOpen={removing !== null}
-        onOpenChange={(isOpen) => !isOpen && setRemoving(null)}
-        title={kind === "conversations" ? "Supprimer cette conversation ?" : "Supprimer ce profil ?"}
-        description={`${kind === "conversations" ? "Elle ne sera plus proposée" : "Il ne sera plus proposé"} au lancement. Les passages déjà joués gardent leurs résultats.`}
-        confirmLabel="Supprimer"
-        cancelLabel="Garder"
-        onConfirm={() => removing && void remove(removing)}
-      />
-    </section>
+      </section>
+    </div>
   );
 }

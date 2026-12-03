@@ -120,13 +120,13 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   };
 
   return (
-    <Box as="section" aria-label="Lancer une évaluation" className="max-w-3xl gap-5 p-5">
+    <Box as="section" aria-label="Lancer une évaluation" className="gap-5 p-5">
       <div className="flex flex-col gap-2">
         <Segmented<Suite>
           label="Suite à jouer"
           value={suite}
           onChange={changeSuite}
-          options={(["conversations", "simulation", "agent", "kb"] as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
+          options={(Object.keys(SUITES) as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
         />
         <p className="type-body-sm text-muted">{SUITE_HINTS[suite]}</p>
       </div>

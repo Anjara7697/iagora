@@ -1,13 +1,14 @@
 "use client";
 
 import { ChartLine } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Field, SelectBox } from "@/components/ds/controls";
 import { EmptyPanel } from "@/components/ds/layout";
 import { DataTable, Table } from "@/components/ds/table";
 import { SUITES, formatNumber, formatRunDate, indicatorOf, runHref, type EvalRun, type EvaluationView, type Suite } from "@/lib/evaluation";
 
-const W = 720;
+/** Largeur de départ ; le graphique prend ensuite la largeur réelle de l’écran, sans agrandir ses textes. */
+const START_W = 720;
 const H = 260;
 const PAD = { top: 16, right: 24, bottom: 36, left: 48 };
 
@@ -32,6 +33,15 @@ function ticks(max: number, rate: boolean): number[] {
  */
 function LineChart({ points, rate, label }: { points: Point[]; rate: boolean; label: string }) {
   const [active, setActive] = useState<number | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(START_W);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setW(Math.max(320, Math.round(entry.contentRect.width))));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const values = points.map((p) => p.value);
   const scale = ticks(Math.max(...values, rate ? 1 : 0), rate);
   const top = scale[scale.length - 1] || 1;
@@ -43,7 +53,7 @@ function LineChart({ points, rate, label }: { points: Point[]; rate: boolean; la
   const shown = active === null ? null : points[active];
 
   return (
-    <div className="relative w-full">
+    <div ref={box} className="relative w-full">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="group" aria-label={`${label} : évolution sur ${points.length} passages`}>
         {scale.map((t) => (
           <g key={t}>
@@ -131,7 +141,7 @@ export default function EvolutionView({
   const sense = current.better === "up" ? "plus haut, mieux" : current.better === "down" ? "plus bas, mieux" : "descriptif";
 
   return (
-    <section aria-label="Évolution des indicateurs" className="flex max-w-4xl flex-col gap-5">
+    <section aria-label="Évolution des indicateurs" className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Suite">
           <SelectBox value={suite} onChange={(e) => onChange({ suite: e.target.value as Suite, indicator: null })}>

@@ -230,7 +230,7 @@ function Run() {
                 ))}
               </Tabs.List>
             </TabListContainer>
-            <Tabs.Panel id="indicators" className="max-w-4xl pt-4">
+            <Tabs.Panel id="indicators" className="pt-4">
               {data.indicators.length > 0 ? (
                 <IndicatorTable runs={[data]} />
               ) : (
