@@ -88,9 +88,11 @@ API : `GET /knowledge/suggestions` (`?status=pending`, `?conversation_id=`), `GE
 | `kb-delete <slug>` / `kb-delete --demo` | Supprime un document / tous les documents fictifs |
 | `kb-eval` | (dev) Mesure la recherche sur des questions types et aide à régler le seuil ; `--json <chemin>` pour la page Évaluation (D-35) |
 
-`seed-demo` charge aussi une base **fictive** (`backend/app/devtools/demo_kb/`) marquée `is_demo`. Ces documents ne
-servent qu'aux prospects fictifs (`@demo.example.com`), ne sont **jamais servis en production**
-(`ENVIRONMENT=production`) et se retirent avec `kb-delete --demo`.
+Depuis D-67, l'application ne lit que les documents importés dans la console : le simulateur, la console `chat` et
+toutes les évaluations de la page Évaluation interrogent la vraie base. Les fichiers fictifs
+(`backend/app/devtools/demo_kb/`) ne servent plus qu'aux tests de la CI et aux commandes d'évaluation hors ligne, en
+recherche lexicale, sans passer par la base. `seed-demo` ne les charge plus et retire ceux qu'une version antérieure
+avait chargés (marqués `is_demo`) ; `kb-delete --demo` fait de même.
 
 ## Importer les documents officiels de DATUM (décision D-28)
 

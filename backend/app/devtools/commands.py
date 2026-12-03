@@ -30,7 +30,6 @@ from app.devtools.evaluation import MeteredLLM
 from app.devtools.fakes import FakeCalendar, FakeKnowledge, FakeLLM
 from app.devtools.scenarios import SCENARIOS, get_scenarios
 from app.graph.ports import KnowledgeBase, LanguageModel, Passage
-from app.integrations.embeddings.factory import create_embeddings
 from app.integrations.knowledge.factory import create_knowledge_base
 from app.integrations.knowledge.pg_knowledge import PgKnowledgeBase
 from app.integrations.llm.factory import NullLanguageModel, create_language_model
@@ -77,7 +76,11 @@ async def cmd_seed(*, reset: bool) -> None:
     rt = build_runtime(fake=True)
     async with rt.session_factory() as session:
         summary = await seed.seed_demo(session, rt.db, reset=reset)
-    await load_demo_kb(rt, reset=reset)
+    # Plus de base de connaissances fictive (D-67) : les documents qui restent d'avant sont retirés.
+    async with rt.session_factory() as session:
+        removed_docs = await knowledge.delete_demo_documents(session)
+    if removed_docs:
+        print(f"{removed_docs} document(s) fictif(s) retiré(s) de la base de connaissances.")
     if summary.already_present:
         print("Les données de démonstration existent déjà (utilisez --reset pour les recréer).")
     else:
@@ -133,8 +136,8 @@ def _eval_knowledge(rt: Runtime, *, real_rag: bool, local_cases: bool) -> tuple[
         return evaluation.ImportedDocumentsOnly(chat_knowledge(rt, fake=False)), LOCAL_CASES_LABEL
     if real_rag:
         kb = chat_knowledge(rt, fake=False)
-        return kb, "recherche réelle (documents de démonstration chargés par seed-demo)"
-    return evaluation.LexicalKnowledge(), "base FICTIVE de démonstration, recherche lexicale"
+        return kb, "recherche réelle (documents importés dans la console)"
+    return evaluation.LexicalKnowledge(), "fichiers de test (demo_kb), recherche lexicale"
 
 
 async def cmd_eval_agent(
@@ -363,24 +366,6 @@ async def cmd_chat(*, fake: bool, target: str, trace: bool) -> None:
         show_trace=trace,
     )
     await _shutdown()
-
-
-async def load_demo_kb(rt: Runtime, *, reset: bool) -> None:
-    """Charge la base de connaissances FICTIVE (documents de `demo_kb/`), marquée `is_demo`."""
-    embeddings = create_embeddings(get_settings())
-    if embeddings is None:
-        print(
-            "Base de connaissances de démo non chargée : clé d'embeddings absente (GEMINI_API_KEY)."
-        )
-        return
-    async with rt.session_factory() as session:
-        if reset:
-            await knowledge.delete_demo_documents(session)
-        for file in sorted(DEMO_KB_DIR.glob("*.md")):
-            result = await knowledge.ingest_document(
-                session, embeddings, file.stem, file.read_text(encoding="utf-8"), is_demo=True
-            )
-            print(f"  base de démo : {file.stem} {result.status.value} ({result.chunks} extraits)")
 
 
 async def cmd_kb_eval(*, json_path: str | None = None, cases_path: str | None = None) -> int:

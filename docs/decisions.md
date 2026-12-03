@@ -921,3 +921,23 @@ profils restaient dans les fichiers du dépôt.
   avancées (profil attendu, informations déjà données, contexte) restent dans les fichiers.
 - Profil : titre, objectif, façon d'écrire, ce qu'il sait de lui, premier message, 2 à 12 messages.
 - Comme D-65 : MongoDB, hors Git ; vrai modèle seulement ; administrateurs ; refusé en production.
+
+## D-67 — La vraie base de connaissances partout, questions « Base de connaissances » écrites dans la console
+
+**Contexte.** Les documents de la campagne 2026 existent et s'importent dans la console. La base fictive chargée par
+`seed-demo` faisait double emploi : le simulateur et les évaluations répondaient sur des faits fictifs, pas sur ceux de
+la campagne.
+
+**Décision** (responsable du projet, 03/12/2026).
+- L'application ne lit plus les documents fictifs, en aucun environnement : simulateur, console `chat`, toutes les
+  suites de la page Évaluation (cas, conversations, prospects simulés, base de connaissances) interrogent les
+  documents importés dans la console. La case « Vraie recherche » disparaît.
+- Sans clé d'embeddings, la page Évaluation le dit et refuse de lancer, même avec le faux modèle.
+- `seed-demo` ne charge plus la base fictive et retire les documents fictifs restants ; les fichiers `demo_kb/`
+  restent pour la CI et les commandes hors ligne, en recherche lexicale.
+- Les questions de la suite « Base de connaissances » s'écrivent dans l'onglet « Cas de test », vue « Base de
+  connaissances » : question, programme, et ce que la recherche doit retenir (un document de la base, rien car hors
+  sujet, ou même sujet sans réponse). Comme D-65 : MongoDB, hors Git ; administrateurs ; refusé en production.
+
+**Conséquence.** Les mesures portent sur les faits de la campagne ; il faut importer les documents avant d'évaluer, et
+relancer la suite « Base de connaissances » après chaque import.

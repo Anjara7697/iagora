@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from app.api.dependencies import get_embeddings, get_language_model
-from app.devtools import custom_cases, eval_runs
+from app.devtools import custom_cases, eval_runs, evaluation
 from app.devtools.fakes import FakeLLM
 from app.graph.state import Qualification
 from app.integrations.llm.factory import NullLanguageModel
@@ -29,6 +29,12 @@ def no_real_services(client):
         "gemini", "absent", "clé absente"
     )
     app.dependency_overrides[get_embeddings] = lambda: None
+
+
+@pytest.fixture(autouse=True)
+def test_knowledge(monkeypatch):
+    """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
+    monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
 
 
 async def test_an_admin_creates_edits_and_deletes_a_case(client):
@@ -217,3 +223,36 @@ async def test_a_console_conversation_is_played_turn_by_turn(client):
     [played] = done["report"]["conversations"]
     assert played["id"] == conv["id"] and played["title"] == CONV["title"]
     assert played["transcript"][0] == {"role": "prospect", "text": CONV["turns"][0]["says"]}
+
+
+KB_QUESTION = {"question": "Combien de temps dure le master ?", "expect": "master-ebihar"}
+
+
+async def test_knowledge_questions_are_written_in_the_console(client):
+    created = await client.post(f"{API}/custom-kb", json=KB_QUESTION)
+    assert created.status_code == 201, created.text
+    question = created.json()
+    assert question["id"].startswith("perso_kb_")
+    incoherent = await client.post(f"{API}/custom-kb", json={**KB_QUESTION, "same_topic": True})
+    assert incoherent.status_code == 422 and "aucun document" in incoherent.text
+    kb = next(s for s in (await client.get(f"{API}/catalog")).json()["suites"] if s["key"] == "kb")
+    assert [i["id"] for i in kb["items"]] == [question["id"]]  # plus de questions fictives
+    # Sans clé d'embeddings, la recherche réelle est impossible : refusé avant tout passage.
+    refused = await client.post(API, json={"suite": "kb", "label": "x"})
+    assert refused.status_code == 422 and "Embeddings" in refused.json()["detail"]
+
+
+async def test_without_the_real_knowledge_base_nothing_is_launched(client, monkeypatch):
+    monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: None)
+    refused = await client.post(API, json={"suite": "agent", "label": "x"})
+    assert refused.status_code == 422
+    assert "Vraie base de connaissances indisponible" in refused.json()["detail"]
+
+
+def test_the_application_never_searches_fictive_documents():
+    from app.config import Settings
+    from app.integrations.knowledge import factory
+
+    settings = Settings(_env_file=None, environment="development", gemini_api_key="cle-de-test")
+    kb = factory.create_knowledge_base(settings, lambda: None)  # type: ignore[arg-type,return-value]
+    assert kb is not None and kb._include_demo is False

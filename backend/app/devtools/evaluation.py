@@ -815,8 +815,8 @@ def format_markdown(
         " message du prospect et du catalogue validé (même règle que le workflow, NF-10).",
         "- Jetons estimés à partir du nombre de caractères ; coût calculé seulement si les prix sont"
         " fournis.",
-        "- La base de connaissances par défaut est la base FICTIVE de démonstration, avec une"
-        " recherche lexicale : la qualité de la recherche réelle se mesure à part (`kb-eval`).",
+        "- La base interrogée est indiquée en tête : la page Évaluation lit toujours la vraie base"
+        " (D-67) ; la qualité de la recherche se mesure à part (suite Base de connaissances).",
     ]
     return "\n".join(out) + "\n"
 

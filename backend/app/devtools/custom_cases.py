@@ -17,6 +17,7 @@ from pymongo import ReturnDocument
 
 from app.devtools.conversation_eval import Conversation, Turn
 from app.devtools.evaluation import EvalCase
+from app.devtools.kb_evaluation import KbCase
 from app.devtools.prospect_sim import Persona
 from app.graph.nodes import RECOMMENDED_ACTIONS
 from app.graph.state import Action, Intent
@@ -195,6 +196,7 @@ def vocabulary() -> dict[str, list[str]]:
 # --- Conversations et prospects simulés écrits dans la console (D-66) ---
 
 CONVERSATIONS = "eval_custom_conversations"
+KB_QUESTIONS = "eval_custom_kb"
 PERSONAS = "eval_custom_personas"
 MAX_TURNS = 12
 
@@ -310,3 +312,42 @@ async def load_conversations(db: Any) -> list[Conversation]:
 
 async def load_personas(db: Any) -> list[Persona]:
     return [to_persona(d) async for d in db[PERSONAS].find().sort([("created_at", 1)])]
+
+
+class CustomKbQuestionIn(BaseModel):
+    """Question type sur la vraie base de connaissances (D-67) : le document qui doit répondre,
+    ou aucun (hors sujet : rien ne doit être retenu), ou « même sujet, sans réponse »."""
+
+    question: str = Field(min_length=1, max_length=500)
+    target: str = Field("ebihar_students", min_length=1, max_length=60)
+    expect: str | None = Field(None, max_length=120, description="Document attendu (identifiant)")
+    same_topic: bool = Field(
+        False, description="Même sujet, sans réponse : mesurée, jamais en échec"
+    )
+    notes: str = Field("", max_length=1000)
+
+    @field_validator("question", "notes")
+    @classmethod
+    def _trim(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("question")
+    @classmethod
+    def _filled(cls, value: str) -> str:
+        if not value:
+            raise ValueError("La question est obligatoire")
+        return value
+
+    @model_validator(mode="after")
+    def _coherent(self) -> "CustomKbQuestionIn":
+        if self.same_topic and self.expect:
+            raise ValueError("Une question « même sujet, sans réponse » n'attend aucun document")
+        return self
+
+
+async def load_kb_questions(db: Any) -> list[KbCase]:
+    docs = db[KB_QUESTIONS].find().sort([("created_at", 1)])
+    return [
+        KbCase(d["question"], d["target"], d.get("expect"), bool(d.get("same_topic")), d["_id"])
+        async for d in docs
+    ]

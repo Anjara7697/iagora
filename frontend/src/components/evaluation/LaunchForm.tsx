@@ -25,7 +25,6 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const [labelEdited, setLabelEdited] = useState(false);
   const [notes, setNotes] = useState("");
   const [live, setLive] = useState(false);
-  const [realRag, setRealRag] = useState(false);
   const [pause, setPause] = useState(0);
   const [passes, setPasses] = useState(1);
   const [selected, setSelected] = useState<Record<Suite, string[] | null>>({ agent: null, conversations: null, simulation: null, kb: null });
@@ -46,7 +45,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const chosen = selected[suite];
   const inCategories = (group?: string) => suite !== "agent" || categories.length === 0 || (group !== undefined && categories.includes(group));
   // Éléments créés dans la console (D-65, D-66) : joués avec le vrai modèle seulement.
-  const playable = (i: CatalogItem) => !i.custom || live;
+  const playable = (i: CatalogItem) => !i.custom || live || suite === "kb";
   const played = items.filter((i) => (chosen === null || chosen.includes(i.id)) && inCategories(i.group) && playable(i));
   const longSuite = suite === "conversations" || suite === "simulation";
   const rounds = suite === "simulation" ? passes : 1;
@@ -60,8 +59,8 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
       ? "Un passage est déjà en cours : attendez sa fin ou annulez-le."
       : played.length === 0
         ? "Aucun élément à jouer avec ces réglages."
-        : suite === "kb" && !catalog.embeddings.available
-          ? "Embeddings indisponibles : la clé GEMINI_API_KEY n’est pas configurée."
+        : !catalog.embeddings.available
+          ? "Vraie base de connaissances indisponible : la clé d’embeddings (GEMINI_API_KEY) n’est pas configurée."
           : label.trim() === ""
             ? "Donnez un nom au passage."
             : null;
@@ -90,7 +89,6 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
           label: label.trim(),
           notes,
           live: usesModel && live,
-          real_rag: usesModel && realRag,
           pause: usesModel ? pause : 0,
           ids,
           categories: suite === "agent" ? categories : [],
@@ -168,18 +166,6 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
                 : "Vrai modèle indisponible : vérifiez la clé et le modèle dans le fichier .env."}
             </p>
           </div>
-          <Check
-            checked={realRag}
-            onChange={setRealRag}
-            disabled={!catalog.embeddings.available}
-            hint={
-              catalog.embeddings.available
-                ? "Documents de démonstration chargés par seed-demo. Sinon : recherche lexicale sur la base fictive."
-                : "Indisponible : embeddings non configurés."
-            }
-          >
-            Vraie recherche dans la base de connaissances
-          </Check>
           <Field label="Pause entre deux éléments (secondes)" hint="Évite les refus de quota des formules gratuites.">
             <NumberInput className="sm:max-w-40" value={pause} min={0} max={60} step={0.5} onValueChange={setPause} />
           </Field>
