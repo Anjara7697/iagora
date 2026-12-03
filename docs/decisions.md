@@ -941,3 +941,20 @@ la campagne.
 
 **Conséquence.** Les mesures portent sur les faits de la campagne ; il faut importer les documents avant d'évaluer, et
 relancer la suite « Base de connaissances » après chaque import.
+
+## D-68 — Cas de test en fichier ; les éléments du dépôt réservés à la CI
+
+**Contexte.** Depuis D-67, la console lit la vraie base. Les cas, conversations et profils écrits dans le dépôt
+attendent des faits fictifs (durée, prix, partenaire inventés) : joués sur la vraie base, ils échouent sans rien dire
+de l'agent. Le contenu d'une campagne doit pouvoir changer sans toucher au code.
+
+**Décision** (responsable du projet, 03/12/2026).
+- La console ne propose plus les éléments du dépôt : ils restent des tests du code, joués par la CI et en ligne de
+  commande sur la base de test, avec le faux modèle.
+- La console joue ses propres éléments, avec le vrai modèle seulement : le choix du modèle disparaît de Lancer.
+- Cas de test : « Importer un fichier » et « Exporter », un fichier JSON pour les quatre sortes (cas, conversations,
+  profils, questions sur la base). Doublons sautés ; un élément invalide refuse tout le fichier.
+- Le fichier d'une campagne est gardé hors Git (D-28), avec ses documents.
+
+**Conséquence.** Évaluer une campagne : importer ses documents dans la base, puis son fichier de cas de test.
+

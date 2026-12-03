@@ -135,9 +135,9 @@ def catalog(
     """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings).
 
     `custom` : cas créés dans la console (D-65), marqués `custom` et jouables avec le vrai modèle seulement."""
-    builtin = evaluation.load_cases()
+    builtin = repo_items("agent")
     cases = [*builtin, *custom]
-    convs = [*conversation_eval.load_conversations(), *custom_conversations]
+    convs = [*repo_items("conversations"), *custom_conversations]
     kb_cases = list(custom_kb)  # la vraie base : les questions écrites dans la console (D-67)
     model_ok = not isinstance(llm, NullLanguageModel)
     return {
@@ -181,7 +181,7 @@ def catalog(
                         "turns": p.max_turns,
                         "custom": p.id.startswith(custom_cases.PREFIX),
                     }
-                    for p in [*prospect_sim.load_personas(), *custom_personas]
+                    for p in [*repo_items("simulation"), *custom_personas]
                 ],
             },
             {
@@ -615,6 +615,13 @@ class _Active:
 _ACTIVE: _Active | None = None
 
 
+def repo_items(suite: str) -> list[Any]:
+    """Éléments écrits dans le dépôt : des tests du code, joués par la CI sur la base de test.
+    La console ne les propose plus (D-68) : ses éléments s'écrivent ou s'importent dans la console.
+    Remplacée dans les tests du moteur des passages."""
+    return []
+
+
 def _with_custom(run: RunSettings, builtin: Sequence[Any], custom: Sequence[Any]) -> list[Any]:
     """Éléments du dépôt, plus ceux de la console s'ils sont choisis (ou demandés avec `custom`).
     Ceux de la console se jouent avec le vrai modèle seulement (D-65, D-66)."""
@@ -644,11 +651,11 @@ def _select(run: RunSettings, custom: Sequence[Any] = ()) -> list[Any]:
     """`custom` : éléments de la console pour la suite du passage (cas, conversations ou profils)."""
     try:
         if run.suite == "agent":
-            items: list[Any] = _with_custom(run, evaluation.load_cases(), custom)
+            items: list[Any] = _with_custom(run, repo_items("agent"), custom)
         elif run.suite == "conversations":
-            items = _with_custom(run, conversation_eval.load_conversations(), custom)
+            items = _with_custom(run, repo_items("conversations"), custom)
         elif run.suite == "simulation":
-            items = _with_custom(run, prospect_sim.load_personas(), custom)
+            items = _with_custom(run, repo_items("simulation"), custom)
         else:
             # La vraie base (D-67) : seulement les questions écrites dans la console.
             if not custom:

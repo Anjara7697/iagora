@@ -2,20 +2,20 @@
 
 /**
  * Onglet « Cas de test » de la page Évaluation (D-65) : les cas « un message » créés dans la console, à créer,
- * modifier, dupliquer ou supprimer, et les cas du dépôt en lecture seule, qu'on peut copier pour en faire un cas à soi.
- * Les cas de la console se jouent avec le vrai modèle (onglet Lancer, suite « Cas un par un »).
+ * modifier, dupliquer ou supprimer. Ils se jouent avec le vrai modèle (onglet Lancer, suite « Cas un par un »).
+ * Le contenu d'une campagne s'importe et s'exporte en un fichier (D-68) ; les cas du dépôt restent à la CI.
  */
 
 import { toast } from "@heroui/react";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Box } from "@/components/ds/card";
-import { Collapse } from "@/components/ds/collapse";
 import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
 import { Btn, ErrorText, Segmented, Tag } from "@/components/ds/controls";
 import { EmptyPanel, ErrorState } from "@/components/ds/layout";
 import { Skeleton } from "@/components/ds/ui";
 import CaseEditor, { EMPTY_CASE } from "@/components/evaluation/CaseEditor";
+import ConsoleFile from "@/components/evaluation/ConsoleFile";
 import ConsoleItems from "@/components/evaluation/ConsoleItems";
 import KbQuestions from "@/components/evaluation/KbQuestions";
 import { api, failure } from "@/lib/api";
@@ -72,6 +72,8 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
   const [editor, setEditor] = useState<{ initial: CaseExpectations; id: string | null; key: number } | null>(null);
   const [removing, setRemoving] = useState<TestCase | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Un import recharge toutes les vues.
+  const [version, setVersion] = useState(0);
 
   const open = (initial: CaseExpectations, id: string | null) => setEditor({ initial, id, key: Date.now() });
   const copyOf = (c: TestCase): CaseExpectations => ({ ...EMPTY_CASE, ...c, notes: c.notes ?? "" });
@@ -88,11 +90,18 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
 
   if (cases.error) return <ErrorState message={`Impossible de charger les cas : ${cases.error.message}`} onRetry={cases.reload} />;
   if (!cases.data) return <Skeleton shape="rows" />;
-  const { builtin, custom, vocabulary } = cases.data;
-  const targets = [...new Set(builtin.map((c) => c.target))];
+  const { custom, vocabulary } = cases.data;
+  const targets = [...new Set(["ebihar_students", ...custom.map((c) => c.target)])];
 
   const kinds = (
-    <Segmented<CaseKind>
+    <div className="flex flex-col gap-3">
+      <ConsoleFile
+        onImported={() => {
+          setVersion((v) => v + 1);
+          cases.reload();
+        }}
+      />
+      <Segmented<CaseKind>
       label="Sorte d’élément"
       value={kind}
       onChange={onKind}
@@ -102,16 +111,17 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
         { value: "simulation", text: "Prospects simulés" },
         { value: "kb", text: "Base de connaissances" },
       ]}
-    />
+      />
+    </div>
   );
   if (kind !== "agent")
     return (
       <div className="flex flex-col gap-4">
         {kinds}
         {kind === "kb" ? (
-          <KbQuestions />
+          <KbQuestions key={version} />
         ) : (
-          <ConsoleItems kind={kind === "conversations" ? "conversations" : "personas"} vocabulary={vocabulary} />
+          <ConsoleItems key={version} kind={kind === "conversations" ? "conversations" : "personas"} vocabulary={vocabulary} />
         )}
       </div>
     );
@@ -121,8 +131,8 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
       {kinds}
       <p className="max-w-3xl type-body-sm text-muted">
         Un cas décrit un message de prospect et ce qu’on attend de l’agent. Il est vérifié par des règles (intention,
-        action, transfert, mots attendus, forme), sans IA pour juger l’IA. Ceux créés ici sont gardés dans la base et se
-        jouent avec le vrai modèle depuis l’onglet Lancer.
+        action, transfert, mots attendus, forme), sans IA pour juger l’IA. Ils sont gardés dans la base et se jouent avec
+        le vrai modèle depuis l’onglet Lancer.
       </p>
       {error && <ErrorText>{error}</ErrorText>}
 
@@ -164,37 +174,12 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
             <EmptyPanel
               icon={Plus}
               title="Aucun cas créé dans la console"
-              description="Écrivez une question que posent vos prospects et ce que l’agent doit en faire, ou partez d’un cas du dépôt."
+              description="Écrivez une question que posent vos prospects et ce que l’agent doit en faire, ou importez le fichier de la campagne."
               action={<Btn onClick={() => open(EMPTY_CASE, null)}>Créer un cas</Btn>}
             />
           </Box>
         )}
       </section>
-
-      <Collapse
-        title={`Cas fournis avec l’application (${builtin.length}), en lecture seule`}
-        className="rounded-lg border border-border px-4 py-3"
-        triggerClassName="w-full type-body"
-        headingLevel={2}
-      >
-        <p className="mt-2 type-body-sm text-muted">
-          Écrits avec le code, ils se jouent aussi avec le faux modèle. « Partir de ce cas » en fait une copie modifiable.
-        </p>
-        <Box as="ul" className="mt-3 gap-0 overflow-hidden p-0">
-          {builtin.map((c) => (
-            <CaseRow
-              key={c.id}
-              c={c}
-              actions={
-                <Btn size="sm" variant="tertiary" onClick={() => open(copyOf(c), null)} aria-label={`Partir du cas ${c.id}`}>
-                  <Copy className="size-4" aria-hidden="true" />
-                  Partir de ce cas
-                </Btn>
-              }
-            />
-          ))}
-        </Box>
-      </Collapse>
 
       {editor && (
         <CaseEditor

@@ -8,7 +8,7 @@ import asyncio
 import pytest
 from app.api.dependencies import get_embeddings, get_language_model
 from app.config import get_settings
-from app.devtools import eval_runs, evaluation, kb_evaluation
+from app.devtools import conversation_eval, eval_runs, evaluation, kb_evaluation, prospect_sim
 from app.graph.ports import Passage
 from app.integrations.llm.factory import NullLanguageModel
 from app.main import app
@@ -28,10 +28,19 @@ def no_real_services(client):
     app.dependency_overrides[get_embeddings] = lambda: None
 
 
+REPO_ITEMS = {
+    "agent": evaluation.load_cases(),
+    "conversations": conversation_eval.load_conversations(),
+    "simulation": prospect_sim.load_personas(),
+}
+
+
 @pytest.fixture(autouse=True)
 def test_knowledge(monkeypatch):
     """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
     monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
+    # Les éléments du dépôt ne sont plus proposés par la console (D-68) : ici, les données de test.
+    monkeypatch.setattr(eval_runs, "repo_items", REPO_ITEMS.__getitem__)
 
 
 async def wait_until_finished(client, run_id):

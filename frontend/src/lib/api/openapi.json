@@ -2131,6 +2131,52 @@
         "title": "ConsentStatus",
         "type": "string"
       },
+      "ConsolePack": {
+        "description": "Fichier de cas de test : cas un par un, conversations, profils simulés, questions sur la base.\nChaque élément est validé comme s'il était écrit dans la console ; une sorte absente est ignorée.",
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CustomCaseIn"
+            },
+            "maxItems": 200,
+            "title": "Cases",
+            "type": "array"
+          },
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/CustomConversationIn"
+            },
+            "maxItems": 200,
+            "title": "Conversations",
+            "type": "array"
+          },
+          "kb": {
+            "items": {
+              "$ref": "#/components/schemas/CustomKbQuestionIn"
+            },
+            "maxItems": 200,
+            "title": "Kb",
+            "type": "array"
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/CustomPersonaIn"
+            },
+            "maxItems": 200,
+            "title": "Personas",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "ConsolePack",
+        "type": "object"
+      },
       "ConversationCreate": {
         "properties": {
           "channel": {
@@ -14125,6 +14171,89 @@
           }
         ],
         "summary": "Catalog",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/console/export": {
+      "get": {
+        "description": "Fichier des éléments écrits dans la console (D-68) : à garder hors Git, réimportable.",
+        "operationId": "export_console_items_api_v1_evaluations_console_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Console Items Api V1 Evaluations Console Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export Console Items",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/console/import": {
+      "post": {
+        "description": "Ajoute les éléments d'un fichier ; ceux déjà présents à l'identique sont sautés.",
+        "operationId": "import_console_items_api_v1_evaluations_console_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsolePack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Import Console Items Api V1 Evaluations Console Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Import Console Items",
         "tags": [
           "evaluations"
         ]

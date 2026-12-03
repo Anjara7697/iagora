@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from app.api.dependencies import get_embeddings, get_language_model
-from app.devtools import custom_cases, eval_runs, evaluation
+from app.devtools import conversation_eval, custom_cases, eval_runs, evaluation, prospect_sim
 from app.devtools.fakes import FakeLLM
 from app.graph.state import Qualification
 from app.integrations.llm.factory import NullLanguageModel
@@ -31,10 +31,19 @@ def no_real_services(client):
     app.dependency_overrides[get_embeddings] = lambda: None
 
 
+REPO_ITEMS = {
+    "agent": evaluation.load_cases(),
+    "conversations": conversation_eval.load_conversations(),
+    "simulation": prospect_sim.load_personas(),
+}
+
+
 @pytest.fixture(autouse=True)
 def test_knowledge(monkeypatch):
     """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
     monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
+    # Les éléments du dépôt ne sont plus proposés par la console (D-68) : ici, les données de test.
+    monkeypatch.setattr(eval_runs, "repo_items", REPO_ITEMS.__getitem__)
 
 
 async def test_an_admin_creates_edits_and_deletes_a_case(client):
@@ -256,3 +265,34 @@ def test_the_application_never_searches_fictive_documents():
     settings = Settings(_env_file=None, environment="development", gemini_api_key="cle-de-test")
     kb = factory.create_knowledge_base(settings, lambda: None)  # type: ignore[arg-type,return-value]
     assert kb is not None and kb._include_demo is False
+
+
+async def test_console_items_travel_as_a_file(client, monkeypatch):
+    """D-68 : le contenu d'une campagne s'exporte et s'importe, sans doublon ni identifiant."""
+    await client.post(f"{API}/custom-kb", json=KB_QUESTION)
+    exported = (await client.get(f"{API}/console/export")).json()
+    assert exported["version"] == 1 and exported["kb"] == [
+        {**KB_QUESTION, "target": "ebihar_students", "same_topic": False, "notes": ""}
+    ]
+    pack = {
+        **exported,
+        "kb": [*exported["kb"], {"question": "Peut-on payer en plusieurs fois ?", "expect": None}],
+        "cases": [
+            {"category": "cout", "message": "Combien coûte le master ?", "intents": ["question"]}
+        ],
+    }
+    counts = (await client.post(f"{API}/console/import", json=pack)).json()
+    assert counts["kb"] == {"added": 1, "skipped": 1}
+    assert counts["cases"] == {"added": 1, "skipped": 0}
+    assert len((await client.get(f"{API}/custom-kb")).json()) == 2
+    # Un élément invalide refuse tout le fichier : rien n'est écrit.
+    bad = {"cases": [{"category": "x", "message": "Bonjour"}], "kb": [{"question": "Autre ?"}]}
+    assert (await client.post(f"{API}/console/import", json=bad)).status_code == 422
+    assert len((await client.get(f"{API}/custom-kb")).json()) == 2
+
+
+async def test_repository_items_are_not_offered_by_the_console(client, monkeypatch):
+    monkeypatch.setattr(eval_runs, "repo_items", lambda _suite: [])
+    suites = (await client.get(f"{API}/catalog")).json()["suites"]
+    assert all(i["custom"] for s in suites for i in s["items"])
+    assert (await client.get(f"{API}/cases")).json()["builtin"] == []
