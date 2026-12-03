@@ -229,13 +229,16 @@ chiffres que la ligne de commande. Réservé aux administrateurs, refusé en pro
 Dans la console, **Évaluation** (groupe « Outils de test » du menu, sous Simulateur) :
 
 - **Historique** : tous les passages, lancés ou importés, filtrables par suite ; une ligne ouvre le passage.
-- **Lancer** : suite, nom et notes, faux ou vrai modèle, vraie recherche, pause, éléments joués, catégories, variante,
-  prix, seuil essayé, nettoyage. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
+- **Lancer** : suite, nom et notes, pause, éléments joués, catégories, variante, prix, seuil essayé, nettoyage.
+  Toujours le vrai modèle et la vraie base de connaissances (D-67, D-68) ; le faux modèle reste à la CI et à la
+  ligne de commande. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
   Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
   trois appels par message (lecture, rédaction, et le prospect simulé).
-- **Cas de test** (D-65, D-66) : trois sortes d'éléments créés dans la console, au choix (Cas un par un,
-  Conversations, Prospects simulés), à créer, modifier, dupliquer ou supprimer ; ceux fournis avec l'application en lecture
-  seule (« Partir de ce cas » en fait une copie d'un cas). Voir plus bas.
+- **Cas de test** (D-65, D-66, D-67) : quatre sortes d'éléments créés dans la console, au choix (Cas un par un,
+  Conversations, Prospects simulés, Base de connaissances), à créer, modifier, dupliquer ou supprimer. « Importer un
+  fichier » et « Exporter » (D-68) : un fichier JSON pour les quatre sortes, gardé hors Git avec les documents de la
+  campagne. Les éléments écrits dans le dépôt ne sont plus proposés par la console : ce sont des tests du code, joués
+  par la CI sur la base de test. Voir plus bas.
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.
@@ -332,3 +335,22 @@ Dans le même onglet, **Conversations** et **Prospects simulés** :
 API : `GET/POST /evaluations/custom-conversations`, `PUT/DELETE /evaluations/custom-conversations/{id}`, et de même
 `/evaluations/custom-personas` ; `custom: true` ajoute à un passage en vrai modèle les éléments de la console de sa
 suite.
+
+## Fichier des cas de test (D-68)
+
+`GET /evaluations/console/export` et `POST /evaluations/console/import` (administrateurs, refusés en production) :
+
+```json
+{
+  "version": 1,
+  "cases": [{"category": "cout", "message": "Combien coûte le master ?", "intents": ["question"], "must_mention": ["7000"]}],
+  "conversations": [{"title": "…", "target": "ebihar_students", "turns": [{"says": "…", "handoff": true}]}],
+  "personas": [{"title": "…", "goal": "…", "style": "…", "facts": "…", "opening": "…", "max_turns": 6}],
+  "kb": [{"question": "Combien coûte le master ?", "expect": "master-ebihar-2026-cout"}]
+}
+```
+
+Chaque élément suit le même schéma que dans la console ; une sorte absente est ignorée. Un élément identique à un
+élément déjà présent est sauté ; un élément invalide fait refuser tout le fichier, sans rien écrire. L'export ne garde
+ni identifiant ni auteur : il se réimporte dans une autre console.
+
