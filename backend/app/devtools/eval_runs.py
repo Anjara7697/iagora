@@ -78,7 +78,9 @@ class RunSettings(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     notes: str = Field("", max_length=4000)
     live: bool = Field(False, description="Vrai modèle (sinon faux modèle scripté, gratuit)")
-    real_rag: bool = Field(False, description="Vraie recherche sur la base de démonstration")
+    real_rag: bool = Field(
+        False, description="Ignoré depuis D-67 : la console lit toujours la vraie base"
+    )
     pause: float = Field(0.0, ge=0, le=60, description="Secondes entre deux cas (quota)")
     ids: list[str] = Field(default_factory=list, max_length=500, description="Vide : tout")
     categories: list[str] = Field(default_factory=list, max_length=50)
@@ -128,6 +130,7 @@ def catalog(
     custom: Sequence[evaluation.EvalCase] = (),
     custom_conversations: Sequence[conversation_eval.Conversation] = (),
     custom_personas: Sequence[prospect_sim.Persona] = (),
+    custom_kb: Sequence[kb_evaluation.KbCase] = (),
 ) -> dict[str, Any]:
     """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings).
 
@@ -135,7 +138,7 @@ def catalog(
     builtin = evaluation.load_cases()
     cases = [*builtin, *custom]
     convs = [*conversation_eval.load_conversations(), *custom_conversations]
-    kb_cases = kb_evaluation.load_cases()
+    kb_cases = list(custom_kb)  # la vraie base : les questions écrites dans la console (D-67)
     model_ok = not isinstance(llm, NullLanguageModel)
     return {
         "suites": [
@@ -185,8 +188,8 @@ def catalog(
                 "key": "kb",
                 "label": SUITE_LABELS["kb"],
                 "items": [
-                    {"id": str(i), "title": c.question, "group": c.target}
-                    for i, c in enumerate(kb_cases)
+                    {"id": c.id, "title": c.question, "group": c.target, "custom": True}
+                    for c in kb_cases
                 ],
             },
         ],
@@ -622,10 +625,14 @@ def _with_custom(run: RunSettings, builtin: Sequence[Any], custom: Sequence[Any]
             raise KeyError(f"Élément(s) inconnu(s) : {unknown}")
         items = [pool[i] for i in run.ids]
     else:
-        items = [*builtin, *(custom if run.custom else [])]
+        items = [*builtin, *(custom if run.custom or run.suite == "kb" else [])]
     if run.suite == "agent" and run.categories:
         items = [c for c in items if c.category in run.categories]
-    if not run.live and any(i.id.startswith(custom_cases.PREFIX) for i in items):
+    if (
+        run.suite != "kb"
+        and not run.live
+        and any(i.id.startswith(custom_cases.PREFIX) for i in items)
+    ):
         raise EvaluationError(
             "Les éléments créés dans la console se jouent avec le vrai modèle : "
             "cochez « Vrai modèle »."
@@ -643,10 +650,13 @@ def _select(run: RunSettings, custom: Sequence[Any] = ()) -> list[Any]:
         elif run.suite == "simulation":
             items = _with_custom(run, prospect_sim.load_personas(), custom)
         else:
-            items = kb_evaluation.load_cases()
-            if run.ids:
-                wanted = {int(i) for i in run.ids if i.isdigit()}
-                items = [c for i, c in enumerate(items) if i in wanted]
+            # La vraie base (D-67) : seulement les questions écrites dans la console.
+            if not custom:
+                raise EvaluationError(
+                    "Aucune question sur la base de connaissances : écrivez-en dans "
+                    "Cas de test, vue « Base de connaissances »."
+                )
+            items = _with_custom(run, [], custom)
     except KeyError as exc:
         raise EvaluationError(str(exc.args[0])) from exc
     if not items:
@@ -674,9 +684,14 @@ async def start(
         "agent": custom_cases.load,
         "conversations": custom_cases.load_conversations,
         "simulation": custom_cases.load_personas,
+        "kb": custom_cases.load_kb_questions,
     }
     custom = await loaders[run.suite](db) if run.suite in loaders else []
     items = _select(run, custom)
+    if run.suite != "kb" and real_knowledge(app_settings, session_factory) is None:
+        raise EvaluationError(
+            "Vraie base de connaissances indisponible : la clé d'embeddings (GEMINI_API_KEY) manque."
+        )
     if run.suite == "kb":
         if embeddings is None:
             raise EvaluationError("Embeddings indisponibles : clé absente (GEMINI_API_KEY).")
@@ -723,17 +738,23 @@ async def cancel(db: Any, run_id: str) -> bool:
     return True
 
 
+def real_knowledge(
+    app_settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+) -> KnowledgeBase | None:
+    """La vraie base importée dans la console, sans document fictif (D-67) ; None sans embeddings.
+    Les tests la remplacent par la base lexicale des fichiers de test."""
+    return create_knowledge_base(app_settings, session_factory)
+
+
 async def _knowledge_for(
     run: RunSettings,
     app_settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
 ) -> tuple[KnowledgeBase, str]:
-    if not run.real_rag:
-        return evaluation.LexicalKnowledge(), "base FICTIVE de démonstration, recherche lexicale"
-    kb = create_knowledge_base(app_settings, session_factory)
+    kb = real_knowledge(app_settings, session_factory)
     if kb is None:
         return EmptyKnowledgeBase(), "RAG désactivé (clé d'embeddings absente)"
-    return kb, "recherche réelle (documents de démonstration chargés par seed-demo)"
+    return kb, "vraie base de connaissances (documents importés dans la console)"
 
 
 async def _execute(
@@ -763,7 +784,7 @@ async def _execute(
             assert embeddings is not None
             min_score = run.min_score if run.min_score is not None else app_settings.rag_min_score
             pg = PgKnowledgeBase(
-                session_factory, embeddings, min_score=min_score, include_demo=True
+                session_factory, embeddings, min_score=min_score, include_demo=False
             )
             async with session_factory() as session:
                 slugs = {d.title: d.slug for d in await knowledge.list_documents(session)}

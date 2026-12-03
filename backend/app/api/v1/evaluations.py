@@ -63,6 +63,7 @@ async def catalog(
         await custom_cases.load(db),
         await custom_cases.load_conversations(db),
         await custom_cases.load_personas(db),
+        await custom_cases.load_kb_questions(db),
     )
 
 
@@ -187,6 +188,13 @@ _custom_routes(
     f"{custom_cases.PREFIX}conv_",
     custom_cases.CustomConversationIn,
     "Conversation",
+)
+_custom_routes(
+    "/custom-kb",
+    custom_cases.KB_QUESTIONS,
+    f"{custom_cases.PREFIX}kb_",
+    custom_cases.CustomKbQuestionIn,
+    "Question",
 )
 _custom_routes(
     "/custom-personas",

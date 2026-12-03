@@ -28,6 +28,7 @@ def create_knowledge_base(
         session_factory,
         embeddings,
         min_score=settings.rag_min_score,
-        # Les documents fictifs de démonstration ne sont jamais servis en production.
-        include_demo=settings.environment != "production",
+        # Jamais de documents fictifs : l'agent, le simulateur et les évaluations lisent la vraie
+        # base importée dans la console (D-67).
+        include_demo=False,
     )

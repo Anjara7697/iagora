@@ -8,7 +8,7 @@ import asyncio
 import pytest
 from app.api.dependencies import get_embeddings, get_language_model
 from app.config import get_settings
-from app.devtools import eval_runs, kb_evaluation
+from app.devtools import eval_runs, evaluation, kb_evaluation
 from app.graph.ports import Passage
 from app.integrations.llm.factory import NullLanguageModel
 from app.main import app
@@ -26,6 +26,12 @@ def no_real_services(client):
         "gemini", "absent", "clé absente"
     )
     app.dependency_overrides[get_embeddings] = lambda: None
+
+
+@pytest.fixture(autouse=True)
+def test_knowledge(monkeypatch):
+    """La console lit la vraie base (D-67) ; ici, la base lexicale des fichiers de test."""
+    monkeypatch.setattr(eval_runs, "real_knowledge", lambda *_: evaluation.LexicalKnowledge())
 
 
 async def wait_until_finished(client, run_id):
@@ -162,8 +168,9 @@ async def test_invalid_settings_are_refused_before_anything_runs(client):
     assert unknown.status_code == 422 and "inexistant" in unknown.json()["detail"]
     live = await client.post(API, json={"suite": "conversations", "label": "x", "live": True})
     assert live.status_code == 422 and "vrai modèle" in live.json()["detail"]
+    # La vraie base (D-67) : sans question écrite dans la console, rien à mesurer.
     kb = await client.post(API, json={"suite": "kb", "label": "x"})
-    assert kb.status_code == 422 and "Embeddings" in kb.json()["detail"]
+    assert kb.status_code == 422 and "Aucune question" in kb.json()["detail"]
     assert (await client.get(API)).json() == []
 
 
