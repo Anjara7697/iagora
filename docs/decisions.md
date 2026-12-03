@@ -1002,3 +1002,25 @@ et un défaut de fond.
   lequel a servi (`meta.agenda`). Le simulateur interactif garde ses créneaux fictifs.
 
 **Conséquence.** Une nouvelle évaluation sur la même base se compare à celle du 3 décembre.
+
+## D-71 — Agent ajusté après la deuxième évaluation de la campagne 2026
+
+**Contexte.** Deuxième série d'évaluations (après D-70) : résumés et messages de transfert
+corrigés, mais le modèle recopie la mention IA, cite ses sources internes (« les extraits ne
+mentionnent pas… »), salue de nouveau en pleine conversation et jette une réponse sourcée quand il
+transfère une autre partie de la question.
+
+**Décision.**
+- **Mention IA** : l'application l'ajoute elle-même ; un paragraphe où le modèle la recopie (en
+  italique, ou « réponse générée par une IA ») est retiré. Une réponse franche à « je parle à un
+  robot ? » reste.
+- **Salutation** : en pleine conversation, « Bonjour Camille, » en tête de message est retiré.
+- **Sources internes** : « les extraits / documents / informations … ne précisent pas » vaut un
+  renvoi au conseiller (transfert), comme « je n'ai pas cette information ».
+- **Réponse partielle** : avec le signal `[CONSEILLER]`, le modèle peut d'abord répondre à la
+  partie couverte par les extraits. Seules les phrases liées au message du prospect, sans
+  question et vérifiées comme le reste (infos sourcées, expressions interdites), partent devant
+  le message de transfert (ex. examens depuis l'étranger, durée avec une question CPF).
+- **Résumé de transfert** : il dit quelle question attend la réponse du conseiller.
+
+**Conséquence.** Une nouvelle évaluation se compare à celle du 3 décembre (après D-70).

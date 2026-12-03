@@ -60,7 +60,8 @@ def handoff_message(topic: str | None) -> str:
 SUMMARY_SYSTEM = (
     "Tu rédiges une note interne pour un conseiller commercial. Résume en 3 phrases maximum la "
     "conversation fournie entre un prospect et l'agent : ce que le prospect cherche, ce qu'il a "
-    "déjà dit, ce qui est en attente. N'ajoute aucune information absente de la conversation. "
+    "déjà dit, et la question ou la demande qui attend la réponse du conseiller. N'ajoute "
+    "aucune information absente de la conversation. "
     "Ne t'adresse ni au prospect ni au conseiller : écris seulement le résumé."
 )
 _NOT_A_SUMMARY = re.compile(
@@ -375,10 +376,15 @@ class WorkflowNodes:
         if prompts.defers_to_advisor(reply) or in_words:
             # Les extraits ne répondent pas à la question : le message (« un conseiller vous
             # répondra ») n'est pas envoyé, le transfert le remplace et la promesse est tenue.
+            # D-71 : la partie de la question à laquelle les extraits répondent part devant.
+            preface = prompts.advisor_preface(reply, text)
+            if preface and any(check(preface, [])):
+                preface = ""
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
                 "handoff_topic": prompts.advisor_topic(reply),
+                "handoff_preface": preface or None,
                 "trace": _t(
                     "generate_response",
                     "réponse absente des extraits : transfert"
@@ -388,6 +394,11 @@ class WorkflowNodes:
         # D-38 : l'email de premier contact porte un objet écrit par le modèle (vérifié avec le
         # message par le garde-fou ci-dessus) ; ailleurs, une ligne « Objet : » est retirée.
         subject, reply = prompts.split_subject(reply)
+        # D-71 : la mention IA est ajoutée par l'application ; en réponse au prospect, on ne
+        # salue qu'une fois (une relance après un silence peut saluer).
+        reply = policy.strip_ai_notice(reply)
+        if state["trigger"] == "inbound_message" and any(m.role != "prospect" for m in ctx.history):
+            reply = policy.strip_greeting(reply)
         if state["trigger"] != "first_contact" or not prompts.is_email(ctx.channel):
             subject = None
         elif imposed := prompts.imposed_subject(ctx):
@@ -644,6 +655,8 @@ class WorkflowNodes:
         message = handoff_message(
             state.get("handoff_topic") if reason == "question_hors_base" else None
         )
+        if reason == "question_hors_base" and (preface := state.get("handoff_preface")):
+            message = f"{preface}\n\n{message}"
         update: Update = {
             "handoff_reason": reason,
             "needs_human": True,

@@ -138,6 +138,10 @@ _DEFERS = re.compile(
     rf"|{_ADVISOR}(pourra|pourront|saura|sauront|va|vont) {_PRONOUNS}{_INFO_VERBS}(er|re)\b"
     r"|je n.ai pas (cette |l.|d.|de )?(information|precision|reponse)"
     r"|je ne dispose pas (de cette|de l.|d.)"
+    # D-71 : « les extraits à notre disposition ne mentionnent pas… » : le modèle ne sait pas,
+    # et le dit en citant ses sources internes.
+    r"|\b(les|ces|nos|mes) (extraits|documents|sources|informations)( [\w.]+){0,5}? ne "
+    r"(mentionn|precis|indiqu|parl|contien|donn|fourniss|abord|detaill|evoqu)"
 )
 
 
@@ -616,3 +620,37 @@ def banned_phrases(reply: str, banned: Sequence[str]) -> list[str]:
         if re.search(rf"(?<!\w){pattern}(?!\w)", text):
             found.append(" ".join(phrase.split()))
     return list(dict.fromkeys(found))
+
+
+# --- Nettoyage du message (D-71) ---
+# Le modèle recopie parfois la mention IA que l'application ajoute elle-même (D-32) : en
+# italique en fin de message, ou « réponse générée par une IA ». Elle partirait en double.
+_AI_WORDS = re.compile(r"\b(intelligence artificielle|une ia|assistant virtuel|agent virtuel)\b")
+_AI_NOTICE = re.compile(
+    r"\b(generee?|redigee?|ecrite?) par une? (ia|intelligence artificielle|assistant)\b"
+)
+_GREETING = re.compile(r"^\s*(bonjour|bonsoir|salut|hello)\b[^\n.!?,]{0,40}[,.!]?[ \t]*\n*", re.I)
+
+
+def strip_ai_notice(reply: str) -> str:
+    """Retire les paragraphes où le modèle recopie la mention IA (en italique, ou « générée par
+    une IA ») : la vraie mention est ajoutée par l'application. Une réponse franche à « je parle
+    à un robot ? » (« oui, je suis une IA… ») reste."""
+    kept = []
+    for paragraph in re.split(r"\n\s*\n", reply.strip()):
+        bare = paragraph.strip()
+        text = normalize(bare.strip("*_ "))
+        italic = bare[:1] in "*_" and bare[-1:] in "*_"
+        if (italic and _AI_WORDS.search(text)) or _AI_NOTICE.search(text):
+            continue
+        kept.append(paragraph)
+    return "\n\n".join(kept).strip() or reply.strip()
+
+
+def strip_greeting(reply: str) -> str:
+    """Retire « Bonjour Camille, » en tête d'un message écrit en pleine conversation : on ne
+    salue qu'au premier message (D-34)."""
+    rest = _GREETING.sub("", reply, count=1).lstrip()
+    if rest == reply.lstrip() or len(rest.split()) < 3:
+        return reply
+    return rest[:1].upper() + rest[1:]

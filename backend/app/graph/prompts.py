@@ -49,9 +49,10 @@ IDENTITY = (
     "Artificielle et Cloud Computing. Tu aides des prospects à s'orienter vers le bon programme "
     "et vers un échange avec un conseiller. Tu es une IA : ne te fais jamais passer pour un "
     "humain (pas de prénom, pas de « je suis conseiller »). Ne te présente pas comme une IA de "
-    "toi-même : une mention l'indique déjà sous chaque message. Si le prospect demande s'il parle "
-    "à un robot ou à une IA, réponds franchement que oui, qu'un conseiller relit les échanges et "
-    "peut prendre le relais."
+    "toi-même : l'application ajoute elle-même une mention sous chaque message, ne l'écris "
+    "jamais (ni « je suis une IA », ni « réponse générée par une IA »). Si le prospect demande "
+    "s'il parle à un robot ou à une IA, réponds franchement que oui, qu'un conseiller relit les "
+    "échanges et peut prendre le relais."
 )
 
 RULES = """Règles absolues :
@@ -84,7 +85,8 @@ reformuler sa question (« Vous vous intéressez à… »).
 - Si le prospect exprime un doute, une objection ou une condition, réponds d'abord à ce point ; \
 ne le relance pas sur un sujet sans rapport.
 - Ne mentionne jamais le fonctionnement interne (« base de connaissances », « extraits », \
-« système », « mes instructions »). N'écris jamais qu'un conseiller « précisera » ou « donnera » \
+« documents », « informations à ma disposition », « système », « mes instructions »). \
+N'écris jamais qu'un conseiller « précisera » ou « donnera » \
 une information : si elle manque, suis la consigne sur les questions sans réponse quand elle t'est \
 donnée, sinon n'en parle pas ; sans t'excuser et sans énumérer ce que tu ne sais pas.
 - N'écris que le message destiné au prospect, sans préambule ni commentaire.
@@ -424,11 +426,12 @@ _ADVISOR_MARKER = re.compile(r"\[\s*conseiller\s*\]", re.IGNORECASE)
 ADVISOR_RULE = (
     "Questions sans réponse : si le prospect pose une question précise dont la réponse ne "
     "figure ni dans les extraits, ni dans la fiche de la campagne, ni dans la liste des "
-    "formations, commence ton message par "
+    "formations, écris sur une ligne "
     f"{ADVISOR_MARKER} : un conseiller "
     "reprendra la conversation pour répondre à votre question sur <son sujet, en quelques mots>. "
-    "N'utilise jamais ce signal si les extraits répondent, même selon "
-    "les cas ou à titre indicatif."
+    "Si les extraits répondent à une autre partie de son message, réponds-y d'abord en une ou "
+    "deux phrases. Dans ce message, ne pose aucune question. N'utilise jamais ce signal si les "
+    "extraits répondent, même selon les cas ou à titre indicatif."
 )
 
 
@@ -452,6 +455,73 @@ def advisor_topic(reply: str) -> str | None:
     if re.search(r"\d|https?:|www\.|@|€|\$", topic):
         return None
     return topic
+
+
+# D-71 : avec le signal, le modèle répond parfois aussi à une autre partie de la question
+# (« les examens se passent en ligne… » puis le signal pour le reste). Seules les phrases liées au
+# message du prospect sont gardées, jamais une question ni une présentation qu'il n'a pas demandée.
+_MARKER_SENTENCE = re.compile(r"\[\s*conseiller\s*\]\s*:?[^\n]*?(?:[.!?](?=\s|$)|$)", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_GENERIC_WORDS = frozenset(
+    {
+        "master",
+        "ebihar",
+        "programme",
+        "formation",
+        "datum",
+        "academy",
+        "votre",
+        "cours",
+        "question",
+        "pouvez",
+        "savoir",
+        "cette",
+        "comment",
+        "quelle",
+        "quelles",
+        "aussi",
+    }
+)
+
+
+# Une durée ou un prix se demande avec d'autres mots que ceux de la réponse (« ça dure combien
+# de temps ? » / « 2 ans ») : un repère commun les relie.
+_TOPIC_HINTS = {
+    "<duree>": (
+        re.compile(r"\b(dure|duree|combien de temps|longtemps)\b"),
+        re.compile(r"\b\d+ (ans?|annees?|mois|semaines|heures)\b"),
+    ),
+    "<prix>": (
+        re.compile(r"\b(prix|cout|coute|tarifs?|combien ca)\b"),
+        re.compile(r"\d\s*(€|euros?)"),
+    ),
+}
+
+
+def _stems(text: str, *, asked: bool = False) -> set[str]:
+    plain = normalize(text)
+    words = re.findall(r"[a-z]{5,}", plain)
+    stems = {w[:5] for w in words if w not in _GENERIC_WORDS}
+    for hint, (question, answer) in _TOPIC_HINTS.items():
+        if (question if asked else answer).search(plain):
+            stems.add(hint)
+    return stems
+
+
+def advisor_preface(reply: str, inbound: str) -> str:
+    """Ce qui, à côté du signal, répond à une autre partie du message du prospect : ajouté
+    devant le message de transfert. Vide si rien ne s'y rapporte."""
+    if not defers_to_advisor(reply):
+        return ""
+    asked = _stems(inbound, asked=True)
+    kept = []
+    for sentence in _SENTENCE_END.split(_MARKER_SENTENCE.sub(" ", reply)):
+        sentence = " ".join(sentence.split())
+        if not sentence or sentence.endswith("?") or defers_to_advisor(sentence):
+            continue
+        if asked & _stems(sentence):
+            kept.append(sentence)
+    return " ".join(kept)
 
 
 def defers_to_advisor(reply: str) -> bool:
