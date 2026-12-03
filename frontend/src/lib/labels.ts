@@ -177,8 +177,6 @@ export const DELIVERY: Record<string, string> = {
 export const TARGETS: Record<string, string> = {
   ebihar_students: "eBIHAR — étudiants",
   compagnons_pros: "Les Compagnons — professionnels",
-  master_candidates: "Master eBIHAR — candidats",
-  master_companies: "Master eBIHAR — entreprises",
 };
 
 export const CAMPAIGN_STATUS: Record<string, string> = {

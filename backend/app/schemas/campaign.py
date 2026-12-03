@@ -60,7 +60,7 @@ class CampaignBrief(BaseModel):
         "",
         max_length=800,
         description="Offre et message clé",
-        examples=["Rentrée de janvier en alternance : frais de dossier offerts"],
+        examples=["Rentrée d'octobre : inscriptions ouvertes toute l'année"],
     )
     key_dates: str = Field(
         "",
