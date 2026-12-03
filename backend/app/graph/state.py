@@ -133,6 +133,7 @@ class SalesAgentState(TypedDict, total=False):
     reply_metadata: dict[str, Any]
     needs_human: bool
     handoff_reason: str | None
+    handoff_topic: str | None
     slots: list[Slot]
     appointment_id: int | None
     followup_scheduled: bool

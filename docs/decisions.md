@@ -976,3 +976,29 @@ alternance que DATUM ne propose pas.
 
 **Conséquence.** Un prospect qui demande une alternance n'obtient pas de réponse inventée : la base de connaissances
 de la campagne n'en parle pas, l'agent passe la main au conseiller (NF-10).
+
+## D-70 — Agent ajusté après la première évaluation de la campagne 2026
+
+**Contexte.** Premières évaluations sur la vraie base de la campagne 2026 (questions sur la base,
+37 cas un par un, 5 prospects simulés) : faits exacts et sourcés, mais plusieurs défauts de forme
+et un défaut de fond.
+
+**Décision.**
+- **Résumé de transfert** : la conversation est donnée au modèle comme un texte à résumer, et non
+  comme des messages à poursuivre ; il répondait parfois « Veuillez me transmettre la conversation ».
+  Une réponse qui n'est pas un résumé est remplacée par le résumé déterministe.
+- **Message de transfert** : il nomme le sujet de la question quand le modèle l'a donné après le
+  signal `[CONSEILLER]` (« Pour votre question sur les bourses d'études, je transmets… ») ; sujet
+  court, sans chiffre ni lien, sinon le message fixe.
+- **Style** : reformuler seulement ce que le prospect dit de lui, jamais sa question ; ne pas
+  ajouter d'information non demandée (prix, dates) ; une objection est traitée avant toute question
+  de qualification ; la question sur la situation ne porte plus que sur une chose ; la question
+  sur le projet est courte et liée au message du prospect.
+- **Mesure** : « Messages à plusieurs questions » compte aussi les questions jointes dans une
+  même phrase (« …, et quel aspect… ? »).
+- **Agenda des évaluations** : les évaluations de la console proposent les vrais créneaux libres
+  du conseiller (agenda par défaut de la console), en lecture seule : la réservation reste
+  fictive, rien n'est créé dans l'agenda. Agenda non branché : créneaux fictifs. Le rapport dit
+  lequel a servi (`meta.agenda`). Le simulateur interactif garde ses créneaux fictifs.
+
+**Conséquence.** Une nouvelle évaluation sur la même base se compare à celle du 3 décembre.

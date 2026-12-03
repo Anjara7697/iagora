@@ -336,6 +336,13 @@ API : `GET/POST /evaluations/custom-conversations`, `PUT/DELETE /evaluations/cus
 `/evaluations/custom-personas` ; `custom: true` ajoute à un passage en vrai modèle les éléments de la console de sa
 suite.
 
+## Agenda des évaluations (D-70)
+
+Les évaluations lancées depuis la console proposent les vrais créneaux libres du conseiller (agenda
+par défaut de la console), en lecture seule : un créneau choisi n'est jamais réservé dans son agenda.
+Si l'agenda n'est pas branché, les créneaux sont fictifs. Le rapport exporté le précise
+(`report.meta.agenda`).
+
 ## Fichier des cas de test (D-68)
 
 `GET /evaluations/console/export` et `POST /evaluations/console/import` (administrateurs, refusés en production) :

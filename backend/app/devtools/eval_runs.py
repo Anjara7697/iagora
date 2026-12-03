@@ -37,8 +37,8 @@ from app.devtools import (
     kb_evaluation,
     prospect_sim,
 )
-from app.devtools.fakes import FakeLLM
-from app.graph.ports import KnowledgeBase, LanguageModel
+from app.devtools.fakes import REAL_SLOTS, FakeLLM
+from app.graph.ports import Calendar, CalendarError, KnowledgeBase, LanguageModel
 from app.integrations.embeddings.base import EmbeddingModel
 from app.integrations.knowledge.factory import create_knowledge_base
 from app.integrations.knowledge.pg_knowledge import PgKnowledgeBase
@@ -753,6 +753,30 @@ def real_knowledge(
     return create_knowledge_base(app_settings, session_factory)
 
 
+def real_calendar(app_settings: Settings) -> Calendar | None:
+    """L'agenda du conseiller, tel que l'agent l'utilise (agenda par défaut de la console quand la
+    campagne n'a pas de responsable). Les tests le remplacent par `None` (créneaux fictifs)."""
+    from app.services.agenda import ConsoleCalendar
+
+    return ConsoleCalendar(app_settings)
+
+
+async def _agenda_for(app_settings: Settings) -> tuple[Calendar | None, str]:
+    """Agenda lu par les évaluations : les vrais créneaux libres du conseiller, sans jamais rien
+    réserver. S'il n'est pas branché, les créneaux restent fictifs et le rapport le dit."""
+    calendar = real_calendar(app_settings)
+    if calendar is None:
+        return None, "créneaux fictifs"
+    try:
+        await calendar.get_available_slots(1)
+    except CalendarError as exc:
+        return None, f"créneaux fictifs ({exc})"
+    except Exception:  # agenda injoignable : le passage se joue quand même
+        logger.exception("Agenda du conseiller injoignable pour l'évaluation")
+        return None, "créneaux fictifs (agenda injoignable)"
+    return calendar, "agenda du conseiller (lecture seule, rien n'est réservé)"
+
+
 async def _knowledge_for(
     run: RunSettings,
     app_settings: Settings,
@@ -805,12 +829,19 @@ async def _execute(
         else:
             model: LanguageModel = llm if run.live else FakeLLM()
             kb, kb_label = await _knowledge_for(run, app_settings, session_factory)
+            agenda, agenda_label = await _agenda_for(app_settings)
+            REAL_SLOTS.set(agenda)
             mode = (
                 f"réel ({llm.provider}/{llm.model})"
                 if run.live
                 else "hors ligne (faux modèle scripté)"
             )
-            meta = {"mode": mode, "model": f"{model.provider}/{model.model}", "knowledge": kb_label}
+            meta = {
+                "mode": mode,
+                "model": f"{model.provider}/{model.model}",
+                "knowledge": kb_label,
+                "agenda": agenda_label,
+            }
             if run.suite == "agent":
 
                 def build_agent() -> dict[str, Any]:

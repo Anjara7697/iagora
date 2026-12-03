@@ -7,6 +7,7 @@ import hashlib
 import math
 import re
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -73,8 +74,14 @@ def make_slots(count: int = 3) -> list[Slot]:
     ]
 
 
+# Évaluations de la console : créneaux lus dans le vrai agenda du conseiller (lecture seule ;
+# la réservation reste fictive, rien n'est créé dans son agenda). Vide hors évaluation.
+REAL_SLOTS: ContextVar[Any] = ContextVar("REAL_SLOTS", default=None)
+
+
 class FakeCalendar:
     def __init__(self, slots: list[Slot] | None = None, fail_booking: bool = False) -> None:
+        self._fixed = slots is not None
         self.slots = make_slots() if slots is None else slots
         self.fail_booking = fail_booking
         self.booked: list[Slot] = []
@@ -87,6 +94,16 @@ class FakeCalendar:
         self, count: int, *, advisor_email: str | None = None, advisor_id: int | None = None
     ) -> list[Slot]:
         self.advisor_emails.append(advisor_email)
+        source = REAL_SLOTS.get()
+        if source is not None and not self._fixed:
+            try:
+                return list(
+                    await source.get_available_slots(
+                        count, advisor_email=advisor_email, advisor_id=advisor_id
+                    )
+                )
+            except CalendarError:
+                pass  # agenda indisponible pendant le passage : créneaux fictifs
         return self.slots[:count]
 
     async def book(
