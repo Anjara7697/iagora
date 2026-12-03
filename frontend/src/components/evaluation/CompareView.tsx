@@ -42,7 +42,7 @@ export default function CompareView({
   const suites = [...new Set(usable.map((r) => r.suite))];
 
   return (
-    <section aria-label="Comparaison de deux passages" className="flex max-w-4xl flex-col gap-5">
+    <section aria-label="Comparaison de deux passages" className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Suite">
           <SelectBox value={suite} onChange={(e) => onChange({ suite: e.target.value as EvaluationView["suite"], a: null, b: null })}>

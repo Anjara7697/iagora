@@ -120,7 +120,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   };
 
   return (
-    <Box as="section" aria-label="Lancer une évaluation" className="max-w-3xl gap-5 p-5">
+    <Box as="section" aria-label="Lancer une évaluation" className="gap-5 p-5">
       <div className="flex flex-col gap-2">
         <Segmented<Suite>
           label="Suite à jouer"
