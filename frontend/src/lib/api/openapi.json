@@ -7794,7 +7794,7 @@
           },
           "real_rag": {
             "default": false,
-            "description": "Vraie recherche sur la base de démonstration",
+            "description": "Ignoré depuis D-67 : la console lit toujours la vraie base",
             "title": "Real Rag",
             "type": "boolean"
           },

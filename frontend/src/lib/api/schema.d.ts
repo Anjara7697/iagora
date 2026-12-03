@@ -5777,7 +5777,7 @@ export interface components {
             price_out?: number | null;
             /**
              * Real Rag
-             * @description Vraie recherche sur la base de démonstration
+             * @description Ignoré depuis D-67 : la console lit toujours la vraie base
              * @default false
              */
             real_rag: boolean;
