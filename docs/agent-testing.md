@@ -89,7 +89,7 @@ python -m app.cli chat --target compagnons_pros --trace
 
 Écrivez comme le prospect. Commandes : `/trace` (détail des étapes du graphe), `/state` (étape, scores, consentement,
 profil), `/reset` (nouveau prospect), `/quit`. L'agenda y est une **doublure** (créneaux fictifs). Avec le vrai
-modèle, la base de connaissances est le vrai RAG interrogé sur les documents **fictifs** chargés par `seed-demo` ;
+modèle, la base de connaissances est le vrai RAG interrogé sur les documents importés dans la console (D-67) ;
 avec `--fake`, un seul fait fictif.
 
 ## Évaluation quantitative
@@ -118,9 +118,10 @@ cas est joué sur un prospect fictif neuf (`eval.*@demo.example.com`) avec le vr
 
 - **Hors ligne (par défaut)**, le faux modèle rejoue l'annotation : 100 % attendu. Cela vérifie l'outil, le jeu de cas
   et les règles du workflow (ces cas sont aussi joués par la CI), **pas** le modèle. Seul `--live` mesure le modèle.
-- **Base de connaissances** : par défaut, la base FICTIVE de démonstration (`demo_kb/`) avec une recherche lexicale,
-  déterministe et sans clé ; `--rag-reel` utilise la vraie recherche sur les documents de démonstration chargés par
-  `seed-demo`. La qualité de la recherche elle-même se mesure avec `kb-eval`.
+- **Base de connaissances** : depuis la page Évaluation, toujours la vraie base, celle des documents importés dans la
+  console (D-67) ; sans clé d'embeddings, le lancement est refusé. En ligne de commande, par défaut, les fichiers de
+  test (`demo_kb/`) avec une recherche lexicale, déterministe et sans clé (c'est ce que joue la CI) ; `--rag-reel`
+  utilise la vraie base. La qualité de la recherche elle-même se mesure avec la suite « Base de connaissances ».
 - **Forme selon le canal (D-38)** : un cas peut indiquer `channel` (canal de la conversation, `email` par défaut),
   `subject` (objet d'email attendu ou non) et `words` ([min, max] mots du message de l'agent) ; l'indicateur
   « Forme selon le canal » les compte, et un écart apparaît dans le rapport.
@@ -265,7 +266,8 @@ comparer deux passages et à tracer l'évolution ; une valeur absente d'un rappo
 
 ## Jeu de cas local (vrais documents d'une campagne)
 
-Les jeux du dépôt portent sur la base FICTIVE de démonstration. Pour mesurer l'agent sur les vrais documents d'une
+Les jeux du dépôt portent sur les fichiers de test (`demo_kb/`) ; la page Évaluation, elle, lit toujours la vraie base
+(D-67) et ses questions « Base de connaissances » s'écrivent dans la console. Pour mesurer l'agent sur les vrais documents d'une
 campagne sans les mettre dans Git (D-28), on écrit un jeu de cas au même format dans un fichier gardé sur le poste,
 puis on le passe avec `--cas` :
 
@@ -275,9 +277,8 @@ python -m app.cli eval-agent --live --cas ~/campagne/cas.json --pause 4 --json c
 python -m app.cli eval-conversations --live --cas ~/campagne/conv.json --pause 4 --json conv-avant.json --cleanup
 ```
 
-Avec `--cas`, la recherche est la vraie (documents importés dans l'application) et les documents fictifs de
-démonstration sont toujours écartés, même si `seed-demo` les a chargés : la mesure ne mélange jamais faits fictifs et
-faits réels. Les rapports `--json` s'importent ensuite dans la page Évaluation pour comparer avant et après.
+Avec `--cas`, la recherche est la vraie (documents importés dans l'application) ; les anciens documents fictifs sont
+toujours écartés : la mesure ne mélange jamais faits fictifs et faits réels. Les rapports `--json` s'importent ensuite dans la page Évaluation pour comparer avant et après.
 
 ## Nettoyage
 
