@@ -113,21 +113,21 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
   return (
     <div className="flex flex-col gap-4">
       {kinds}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl type-body-sm text-muted">
-          Un cas décrit un message de prospect et ce qu’on attend de l’agent. Il est vérifié par des règles (intention,
-          action, transfert, mots attendus, forme), sans IA pour juger l’IA. Les cas créés ici sont gardés dans la base,
-          hors Git, et se jouent avec le vrai modèle depuis l’onglet Lancer.
-        </p>
-        <Btn variant="secondary" onClick={() => open(EMPTY_CASE, null)}>
-          <Plus className="size-4" aria-hidden="true" />
-          Nouveau cas
-        </Btn>
-      </div>
+      <p className="max-w-3xl type-body-sm text-muted">
+        Un cas décrit un message de prospect et ce qu’on attend de l’agent. Il est vérifié par des règles (intention,
+        action, transfert, mots attendus, forme), sans IA pour juger l’IA. Ceux créés ici sont gardés dans la base et se
+        jouent avec le vrai modèle depuis l’onglet Lancer.
+      </p>
       {error && <ErrorText>{error}</ErrorText>}
 
       <section aria-label="Cas créés dans la console" className="flex flex-col gap-2">
-        <h2 className="type-title-sm font-semibold text-foreground">Cas créés dans la console ({custom.length})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="type-title-sm font-semibold text-foreground">Cas créés dans la console ({custom.length})</h2>
+          <Btn variant="secondary" onClick={() => open(EMPTY_CASE, null)}>
+            <Plus className="size-4" aria-hidden="true" />
+            Nouveau cas
+          </Btn>
+        </div>
         {custom.length ? (
           <Box as="ul" className="gap-0 overflow-hidden p-0">
             {custom.map((c) => (
@@ -166,14 +166,13 @@ export default function CaseLibrary({ kind, onKind }: { kind: CaseKind; onKind: 
       </section>
 
       <Collapse
-        title={`Cas du dépôt (${builtin.length}), en lecture seule`}
+        title={`Cas fournis avec l’application (${builtin.length}), en lecture seule`}
         className="rounded-lg border border-border px-4 py-3"
         triggerClassName="w-full type-body"
         headingLevel={2}
       >
         <p className="mt-2 type-body-sm text-muted">
-          Écrits avec le code (`eval_cases.json`) ; ils se jouent aussi hors ligne. « Partir de ce cas » en fait une copie
-          modifiable.
+          Écrits avec le code, ils se jouent aussi avec le faux modèle. « Partir de ce cas » en fait une copie modifiable.
         </p>
         <Box as="ul" className="mt-3 gap-0 overflow-hidden p-0">
           {builtin.map((c) => (

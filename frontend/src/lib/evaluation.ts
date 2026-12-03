@@ -147,10 +147,11 @@ export type Catalog = {
   running: string | null;
 };
 
+/** Ordre unique des suites dans toute la page (filtres, lancement, cas de test) : du plus simple au plus large. */
 export const SUITES: Record<Suite, string> = {
+  agent: "Cas un par un",
   conversations: "Conversations",
   simulation: "Prospects simulés",
-  agent: "Cas un par un",
   kb: "Base de connaissances",
 };
 

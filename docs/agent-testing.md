@@ -233,8 +233,8 @@ Dans la console, **Évaluation** (groupe « Outils de test » du menu, sous Simu
   Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
   trois appels par message (lecture, rédaction, et le prospect simulé).
 - **Cas de test** (D-65, D-66) : trois sortes d'éléments créés dans la console, au choix (Cas un par un,
-  Conversations, Prospects simulés), à créer, modifier, dupliquer ou supprimer ; les cas du dépôt en lecture seule
-  (« Partir de ce cas » en fait une copie modifiable). Voir plus bas.
+  Conversations, Prospects simulés), à créer, modifier, dupliquer ou supprimer ; ceux fournis avec l'application en lecture
+  seule (« Partir de ce cas » en fait une copie d'un cas). Voir plus bas.
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.

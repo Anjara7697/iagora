@@ -408,7 +408,7 @@ test("cas de test : modifier, partir d'un cas du dépôt, supprimer après confi
   expect(calls.cases.at(-1)).toMatchObject({ method: "PUT", path: "/evaluations/cases/perso_1" });
 
   // Le dépôt en lecture seule : « Partir de ce cas » ouvre une copie à créer.
-  await page.getByRole("button", { name: /Cas du dépôt \(1\)/ }).click();
+  await page.getByRole("button", { name: /Cas fournis avec l’application \(1\)/ }).click();
   await page.getByRole("button", { name: "Partir du cas kb_duree_ebihar" }).click();
   const copy = page.getByRole("dialog", { name: "Nouveau cas" });
   await expect(copy.getByLabel("Message du prospect")).toHaveValue(BUILTIN_CASE.message);
@@ -419,6 +419,15 @@ test("cas de test : modifier, partir d'un cas du dépôt, supprimer après confi
   await expect(page.getByText("Cas de test supprimé", { exact: true })).toBeVisible();
   expect(calls.cases.at(-1)).toMatchObject({ method: "DELETE", path: "/evaluations/cases/perso_1" });
   await expect(page.getByRole("heading", { name: "Aucun cas créé dans la console" })).toBeVisible();
+});
+
+test("un seul ordre des suites partout : filtres, lancement, cas de test", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/evaluation?tab=launch");
+  const order = ["Cas un par un", "Conversations", "Prospects simulés", "Base de connaissances"];
+  await expect(page.getByRole("tablist", { name: "Suite à jouer" }).getByRole("tab")).toHaveText(order);
+  await page.getByRole("tab", { name: "Cas de test" }).click();
+  await expect(page.getByRole("tablist", { name: "Sorte d’élément" }).getByRole("tab")).toHaveText(order.slice(0, 3));
 });
 
 test("lancer : les cas de la console ne se jouent qu'avec le vrai modèle (D-65)", async ({ page }) => {
@@ -442,6 +451,10 @@ test("conversations écrites dans la console : messages et attentes, puis lancem
   const calls = await mockApi(page);
   await open(page, "/evaluation?tab=cases&suite=conversations");
   await expect(page.getByRole("heading", { name: "Aucune conversation créée dans la console" })).toBeVisible();
+  // Même présentation que les cas : explication, puis celles fournies avec l'application, en lecture seule.
+  await expect(page.getByText(/Une conversation enchaîne les messages d’un prospect/)).toBeVisible();
+  await page.getByRole("button", { name: /Conversations fournies avec l’application \(2\)/ }).click();
+  await expect(page.getByText("Parcours jusqu’au rendez-vous")).toBeVisible();
   await auditA11y(page, "évaluation : conversations de la console vides", [], { strict: true });
   await page.getByRole("button", { name: "Nouvelle conversation" }).click();
   const panel = page.getByRole("dialog", { name: "Nouvelle conversation" });

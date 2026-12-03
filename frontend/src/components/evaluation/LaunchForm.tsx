@@ -126,7 +126,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
           label="Suite à jouer"
           value={suite}
           onChange={changeSuite}
-          options={(["conversations", "simulation", "agent", "kb"] as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
+          options={(Object.keys(SUITES) as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
         />
         <p className="type-body-sm text-muted">{SUITE_HINTS[suite]}</p>
       </div>
