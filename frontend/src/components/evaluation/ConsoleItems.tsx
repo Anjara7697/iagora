@@ -4,7 +4,7 @@
  * Conversations et profils de prospects simulés écrits dans la console (D-66), dans l'onglet « Cas de test ».
  * Une conversation : des messages du prospect, chacun avec ses attentes facultatives (transfert, mots attendus,
  * intention, action), vérifiés comme un cas. Un profil : un second modèle joue ce prospect. Les deux se jouent avec
- * le vrai modèle seulement ; ceux du dépôt restent dans leurs fichiers.
+ * le vrai modèle seulement ; ceux du dépôt servent à la CI (D-68).
  */
 
 import { toast } from "@heroui/react";
@@ -39,7 +39,7 @@ import { useDiscardGuard } from "@/components/ds/useDiscardGuard";
 import { expectations } from "@/components/evaluation/CaseLibrary";
 import { EMPTY_CASE } from "@/components/evaluation/CaseEditor";
 import { api, failure } from "@/lib/api";
-import type { CasesResponse, Catalog } from "@/lib/evaluation";
+import type { CasesResponse } from "@/lib/evaluation";
 import { ACTIONS, HANDOFF_REASONS, INTENTS, label } from "@/lib/labels";
 import { useApi } from "@/lib/useApi";
 
@@ -467,14 +467,6 @@ export default function ConsoleItems({
   const list = useApi<
     (ConsoleConversation & ConsolePersona & { id: string })[]
   >(API_PATH[kind]);
-  // Ceux fournis avec l'application, en lecture seule (titres lus dans le catalogue des passages).
-  const catalog = useApi<Catalog>("/evaluations/catalog");
-  const provided = (
-    catalog.data?.suites.find(
-      (s) =>
-        s.key === (kind === "conversations" ? "conversations" : "simulation"),
-    )?.items ?? []
-  ).filter((i) => !i.custom);
   const [editor, setEditor] = useState<{
     initial: ConsoleConversation | ConsolePersona;
     id: string | null;
@@ -655,36 +647,6 @@ export default function ConsoleItems({
               list.reload();
             }}
           />
-        )}
-        {provided.length > 0 && (
-          <Collapse
-            title={`${kind === "conversations" ? "Conversations fournies" : "Profils fournis"} avec l’application (${provided.length}), en lecture seule`}
-            className="rounded-lg border border-border px-4 py-3"
-            triggerClassName="w-full type-body"
-            headingLevel={2}
-          >
-            <p className="mt-2 type-body-sm text-muted">
-              Écrits avec le code, ils se jouent aussi avec le faux modèle.
-            </p>
-            <Box as="ul" className="mt-3 gap-0 overflow-hidden p-0">
-              {provided.map((i) => (
-                <li
-                  key={i.id}
-                  className="flex flex-wrap items-center gap-2 border-t border-separator px-5 py-3 first:border-t-0"
-                >
-                  <span className="type-body text-foreground">{i.title}</span>
-                  {i.turns && (
-                    <Tag tone="muted">
-                      {kind === "conversations"
-                        ? `${i.turns} messages`
-                        : `${i.turns} messages au plus`}
-                    </Tag>
-                  )}
-                  {i.live_only && <Tag tone="muted">vrai modèle seulement</Tag>}
-                </li>
-              ))}
-            </Box>
-          </Collapse>
         )}
         <ConfirmDialog
           isOpen={removing !== null}

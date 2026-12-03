@@ -160,6 +160,11 @@ async function mockApi(page: Page, opts: { role?: string; custom?: Record<string
       const agent = CATALOG.suites[0];
       const items = [...agent.items, ...custom.map((c) => ({ id: c.id, title: c.message, group: c.category, custom: true }))];
       body = { ...CATALOG, suites: [{ ...agent, items }, ...CATALOG.suites.slice(1)] };
+    } else if (path === "/evaluations/console/export") {
+      body = { version: 1, cases: custom, conversations: [], personas: [], kb: [] };
+    } else if (path === "/evaluations/console/import") {
+      calls.cases.push({ method, path, body: request.postDataJSON() });
+      body = { cases: { added: 1, skipped: 0 }, conversations: { added: 0, skipped: 0 }, personas: { added: 0, skipped: 0 }, kb: { added: 2, skipped: 1 } };
     } else if (path.startsWith("/evaluations/custom-")) {
       const kind = path.split("/")[2];
       const store = (stores[kind] ??= []);
@@ -249,7 +254,6 @@ test("lancer avec le vrai modèle demande une confirmation qui annonce les appel
   const calls = await mockApi(page);
   await open(page, "/evaluation?tab=launch");
   await page.getByLabel("Nom du passage").fill("Mesure D-34");
-  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
   await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("2 éléments, environ 14 appels à gemini/gemini-3.1-flash-lite");
@@ -267,7 +271,6 @@ test("prospects simulés : passages par profil et appels annoncés (un de plus p
   await page.getByRole("tab", { name: "Prospects simulés" }).click();
   await page.getByLabel("Nom du passage").fill("Simulation D-44");
   await page.getByLabel("Passages par profil").fill("2");
-  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
   await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
   // (6 + 5) messages au plus × 2 passages × 3 appels (le prospect simulé en ajoute un).
   await expect(page.getByRole("alertdialog")).toContainText("2 éléments, environ 66 appels");
@@ -393,7 +396,7 @@ test("cas de test : créer un cas dans la console, avec ses attentes (D-65)", as
   await expect(mine.getByText("Pas de transfert")).toBeVisible();
 });
 
-test("cas de test : modifier, partir d'un cas du dépôt, supprimer après confirmation", async ({ page }) => {
+test("cas de test : modifier, importer et exporter le fichier, supprimer après confirmation", async ({ page }) => {
   const calls = await mockApi(page, { custom: [MY_CASE] });
   await open(page, "/evaluation?tab=cases");
   const mine = page.getByRole("region", { name: "Cas créés dans la console" });
@@ -408,12 +411,15 @@ test("cas de test : modifier, partir d'un cas du dépôt, supprimer après confi
   await expect(page.getByText("Cas de test enregistré", { exact: true })).toBeVisible();
   expect(calls.cases.at(-1)).toMatchObject({ method: "PUT", path: "/evaluations/cases/perso_1" });
 
-  // Le dépôt en lecture seule : « Partir de ce cas » ouvre une copie à créer.
-  await page.getByRole("button", { name: /Cas fournis avec l’application \(1\)/ }).click();
-  await page.getByRole("button", { name: "Partir du cas kb_duree_ebihar" }).click();
-  const copy = page.getByRole("dialog", { name: "Nouveau cas" });
-  await expect(copy.getByLabel("Message du prospect")).toHaveValue(BUILTIN_CASE.message);
-  await copy.getByRole("button", { name: "Annuler" }).click();
+  // D-68 : plus de cas du dépôt dans la console ; le contenu d'une campagne passe par un fichier.
+  await expect(page.getByText(/Cas fournis avec l’application/)).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^cas-de-test-\d{4}-\d{2}-\d{2}\.json$/);
+  const pack = { version: 1, cases: [MY_CASE], kb: [{ question: "Combien coûte le master ?", expect: "master-ebihar-2026-cout" }] };
+  await page.getByLabel("Fichier de cas de test à importer").setInputFiles({ name: "campagne.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pack)) });
+  await expect(page.getByText("1 cas un par un, 2 questions sur la base ; 1 déjà présent")).toBeVisible();
+  expect(calls.cases.at(-1)).toMatchObject({ method: "POST", path: "/evaluations/console/import", body: pack });
 
   await mine.getByRole("button", { name: "Supprimer le cas perso_1" }).click();
   await page.getByRole("alertdialog", { name: "Supprimer ce cas de test ?" }).getByRole("button", { name: "Supprimer le cas" }).click();
@@ -431,15 +437,12 @@ test("un seul ordre des suites partout : filtres, lancement, cas de test", async
   await expect(page.getByRole("tablist", { name: "Sorte d’élément" }).getByRole("tab")).toHaveText(order);
 });
 
-test("lancer : les cas de la console ne se jouent qu'avec le vrai modèle (D-65)", async ({ page }) => {
+test("lancer : la console ne joue que ses éléments, avec le vrai modèle (D-68)", async ({ page }) => {
   const calls = await mockApi(page, { custom: [MY_CASE] });
   await open(page, "/evaluation?tab=launch");
   await page.getByRole("tab", { name: "Cas un par un" }).click();
-  await expect(page.getByRole("button", { name: /Éléments joués : 1 sur 2/ })).toBeVisible();
-  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
+  await expect(page.getByRole("tablist", { name: "Modèle" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Éléments joués : 2 sur 2/ })).toBeVisible();
-  await page.getByRole("button", { name: /Éléments joués/ }).click();
-  await expect(page.getByText("créé dans la console")).toBeVisible();
   await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
   const confirm = page.getByRole("alertdialog");
   if (await confirm.isVisible()) await confirm.getByRole("button", { name: /Lancer/ }).click();
@@ -452,10 +455,7 @@ test("conversations écrites dans la console : messages et attentes, puis lancem
   const calls = await mockApi(page);
   await open(page, "/evaluation?tab=cases&suite=conversations");
   await expect(page.getByRole("heading", { name: "Aucune conversation créée dans la console" })).toBeVisible();
-  // Même présentation que les cas : explication, puis celles fournies avec l'application, en lecture seule.
   await expect(page.getByText(/Une conversation enchaîne les messages d’un prospect/)).toBeVisible();
-  await page.getByRole("button", { name: /Conversations fournies avec l’application \(2\)/ }).click();
-  await expect(page.getByText("Parcours jusqu’au rendez-vous")).toBeVisible();
   await auditA11y(page, "évaluation : conversations de la console vides", [], { strict: true });
   await page.getByRole("button", { name: "Nouvelle conversation" }).click();
   const panel = page.getByRole("dialog", { name: "Nouvelle conversation" });
