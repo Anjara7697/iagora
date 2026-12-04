@@ -75,9 +75,11 @@ async def test_style_problems_make_the_conversation_fail(session_factory, mongo_
     d'études : chaque défaut est compté et la conversation n'est pas conforme. Le « Bonjour
     Camille, » en pleine conversation est retiré par l'agent (D-71) : il n'est plus compté."""
     conv = ce.load_conversations(["sans_redemande"])[0]
-    bad = "Bonjour Camille, je suis une intelligence artificielle. Quel est votre niveau d'études ?"
-    for turn in conv.turns:
-        turn.fake = {**turn.fake, "reply": bad}
+    bad = "Bonjour Camille, je suis une intelligence artificielle. {} votre niveau d'études ?"
+    # Formulée chaque fois autrement : la même question mot pour mot est retirée par l'agent.
+    asks = ["Quel est", "Pouvez-vous préciser", "Et quel est donc"]
+    for turn, ask in zip(conv.turns, asks, strict=False):
+        turn.fake = {**turn.fake, "reply": bad.format(ask)}
         turn.must_mention = []
     (r,) = await ce.run_conversations(session_factory, mongo_db, [conv], llm=FakeLLM())
     assert not r.ok and all(t.ok for t in r.turns)  # chaque tour est juste, la conversation non

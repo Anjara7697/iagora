@@ -1024,3 +1024,48 @@ transfère une autre partie de la question.
 - **Résumé de transfert** : il dit quelle question attend la réponse du conseiller.
 
 **Conséquence.** Une nouvelle évaluation se compare à celle du 3 décembre (après D-70).
+
+## D-72 — Garde-fous après la troisième évaluation de la campagne 2026
+
+**Contexte.** Troisième série d'évaluations (après D-71) : 9/9 conversations, mais une phrase
+« les extraits ne mentionnent pas… » est partie devant un transfert, le modèle a transféré une
+question à laquelle les extraits répondaient (certifications), il a reposé mot pour mot une
+question restée sans réponse, et la même question de fin revenait dans un cas sur trois.
+
+**Décision.**
+- **Réponse partielle** : une phrase qui renvoie au conseiller ou cite les sources internes ne
+  part jamais devant le transfert, et la salutation en est retirée.
+- **Signal trop prudent** : quand le modèle écrit `[CONSEILLER]` alors qu'un mot propre à la
+  question se retrouve dans les extraits, il refait un essai qui lui demande de relire les
+  extraits ; il garde le signal s'ils ne répondent vraiment pas.
+- **Question reposée** : une question que l'agent a déjà posée mot pour mot est retirée du
+  message, quelle que soit la consigne suivie par le modèle.
+- **Question sur le projet** : plus d'exemple toute faite (« Qu'est-ce qui vous attire… ») ; la
+  question part de ce que le prospect vient de dire ou de demander.
+- **Transfert sans sujet** : une question sans réponse donne « Pour cette question, je
+  transmets… ».
+- **Mesure** : le résumé pour le conseiller n'est plus compté parmi les brouillons de l'agent
+  (« brouillons non sourcés » le comptait à tort).
+
+## D-73 — Rendez-vous plutôt que transfert sec pour un prospect engagé
+
+**Contexte.** Dans les prospects simulés de la campagne 2026, aucune conversation ne finissait
+sur un rendez-vous : une question absente de la base donnait un transfert sec, même pour un
+prospect qualifié, et « je vais réfléchir » ou une objection répétée restaient sans suite.
+
+**Décision.** Le responsable du projet choisit le rendez-vous.
+- **Question sans réponse dans la base** : si le prospect est engagé (il a déjà échangé avec
+  l'agent et dit au moins une chose sur lui), l'agent répond à ce qu'il peut, écrit « Pour votre
+  question sur …, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous
+  répondra », puis propose les vrais créneaux. La question en attente est gardée avec la
+  proposition (`pending_question`). Sans créneau (agenda absent ou plein), le transfert a lieu
+  comme avant. Un prospect au premier message, ou qui a déjà un rendez-vous proposé ou pris,
+  est transféré comme avant.
+- **Hésitation ou objection** : « je vais réfléchir », « j'hésite », ou un message négatif
+  après au moins deux messages de l'agent : l'agent répond à ce point, puis propose les vrais
+  créneaux (une fois).
+- L'agent ne propose toujours pas de rendez-vous lui-même dans son texte : seule l'application
+  le fait, avec de vrais créneaux.
+
+**Conséquence.** Les cas de la console qui attendaient un transfert pour un prospect engagé
+attendent désormais une proposition de rendez-vous.

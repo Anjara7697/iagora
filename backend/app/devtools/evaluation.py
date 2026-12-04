@@ -36,6 +36,7 @@ from app.agents.runtime import run_agent
 from app.devtools import runner
 from app.devtools.fakes import FakeCalendar, FakeLLM, _tokens
 from app.graph import policy, prompts
+from app.graph.nodes import SUMMARY_SYSTEM
 from app.graph.ports import ChatMessage, KnowledgeBase, LanguageModel, Passage, T
 from app.graph.state import Qualification
 from app.models.enums import SenderType
@@ -248,7 +249,8 @@ class MeteredLLM:
                 True,
             )
         )
-        self.raw_replies.append(text)
+        if system != SUMMARY_SYSTEM:  # le résumé pour le conseiller n'est pas une réponse
+            self.raw_replies.append(text)
         return text
 
     async def extract(self, system: str, messages: Sequence[ChatMessage], schema: type[T]) -> T:

@@ -135,6 +135,7 @@ class SalesAgentState(TypedDict, total=False):
     handoff_reason: str | None
     handoff_topic: str | None
     handoff_preface: str | None
+    meeting_for_question: bool
     slots: list[Slot]
     appointment_id: int | None
     followup_scheduled: bool

@@ -47,9 +47,15 @@ HANDOFF_MESSAGE = (
 )
 
 
-def handoff_message(topic: str | None) -> str:
-    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné."""
+def handoff_message(topic: str | None, *, question: bool = False) -> str:
+    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné. Sans
+    sujet, une question sans réponse est tout de même reprise (« Pour cette question… »)."""
     if not topic:
+        if question:
+            return (
+                "Pour cette question, je transmets votre demande à un conseiller de DATUM "
+                "Academy, qui reprendra la conversation avec vous."
+            )
         return HANDOFF_MESSAGE
     return (
         f"Pour votre question {topic}, je transmets votre demande à un conseiller de DATUM "
@@ -289,6 +295,8 @@ class WorkflowNodes:
             and not about_agent
         ):
             # F-20 / NF-10 : question hors base de connaissances -> on ne devine pas.
+            if policy.can_offer_meeting(state):
+                return self._meeting_for_question(None, "", "question sans extrait validé")
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
@@ -344,6 +352,14 @@ class WorkflowNodes:
                 await self.deps.llm.generate(system, messages), files
             )
             claims, banned = check(reply, attached)
+            if prompts.defers_to_advisor(reply) and prompts.passages_cover(text, passages):
+                # D-72 : signal trop prudent alors que les extraits parlent du sujet : un essai
+                # de plus, qui garde le signal s'ils ne répondent vraiment pas.
+                attached, reply = prompts.split_attachments(
+                    await self.deps.llm.generate(system + prompts.COVERED_RETRY_NOTE, messages),
+                    files,
+                )
+                claims, banned = check(reply, attached)
             if claims or banned:  # un seul nouvel essai, plus strict
                 note = (prompts.strict_retry_note(claims) if claims else "") + (
                     prompts.banned_retry_note(banned) if banned else ""
@@ -380,6 +396,10 @@ class WorkflowNodes:
             preface = prompts.advisor_preface(reply, text)
             if preface and any(check(preface, [])):
                 preface = ""
+            if policy.can_offer_meeting(state) and mode != "nurture":
+                return self._meeting_for_question(
+                    prompts.advisor_topic(reply), preface, "réponse absente des extraits"
+                )
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
@@ -399,6 +419,7 @@ class WorkflowNodes:
         reply = policy.strip_ai_notice(reply)
         if state["trigger"] == "inbound_message" and any(m.role != "prospect" for m in ctx.history):
             reply = policy.strip_greeting(reply)
+        reply = policy.drop_repeated_question(reply, ctx.history)
         if state["trigger"] != "first_contact" or not prompts.is_email(ctx.channel):
             subject = None
         elif imposed := prompts.imposed_subject(ctx):
@@ -441,6 +462,26 @@ class WorkflowNodes:
                 + (", consigne du conseiller suivie" if instruction else "")
                 + ")",
             ),
+        }
+
+    @staticmethod
+    def _meeting_for_question(topic: str | None, preface: str, why: str) -> Update:
+        """D-73 : prospect engagé et question sans réponse dans la base -> de vrais créneaux
+        avec un conseiller, qui répondra, plutôt qu'un transfert sec. Sans créneau, le
+        transfert a lieu (get_calendar_slots)."""
+        return {
+            "decision": Decision(
+                Action.PROPOSE_MEETING,
+                "Question sans réponse dans la base, prospect engagé : créneaux avec un conseiller",
+                answer_first=True,
+            ),
+            "meeting_for_question": True,
+            "handoff_topic": topic,
+            "handoff_preface": preface or None,
+            "reply_text": prompts.meeting_for_question(topic, preface),
+            "reply_metadata": {"mode": "continue"},
+            "needs_human": False,
+            "trace": _t("generate_response", f"{why} : créneaux avec un conseiller"),
         }
 
     async def send_message(self, state: SalesAgentState) -> Update:
@@ -488,6 +529,9 @@ class WorkflowNodes:
         # Créneaux proposés après une réponse (D-33) : sans agenda, la réponse part seule, sans
         # transfert ; le rendez-vous reste possible si le prospect le demande ensuite.
         after_answer = state["decision"].answer_first and bool(state.get("reply_text"))
+        if state.get("meeting_for_question"):
+            # D-73 : le message promet un conseiller ; sans créneau, le transfert tient parole.
+            after_answer = False
         try:
             slots = await self.deps.calendar.get_available_slots(
                 NUMBER_OF_SLOTS,
@@ -506,6 +550,8 @@ class WorkflowNodes:
                 if isinstance(exc, CalendarNotConfiguredError)
                 else "agenda_indisponible"
             )
+            if state.get("meeting_for_question"):
+                reason = "question_hors_base"
             return {
                 "slots": [],
                 "needs_human": True,
@@ -518,7 +564,9 @@ class WorkflowNodes:
             return {
                 "slots": [],
                 "needs_human": True,
-                "handoff_reason": "aucun_creneau",
+                "handoff_reason": "question_hors_base"
+                if state.get("meeting_for_question")
+                else "aucun_creneau",
                 "trace": _t("get_calendar_slots", "aucun créneau disponible"),
             }
         return {
@@ -538,7 +586,9 @@ class WorkflowNodes:
             f"Academy :\n{lines}\nRépondez avec le numéro du créneau qui vous convient."
         )
         answer = state.get("reply_text") if state["decision"].answer_first else None
-        if answer:
+        if answer and state.get("meeting_for_question"):
+            text = f"{answer}\n\nVoici {offer}"  # D-73 : la question attend le conseiller
+        elif answer:
             # D-33 : la réponse rédigée (et vérifiée) d'abord, puis les vrais créneaux.
             text = f"{answer}\n\nPour avancer, voici {offer}"
         else:
@@ -555,6 +605,8 @@ class WorkflowNodes:
                 for s in slots
             ],
         }
+        if state.get("meeting_for_question"):
+            metadata["pending_question"] = state.get("inbound_text", "")
         if answer:
             # Les `answer_chars` premiers caractères sont rédigés par le modèle ; la suite (les
             # créneaux) est écrite par le code.
@@ -652,8 +704,9 @@ class WorkflowNodes:
             target_code=ctx.target_code,
         )
         await self.deps.gateway.save_handoff(ctx.conversation_id, sheet)
+        out_of_base = reason == "question_hors_base"
         message = handoff_message(
-            state.get("handoff_topic") if reason == "question_hors_base" else None
+            state.get("handoff_topic") if out_of_base else None, question=out_of_base
         )
         if reason == "question_hors_base" and (preface := state.get("handoff_preface")):
             message = f"{preface}\n\n{message}"
