@@ -16,7 +16,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   return (
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
-        <title>Erreur · IAGORA</title>
+        <title>Erreur · DATUM Academy</title>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>

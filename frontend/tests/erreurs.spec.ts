@@ -13,12 +13,12 @@ test("adresse inconnue : page introuvable dans la console, titre et retour à l'
   const response = await page.goto("/cet-ecran-n-existe-pas");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page introuvable", exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("Page introuvable · IAGORA");
+  await expect(page).toHaveTitle("Page introuvable · DATUM Academy");
   await expect(page.getByRole("banner")).toBeVisible();
   await auditA11y(page, "page introuvable");
   await page.getByRole("link", { name: "Revenir à Aujourd’hui" }).click();
   await expect(page.getByRole("heading", { name: "Bonjour Nadia" })).toBeVisible();
-  await expect(page).toHaveTitle("Aujourd’hui · IAGORA");
+  await expect(page).toHaveTitle("Aujourd’hui · DATUM Academy");
 });
 
 test("erreur d'affichage : message en français, menu conservé, « Réessayer » réaffiche l'écran", async ({ page }) => {
@@ -50,15 +50,15 @@ test("erreur d'affichage : message en français, menu conservé, « Réessayer �
 test("titre du document propre à chaque écran, mis à jour en naviguant", async ({ page }) => {
   await mockConsole(page);
   await page.goto("/login");
-  await expect(page).toHaveTitle("Connexion · IAGORA");
+  await expect(page).toHaveTitle("Connexion · DATUM Academy");
   await page.goto("/campaigns/1");
   await expect(page.getByRole("heading", { name: "Recrutement eBIHAR 2026", exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("Campagne · IAGORA");
+  await expect(page).toHaveTitle("Campagne · DATUM Academy");
   await page.goto("/prospects");
-  await expect(page).toHaveTitle("Prospects · IAGORA");
+  await expect(page).toHaveTitle("Prospects · DATUM Academy");
   await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Paramètres" }).click();
   await expect(page.getByRole("heading", { name: "Paramètres", exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("Paramètres · IAGORA");
+  await expect(page).toHaveTitle("Paramètres · DATUM Academy");
 });
 
 test("fiche impossible à charger : le titre de page reste affiché, « introuvable » pour un 404", { tag: ["@mobile"] }, async ({ page }) => {

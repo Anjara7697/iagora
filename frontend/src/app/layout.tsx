@@ -7,9 +7,9 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./heroui.css";
 
 export const metadata: Metadata = {
-  // Chaque écran donne son titre complet (`layout.tsx` de sa route, d'après `documentTitle`) : « Prospects · IAGORA ».
+  // Chaque écran donne son titre complet (`layout.tsx` de sa route, d'après `documentTitle`) : « Prospects · DATUM Academy ».
   // L'accueil, seul écran sans titre propre, prend la valeur par défaut ; le gabarit sert à la page introuvable.
-  title: { template: "%s · IAGORA", default: "Aujourd’hui · IAGORA" },
+  title: { template: "%s · DATUM Academy", default: "Aujourd’hui · DATUM Academy" },
   description: "Console de l’Agent Intelligent Commercial 2.0",
 };
 

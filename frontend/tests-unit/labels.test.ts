@@ -83,9 +83,9 @@ test("pageTitle : titre de chaque écran, routes dynamiques comprises", () => {
   assert.equal(pageTitle("/prospects/[id]"), "Fiche prospect");
   assert.equal(pageTitle("/settings/testing"), "Tests et démonstration");
   assert.equal(pageTitle("/login"), "Connexion");
-  assert.equal(pageTitle("/inconnu"), "IAGORA");
+  assert.equal(pageTitle("/inconnu"), "DATUM Academy");
 });
 
 test("documentTitle : titre de l'écran suivi du nom du produit", () => {
-  assert.equal(documentTitle("/prospects"), "Prospects · IAGORA");
+  assert.equal(documentTitle("/prospects"), "Prospects · DATUM Academy");
 });

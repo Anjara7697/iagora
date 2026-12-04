@@ -76,7 +76,7 @@ export const CONNECTORS: Connector[] = [
 
 type State = { tone: "success" | "warning" | "default"; label: string; link?: { href: string; text: string } };
 
-/** État de chaque connecteur dans IAGORA (lu sur les réglages d'Intégrations ; l'administrateur seul y a accès). */
+/** État de chaque connecteur dans l’application (lu sur les réglages d'Intégrations ; l'administrateur seul y a accès). */
 function useConnectorStates(): Record<ConnectorId, State | null> {
   const meta = useApi<MetaSettings>("/integrations/meta");
   const tokens = useApi<ServiceToken[]>("/integrations/tokens");

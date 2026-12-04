@@ -240,7 +240,7 @@ export function MetaLeadSettings({
           <h3 className="type-body font-semibold text-foreground">Correspondance des formulaires</h3>
           <p className="type-caption leading-4.5 text-muted">
             Un identifiant de formulaire Meta correspond à une seule source de
-            campagne IAGORA.
+            campagne de l’application.
           </p>
         </div>
         {cfg.mappings.map((mapping) => (
