@@ -1165,3 +1165,24 @@ permettent d'anticiper, tirées des documents officiels :
 - commencer avant la rentrée : parcours Oracle Associate gratuits ;
 - justifier ses certificats Oracle pour le tarif réduit ;
 - reconnaissance du diplôme : Master of Science européen accrédité, ECTS.
+
+## D-77 — Répondre à la question posée, pas à côté
+
+**Contexte.** La septième évaluation de la campagne 2026 (4 décembre, v4) mesure l'effet de
+D-76 : sur les prospects simulés, les questions d'exploration passent de 0 à 1 et les
+reformulations de 0 à 2, et les cinq conversations sont conformes. Cinq échecs restent :
+- trois cas (« bourses », « reconnu par l'État », « Erasmus Mundus ») : l'agent répond avec un
+  fait voisin (le prix, l'accréditation européenne) au lieu de transférer la question ;
+- une durée écrite en toutes lettres (« un ou deux ans », « une année ») n'est pas reconnue
+  comme réponse à « combien de temps dure… » : elle disparaît devant le transfert CPF.
+
+**Décision.**
+- **Méthode de vente** : un fait voisin ne remplace jamais la réponse ; si les extraits ne
+  répondent pas à la question elle-même, le signal du conseiller est utilisé pour cette partie.
+- **Noms absents des extraits** (D-75) : un nom propre en milieu de phrase (« Erasmus »,
+  « l'État ») est signalé comme un sigle.
+- **Durées** : « un an », « un ou deux ans », « une année » relient la réponse à la question de
+  durée, comme « 2 ans ».
+
+**Hors code.** Les cas de test de la campagne (hors Git, D-28) acceptent « une année » et
+« un ou deux ans » comme réponse de durée, conformes à la fiche.

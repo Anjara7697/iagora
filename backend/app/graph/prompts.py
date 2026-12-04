@@ -497,7 +497,11 @@ _QUESTION_WORDS = frozenset({"exist", "possi", "obten", "propo", "faire", "avoir
 _TOPIC_HINTS = {
     "<duree>": (
         re.compile(r"\b(dure|duree|combien de temps|longtemps)\b"),
-        re.compile(r"\b\d+ (ans?|annees?|mois|semaines|heures)\b"),
+        # « 1 an », « un ou deux ans », « une année » (D-77).
+        re.compile(
+            r"\b(\d+|une?|deux|trois|quatre|six|douze)( ou (\d+|deux|trois))? "
+            r"(ans?|annees?|mois|semaines|heures)\b"
+        ),
     ),
     "<prix>": (
         re.compile(r"\b(prix|cout|coute|tarifs?|combien ca)\b"),
@@ -543,12 +547,15 @@ COVERED_RETRY_NOTE = (
 )
 
 
-_NAME = re.compile(r"\b\w*[A-Z]\w*[A-Z]\w*\b")
+# Sigle ou nom à majuscules internes (« eMIAGE »), ou nom propre en milieu de phrase
+# (« Erasmus », « l'État ») : D-75, D-77.
+_NAME = re.compile(r"\b\w*[A-Z]\w*[A-Z]\w*\b|(?:(?<=[\w,;:] )|(?<=['’]))[A-ZÀ-Ý][a-zà-ÿ]{2,}\b")
 
 
 def unknown_names(inbound: str, passages: Sequence[Passage]) -> list[str]:
-    """D-75 : noms précis (sigles, noms à majuscules internes : « eMIAGE », « CPF ») cités par
-    le prospect et absents, comme mot entier, de tous les extraits."""
+    """D-75, D-77 : noms précis (sigles, noms à majuscules internes : « eMIAGE », « CPF » ;
+    noms propres en milieu de phrase : « Erasmus », « État ») cités par le prospect et
+    absents, comme mot entier, de tous les extraits."""
     known = set(re.findall(r"\w+", normalize(" ".join(f"{p.source} {p.text}" for p in passages))))
     names = dict.fromkeys(_NAME.findall(inbound))
     return [n for n in names if normalize(n) not in known]
@@ -627,6 +634,10 @@ nouveauté des sujets, évolution de carrière) et mets en avant, parmi les fait
 celui qui y répond le mieux.
 - Anticipe : si les extraits contiennent la réponse à sa question suivante évidente (ce qu'il \
 doit faire ensuite, ce qui est possible dès maintenant), donne-la en une phrase.
+- Un fait voisin ne remplace jamais la réponse : si les extraits ne répondent pas à la question \
+posée elle-même (une bourse, une reconnaissance par un État, un programme cité), ne réponds pas \
+à côté avec un autre fait (le prix, l'accréditation) : utilise le signal [CONSEILLER] pour \
+cette partie.
 - Reste bref : une idée par phrase, pas de liste."""
 
 

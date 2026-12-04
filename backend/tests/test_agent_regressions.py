@@ -206,3 +206,43 @@ def test_after_a_full_answer_the_meeting_lead_does_not_say_this_question():
     preface = "Les promotions débutent chaque année en octobre."
     text = prompts.meeting_for_question(None, preface)
     assert "Pour cette question" not in text and text.startswith(preface)
+
+
+# --- D-77 : septième évaluation (4 décembre, v4) ------------------------------------------
+
+
+def test_a_duration_in_words_answers_a_duration_question():
+    reply = (
+        "Le Master eBIHAR peut être suivi sur un ou deux ans, selon votre entrée.\n\n"
+        "[CONSEILLER] : un conseiller reprendra la conversation pour le CPF."
+    )
+    preface = prompts.advisor_preface(
+        reply, "Combien de temps dure le master, et est-il finançable par le CPF ?"
+    )
+    assert "un ou deux ans" in preface
+    assert prompts.advisor_preface(
+        "Le Master 2 se suit sur une année. [CONSEILLER] : un conseiller répondra pour le CPF.",
+        "Ça dure combien de temps, et le CPF ?",
+    ).startswith("Le Master 2 se suit sur une année")
+
+
+def test_a_proper_name_in_the_middle_of_a_question_is_flagged():
+    passages = [
+        Passage(
+            source="Master eBIHAR 2026 — certifications et diplôme / Reconnaissance du diplôme",
+            text="Master of Science européen accrédité, certifié par des crédits ECTS.",
+        )
+    ]
+    assert prompts.unknown_names(
+        "Le master fait partie du programme Erasmus Mundus ?", passages
+    ) == [
+        "Erasmus",
+        "Mundus",
+    ]
+    assert prompts.unknown_names("Le diplôme est-il reconnu par l'État ?", passages) == ["État"]
+    # Un mot en tête de phrase n'est pas un nom ; un nom présent dans les extraits non plus.
+    assert prompts.unknown_names("Combien de crédits ECTS ? Accrédité ?", passages) == []
+
+
+def test_the_sales_method_forbids_answering_beside_the_question():
+    assert "Un fait voisin ne remplace jamais la réponse" in prompts.SALES_METHOD
