@@ -12,7 +12,7 @@ export function sourceReception(source: { type?: string; platform?: string }) {
   };
   if (source.platform === "linkedin" && source.type === "ads") return {
     label: "LinkedIn : réception manuelle",
-    description: "La synchronisation LinkedIn n’est pas branchée. Importez un export autorisé en CSV, ou utilisez une publicité menant à un formulaire du site connecté à IAGORA.",
+    description: "La synchronisation LinkedIn n’est pas branchée. Importez un export autorisé en CSV, ou utilisez une publicité menant à un formulaire du site connecté à l’application.",
     connector: null,
   };
   if (source.platform === "email") return {
@@ -22,7 +22,7 @@ export function sourceReception(source: { type?: string; platform?: string }) {
   };
   return {
     label: "Formulaire ou outil connecté",
-    description: "Créez un jeton lié à cette campagne et cette source. Le serveur du formulaire ou un outil comme n8n transmet les contacts à IAGORA.",
+    description: "Créez un jeton lié à cette campagne et cette source. Le serveur du formulaire ou un outil comme n8n transmet les contacts à l’application.",
     connector: "leads",
   };
 }

@@ -168,7 +168,7 @@ export function AppointmentActions({
         isOpen={dialog === "cancel"}
         onOpenChange={(isOpen) => !isOpen && setDialog(null)}
         title="Annuler ce rendez-vous ?"
-        description={`L’événement est retiré de l’agenda du conseiller, avec sa réunion Zoom, et ${name} reçoit un court message qui propose d’en fixer un autre. Le motif reste dans IAGORA.`}
+        description={`L’événement est retiré de l’agenda du conseiller, avec sa réunion Zoom, et ${name} reçoit un court message qui propose d’en fixer un autre. Le motif reste dans l’application.`}
         confirmLabel="Annuler le rendez-vous"
         cancelLabel="Garder le rendez-vous"
         status="danger"
