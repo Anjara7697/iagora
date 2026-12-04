@@ -15,7 +15,14 @@ from app.api.dependencies import get_calendar, get_knowledge_base, get_language_
 from app.config import get_settings
 from app.graph import nodes, policy, prompts
 from app.graph.builder import build_workflow
-from app.graph.ports import CalendarError, Deps, LLMConfigError, LLMUnavailableError, Passage
+from app.graph.ports import (
+    CalendarError,
+    Deps,
+    HistoryMessage,
+    LLMConfigError,
+    LLMUnavailableError,
+    Passage,
+)
 from app.graph.state import Qualification
 from app.main import app
 from app.models import Appointment, ConsentEvent, FollowUp, Interaction, Prospect
@@ -453,6 +460,45 @@ def test_a_reply_citing_its_sources_is_a_handoff_in_words():
     frank = "Oui, je suis une intelligence artificielle ; un conseiller relit nos échanges."
     assert policy.strip_ai_notice(frank) == frank
     assert policy.strip_greeting("Bonjour") == "Bonjour"
+
+
+async def test_an_overcautious_signal_is_retried_when_the_passages_cover_the_topic(client, env):
+    """D-72 : le signal arrive alors que les extraits parlent des certifications : un second
+    essai, qui répond avec eux ; sans le sujet dans les extraits, pas de second essai."""
+    question = "Quelles certifications je peux obtenir avec ce master ?"
+    pid, mid, cid = await lead(client, question)
+    source = "Double certification : certification académique ESTIA et certifications Oracle."
+    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        source
+        if prompts.COVERED_RETRY_NOTE in system
+        else "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre "
+        "question sur les certifications."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] is None
+    assert (await conversation(client, cid))["messages"][-1]["content"].startswith("Double")
+
+
+def test_the_preface_never_carries_internal_sources_and_repeats_are_dropped():
+    reply = (
+        "Bonjour Camille,\n\nLes extraits à notre disposition ne mentionnent pas le programme "
+        "Erasmus Mundus.\n\n[CONSEILLER] : un conseiller reprendra la conversation pour "
+        "répondre à votre question sur Erasmus."
+    )
+    assert prompts.advisor_preface(reply, "Le master fait partie d'Erasmus Mundus ?") == ""
+    assert not prompts.passages_cover(
+        "Proposez-vous des bourses d'études ?",
+        [Passage(source="s", text="Le coût du master est de 7000 euros par an.")],
+    )
+    history = [
+        HistoryMessage(role="agent", content="Le tarif est réduit. Quel est votre niveau ?"),
+        HistoryMessage(role="prospect", content="Un tarif pour moi ?"),
+    ]
+    again = "Le tarif est réduit à 4500 euros. Quel est votre niveau ?"
+    assert policy.drop_repeated_question(again, history) == "Le tarif est réduit à 4500 euros."
+    assert nodes.handoff_message(None, question=True).startswith("Pour cette question")
 
 
 async def test_the_advisor_signal_after_a_rejected_draft_hands_off_as_out_of_base(client, env):

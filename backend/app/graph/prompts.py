@@ -12,7 +12,12 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.graph.policy import FIELD_LABELS, normalize
+from app.graph.policy import (
+    FIELD_LABELS,
+    defers_to_advisor_in_words,
+    normalize,
+    strip_greeting,
+)
 from app.graph.ports import (
     ChatMessage,
     HistoryMessage,
@@ -482,6 +487,9 @@ _GENERIC_WORDS = frozenset(
         "aussi",
     }
 )
+# Mots d'une question qui ne disent rien de son sujet (« Est-ce qu'il existe… », « peut-on
+# obtenir… ») : ils ne suffisent pas à dire que les extraits en parlent.
+_QUESTION_WORDS = frozenset({"exist", "possi", "obten", "propo", "faire", "avoir", "combi"})
 
 
 # Une durée ou un prix se demande avec d'autres mots que ceux de la réponse (« ça dure combien
@@ -517,11 +525,29 @@ def advisor_preface(reply: str, inbound: str) -> str:
     kept = []
     for sentence in _SENTENCE_END.split(_MARKER_SENTENCE.sub(" ", reply)):
         sentence = " ".join(sentence.split())
+        sentence = strip_greeting(sentence)
         if not sentence or sentence.endswith("?") or defers_to_advisor(sentence):
+            continue
+        # « Les extraits ne mentionnent pas… » : jamais devant le transfert (D-72).
+        if defers_to_advisor_in_words(sentence):
             continue
         if asked & _stems(sentence):
             kept.append(sentence)
     return " ".join(kept)
+
+
+COVERED_RETRY_NOTE = (
+    "\n\nAttention : les extraits ci-dessus semblent traiter de la question du prospect. "
+    "Relis-les : s'ils y répondent, réponds avec eux, sans le signal "
+    f"{ADVISOR_MARKER}. Garde le signal seulement s'ils ne répondent vraiment pas."
+)
+
+
+def passages_cover(inbound: str, passages: Sequence[Passage]) -> bool:
+    """Les extraits retenus parlent du sujet de la question (un mot propre à la question s'y
+    retrouve) : un signal `[CONSEILLER]` est alors peut-être trop prudent (D-72)."""
+    asked = _stems(inbound) - _QUESTION_WORDS
+    return bool(asked) and any(asked & _stems(p.text) for p in passages)
 
 
 def defers_to_advisor(reply: str) -> bool:
@@ -532,9 +558,10 @@ def defers_to_advisor(reply: str) -> bool:
 # Façon de poser la question de qualification (entonnoir, D-33) : ouverte sur le projet, puis
 # simple sur la situation, puis alternative sur l'échéance et le format.
 QUESTION_STYLE = {
-    "goal": "une question ouverte et courte sur son projet ou ce qui l'attire, formulée à ta "
-    "façon et en lien avec ce qu'il vient de dire (ex. « Qu'est-ce qui vous attire dans la "
-    "data ? »)",
+    "goal": "une question ouverte et courte sur son projet, formulée à ta façon et reliée à ce "
+    "qu'il vient de dire ou de demander (ex. après une question sur le prix : « Quel métier "
+    "visez-vous avec ce master ? ») ; pas de formule toute faite comme « Qu'est-ce qui vous "
+    "attire particulièrement… »",
     "current_situation": "une question simple sur sa situation actuelle (plutôt en études ou en "
     "poste ?), une seule chose à la fois",
     "study_level": "une question simple sur son parcours (diplôme en cours ou obtenu)",

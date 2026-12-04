@@ -654,3 +654,32 @@ def strip_greeting(reply: str) -> str:
     if rest == reply.lstrip() or len(rest.split()) < 3:
         return reply
     return rest[:1].upper() + rest[1:]
+
+
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+
+
+def _question_key(sentence: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", normalize(sentence)))
+
+
+def drop_repeated_question(reply: str, history: Sequence[HistoryMessage]) -> str:
+    """Retire du message une question que l'agent a déjà posée mot pour mot plus tôt dans la
+    conversation (D-72) : la reposer telle quelle est insistant, quelle que soit la consigne
+    suivie par le modèle."""
+    asked = {
+        _question_key(q)
+        for m in history
+        if m.role != "prospect"
+        for q in _SENTENCES.split(m.content)
+        if q.strip().endswith("?")
+    }
+    if not asked:
+        return reply
+    kept_paragraphs = []
+    for paragraph in re.split(r"(\n\s*\n)", reply):
+        sentences = _SENTENCES.split(paragraph)
+        kept = [x for x in sentences if not (x.strip().endswith("?") and _question_key(x) in asked)]
+        kept_paragraphs.append(" ".join(kept) if len(kept) < len(sentences) else paragraph)
+    result = re.sub(r"\n\s*\n(\s*\n)*", "\n\n", "".join(kept_paragraphs)).strip()
+    return result or reply

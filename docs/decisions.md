@@ -1024,3 +1024,25 @@ transfère une autre partie de la question.
 - **Résumé de transfert** : il dit quelle question attend la réponse du conseiller.
 
 **Conséquence.** Une nouvelle évaluation se compare à celle du 3 décembre (après D-70).
+
+## D-72 — Garde-fous après la troisième évaluation de la campagne 2026
+
+**Contexte.** Troisième série d'évaluations (après D-71) : 9/9 conversations, mais une phrase
+« les extraits ne mentionnent pas… » est partie devant un transfert, le modèle a transféré une
+question à laquelle les extraits répondaient (certifications), il a reposé mot pour mot une
+question restée sans réponse, et la même question de fin revenait dans un cas sur trois.
+
+**Décision.**
+- **Réponse partielle** : une phrase qui renvoie au conseiller ou cite les sources internes ne
+  part jamais devant le transfert, et la salutation en est retirée.
+- **Signal trop prudent** : quand le modèle écrit `[CONSEILLER]` alors qu'un mot propre à la
+  question se retrouve dans les extraits, il refait un essai qui lui demande de relire les
+  extraits ; il garde le signal s'ils ne répondent vraiment pas.
+- **Question reposée** : une question que l'agent a déjà posée mot pour mot est retirée du
+  message, quelle que soit la consigne suivie par le modèle.
+- **Question sur le projet** : plus d'exemple toute faite (« Qu'est-ce qui vous attire… ») ; la
+  question part de ce que le prospect vient de dire ou de demander.
+- **Transfert sans sujet** : une question sans réponse donne « Pour cette question, je
+  transmets… ».
+- **Mesure** : le résumé pour le conseiller n'est plus compté parmi les brouillons de l'agent
+  (« brouillons non sourcés » le comptait à tort).

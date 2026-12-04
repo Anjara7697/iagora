@@ -47,9 +47,15 @@ HANDOFF_MESSAGE = (
 )
 
 
-def handoff_message(topic: str | None) -> str:
-    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné."""
+def handoff_message(topic: str | None, *, question: bool = False) -> str:
+    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné. Sans
+    sujet, une question sans réponse est tout de même reprise (« Pour cette question… »)."""
     if not topic:
+        if question:
+            return (
+                "Pour cette question, je transmets votre demande à un conseiller de DATUM "
+                "Academy, qui reprendra la conversation avec vous."
+            )
         return HANDOFF_MESSAGE
     return (
         f"Pour votre question {topic}, je transmets votre demande à un conseiller de DATUM "
@@ -344,6 +350,14 @@ class WorkflowNodes:
                 await self.deps.llm.generate(system, messages), files
             )
             claims, banned = check(reply, attached)
+            if prompts.defers_to_advisor(reply) and prompts.passages_cover(text, passages):
+                # D-72 : signal trop prudent alors que les extraits parlent du sujet : un essai
+                # de plus, qui garde le signal s'ils ne répondent vraiment pas.
+                attached, reply = prompts.split_attachments(
+                    await self.deps.llm.generate(system + prompts.COVERED_RETRY_NOTE, messages),
+                    files,
+                )
+                claims, banned = check(reply, attached)
             if claims or banned:  # un seul nouvel essai, plus strict
                 note = (prompts.strict_retry_note(claims) if claims else "") + (
                     prompts.banned_retry_note(banned) if banned else ""
@@ -399,6 +413,7 @@ class WorkflowNodes:
         reply = policy.strip_ai_notice(reply)
         if state["trigger"] == "inbound_message" and any(m.role != "prospect" for m in ctx.history):
             reply = policy.strip_greeting(reply)
+        reply = policy.drop_repeated_question(reply, ctx.history)
         if state["trigger"] != "first_contact" or not prompts.is_email(ctx.channel):
             subject = None
         elif imposed := prompts.imposed_subject(ctx):
@@ -652,8 +667,9 @@ class WorkflowNodes:
             target_code=ctx.target_code,
         )
         await self.deps.gateway.save_handoff(ctx.conversation_id, sheet)
+        out_of_base = reason == "question_hors_base"
         message = handoff_message(
-            state.get("handoff_topic") if reason == "question_hors_base" else None
+            state.get("handoff_topic") if out_of_base else None, question=out_of_base
         )
         if reason == "question_hors_base" and (preface := state.get("handoff_preface")):
             message = f"{preface}\n\n{message}"
