@@ -165,3 +165,44 @@ def test_a_precise_name_absent_from_the_passages_is_flagged():
         "eMIAGE"
     ]
     assert prompts.unknown_names("Un parcours avec la MIAGE ?", passages) == []
+
+
+# --- D-76 : sixième évaluation (4 décembre, v3) -------------------------------------------
+
+
+def test_an_unasked_ai_reminder_never_leaves_but_an_honest_answer_does():
+    reply = (
+        "C'est entendu, le master se suit en ligne.\n\nPour rappel, je suis une intelligence "
+        "artificielle et un conseiller relit nos échanges pour pouvoir prendre le relais si besoin."
+    )
+    history = [HistoryMessage(role="prospect", content="Je vais réfléchir.")]
+    assert policy.exit_check(reply, history, inbound=True) == (
+        "C'est entendu, le master se suit en ligne."
+    )
+    robot = [HistoryMessage(role="prospect", content="Je parle à un robot ?")]
+    honest = "Oui, je suis une intelligence artificielle ; un conseiller relit nos échanges."
+    assert policy.exit_check(honest, robot, inbound=True) == honest
+
+
+def test_closing_phrases_are_dropped_before_real_slots():
+    answer = (
+        "C'est entendu, prenez le temps nécessaire pour mûrir votre réflexion. N'hésitez pas à "
+        "revenir vers moi si vous avez d'autres interrogations concernant le programme."
+    )
+    assert policy.drop_closing(answer) == ""
+    kept = "Les examens se passent en ligne. Je reste à votre disposition."
+    assert policy.drop_closing(kept) == "Les examens se passent en ligne."
+
+
+def test_a_topic_lending_the_prospect_a_situation_is_dropped():
+    inbound = "Est-ce qu'il existe un parcours avec eMIAGE ?"
+    topic = "sur la compatibilité de votre parcours eMIAGE avec le Master eBIHAR"
+    assert prompts.topic_from_question(topic, inbound) is None
+    mine = "J'ai fait l'eMIAGE, mon parcours est-il compatible ?"
+    assert prompts.topic_from_question(topic, mine) == topic
+
+
+def test_after_a_full_answer_the_meeting_lead_does_not_say_this_question():
+    preface = "Les promotions débutent chaque année en octobre."
+    text = prompts.meeting_for_question(None, preface)
+    assert "Pour cette question" not in text and text.startswith(preface)

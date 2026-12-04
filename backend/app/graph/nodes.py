@@ -588,6 +588,9 @@ class WorkflowNodes:
             f"Academy :\n{lines}\nRépondez avec le numéro du créneau qui vous convient."
         )
         answer = state.get("reply_text") if state["decision"].answer_first else None
+        if answer:
+            # D-76 : pas de « n'hésitez pas à revenir vers moi » juste avant des créneaux.
+            answer = policy.drop_closing(answer) or None
         if answer and state.get("meeting_for_question"):
             text = f"{answer}\n\nVoici {offer}"  # D-73 : la question attend le conseiller
         elif answer:

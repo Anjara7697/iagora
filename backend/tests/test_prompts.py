@@ -117,7 +117,7 @@ def test_sales_technique_rules_are_given_to_the_model():
     assert "N'affirme jamais qu'un profil remplit les conditions d'admission" in text
     assert "Ne propose pas toi-même un échange ou un rendez-vous" in text
     assert "la rentrée qu'il ou elle vise" in text and "question alternative" in text
-    assert "question ouverte et courte sur son projet" in reply(asked, missing=["goal"])
+    assert "question d'exploration ouverte" in reply(asked, missing=["goal"])
 
 
 def test_the_model_never_promises_an_advisor_answer_in_words():

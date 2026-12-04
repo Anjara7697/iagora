@@ -557,6 +557,12 @@ def unknown_names(inbound: str, passages: Sequence[Passage]) -> list[str]:
 def meeting_for_question(topic: str | None, preface: str) -> str:
     """D-73 : la question sans réponse sera traitée par un conseiller, lors d'un échange dont
     les vrais créneaux suivent (écrits par le code)."""
+    if preface and not topic:
+        # D-76 : après une réponse déjà donnée, « Pour cette question » sonnerait faux.
+        return (
+            f"{preface}\n\nPour aller plus loin sur votre situation, un conseiller de DATUM "
+            "Academy peut faire le point avec vous."
+        )
     lead = f"Pour votre question {topic}" if topic else "Pour cette question"
     text = (
         f"{lead}, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous répondra."
@@ -584,7 +590,15 @@ def topic_from_question(topic: str | None, inbound: str) -> str | None:
     if not topic:
         return None
     asked = _stems(inbound, asked=True)
-    return topic if asked & _stems(topic, asked=True) else None
+    if not asked & _stems(topic, asked=True):
+        return None
+    # D-76 : « votre parcours eMIAGE » alors que le prospect n'a rien dit de lui : le sujet
+    # prête au prospect une situation qu'il n'a pas décrite ; il est écarté.
+    if re.search(r"\b(votre|vos)\b", topic, re.I) and not re.search(
+        r"\b(je|j'|mon|ma|mes)\b", inbound, re.I
+    ):
+        return None
+    return topic
 
 
 def asks_something(inbound: str, intent: str | None) -> bool:
@@ -598,15 +612,33 @@ def defers_to_advisor(reply: str) -> bool:
     return bool(_ADVISOR_MARKER.search(reply))
 
 
+# Méthode de vente-conseil (D-76) : CAP (relier le fait au prospect), CRAC (objections), SONCAS
+# (motivation), anticipation. Toujours sous les règles absolues : aucun fait hors des extraits.
+SALES_METHOD = """Méthode de conseil (toujours dans le respect des règles absolues) :
+- Relie ta réponse au prospect : après le fait tiré des extraits, une courte phrase qui dit ce \
+que ce fait change pour lui (son projet, sa situation, sa contrainte), avec ses mots. Sans rien \
+ajouter qui ne figure pas dans les extraits et sans rien promettre.
+- Doute ou objection (prix, délai, reconnaissance, format, temps disponible) : commence par \
+reformuler sa préoccupation en une phrase (« Si je comprends bien, … »), puis réponds avec les \
+extraits. Si un extrait offre une piste concrète pour sa situation (un tarif réduit, une ressource \
+gratuite pour commencer dès maintenant, un accès direct, un format souple), propose-la.
+- Motivation : repère ce qui compte pour lui (budget, reconnaissance du diplôme, souplesse, \
+nouveauté des sujets, évolution de carrière) et mets en avant, parmi les faits des extraits, \
+celui qui y répond le mieux.
+- Anticipe : si les extraits contiennent la réponse à sa question suivante évidente (ce qu'il \
+doit faire ensuite, ce qui est possible dès maintenant), donne-la en une phrase.
+- Reste bref : une idée par phrase, pas de liste."""
+
+
 # Façon de poser la question de qualification (entonnoir, D-33) : ouverte sur le projet, puis
 # simple sur la situation, puis alternative sur l'échéance et le format.
 QUESTION_STYLE = {
-    "goal": "une question ouverte et courte sur son projet, formulée à ta façon et reliée à ce "
-    "qu'il vient de dire ou de demander (ex. après une question sur le prix : « Quel métier "
-    "visez-vous avec ce master ? ») ; pas de formule toute faite comme « Qu'est-ce qui vous "
-    "attire particulièrement… »",
-    "current_situation": "une question simple sur sa situation actuelle (plutôt en études ou en "
-    "poste ?), une seule chose à la fois",
+    "goal": "une question d'exploration ouverte (comment, pourquoi, qu'est-ce que…) qui part "
+    "de ce qu'il vient de dire et l'amène à parler de son projet (ex. après une question sur les "
+    "examens à distance : « Comment ce master s'inscrirait-il dans votre parcours "
+    "actuel ? ») ; jamais une formule toute faite, varie à chaque fois",
+    "current_situation": "une question d'exploration courte sur sa situation actuelle, reliée à "
+    "ce qu'il vient de dire (ex. « Comment conciliez-vous aujourd'hui études et travail ? »)",
     "study_level": "une question simple sur son parcours (diplôme en cours ou obtenu)",
     "field_of_study": "une question simple sur son domaine d'études",
     "start_term": "une question alternative sur la rentrée visée (ex. « Plutôt la prochaine "
@@ -698,6 +730,7 @@ def reply_system(
     if known:
         # Un diplôme déjà donné (« une licence ») ne se redemande pas sous une autre forme.
         ask += f" Tu connais déjà {', '.join(known)} : ne pose aucune question à ce sujet."
+    method = f"\n{SALES_METHOD}\n" if mode != "nurture" and ctx.history else ""
     house = house_rules_block(house_rules)
     house = f"\n{house}\n" if house else ""
     return f"""{IDENTITY}
@@ -717,7 +750,7 @@ Extraits de la base de connaissances validée (seule source de faits précis) :
 
 {brief_block(ctx)}{resources_block(ctx.campaign_resources)}
 {files_block(ctx.campaign_files, ctx.channel)}
-
+{method}
 Mission : {goal}
 {ask}
 {advisor_rule}
