@@ -58,10 +58,11 @@
   --segment: #ffffff;
   --focus: var(--accent);
   --link: var(--accent);
-  --accent: #1f4fd8;
+  /* Accent aux couleurs de DATUM Academy (D-78) : bleu #167FA4, contraste 4,6:1 sur blanc. */
+  --accent: #167fa4;
   --accent-foreground: #ffffff;
-  --accent-soft: #edf1fd;
-  --accent-soft-foreground: #1c45bd;
+  --accent-soft: #e8f4f8;
+  --accent-soft-foreground: #126b8b;
   --success: #15803d;
   --success-foreground: #ffffff;
   --success-soft: #e8f5ec;
@@ -78,12 +79,12 @@
   --agent-foreground: #ffffff;
   --agent-soft: #f3eefe;
   --agent-soft-foreground: #5b28c2;
-  /* Marque IAGORA : panneau de la page de connexion et tuile « ▪ ». Identiques dans les deux thèmes
-     (non redéfinis plus bas) : la marque ne change pas de teinte. */
-  --brand-panel: #0f1220;
-  --brand-violet: #7a3df0;
-  --brand-blue: #1f4fd8;
-  --brand-mark: #a79bf0;
+  /* Marque DATUM Academy (D-78) : panneau de la page de connexion et symbole du menu. Identiques dans
+     les deux thèmes (non redéfinis plus bas) : la marque ne change pas de teinte. */
+  --brand-panel: #0b2733;
+  --brand-violet: #3a3580;
+  --brand-blue: #167fa4;
+  --brand-mark: #167fa4;
   --level-cold: #94a3b8;
   --level-warm: #fdba74;
   --level-hot: #f97316;
@@ -126,10 +127,10 @@
   --segment: #3a3a41;
   --focus: var(--accent);
   --link: var(--accent);
-  --accent: #6b93ff;
+  --accent: #4aa9cc;
   --accent-foreground: #111113;
-  --accent-soft: #1b2543;
-  --accent-soft-foreground: #a9c0ff;
+  --accent-soft: #0f2a35;
+  --accent-soft-foreground: #8fcfe6;
   --success: #2fb866;
   --success-foreground: #111113;
   --success-soft: #13291c;

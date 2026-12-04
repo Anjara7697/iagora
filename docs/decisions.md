@@ -1186,3 +1186,18 @@ reformulations de 0 à 2, et les cinq conversations sont conformes. Cinq échecs
 
 **Hors code.** Les cas de test de la campagne (hors Git, D-28) acceptent « une année » et
 « un ou deux ans » comme réponse de durée, conformes à la fiche.
+
+## D-78 — Console aux couleurs de DATUM Academy
+
+**Contexte.** La console est un outil interne de DATUM Academy, présenté en soutenance. Elle
+portait le nom IAGORA, une tuile « ▪ » et un accent bleu générique.
+
+**Décision.**
+- **Nom** : la console s'appelle « DATUM Academy » (menu, onglet du navigateur, page de connexion).
+  IAGORA reste le nom du projet dans le dépôt et la documentation.
+- **Logo et symbole** : repris du site public de l'école, dessinés en `currentColor`
+  (`components/ds/DatumLogo.tsx`) ; le symbole sert d'icône d'onglet (`app/icon.svg`).
+- **Couleurs** : accent `#167FA4` (contraste 4,6:1 sur blanc), `#4aa9cc` en thème sombre ; panneau
+  de connexion bleu nuit, avec le violet `#3A3580` de l'école.
+- **Exception à D-28** : le logo et les couleurs de l'école entrent dans le dépôt, avec l'accord de
+  DATUM. Les documents de l'école restent hors de Git.
