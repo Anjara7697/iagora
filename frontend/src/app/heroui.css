@@ -58,8 +58,9 @@
   --segment: #ffffff;
   --focus: var(--accent);
   --link: var(--accent);
-  /* Accent aux couleurs de DATUM Academy (D-78) : bleu #167FA4, contraste 4,6:1 sur blanc. */
-  --accent: #167fa4;
+  /* Accent aux couleurs de DATUM Academy (D-78) : le bleu #167FA4 de l'école, un peu foncé pour rester
+     lisible (5:1 au moins) sur les fonds gris clairs ; 6:1 sur blanc. */
+  --accent: #126b8b;
   --accent-foreground: #ffffff;
   --accent-soft: #e8f4f8;
   --accent-soft-foreground: #126b8b;

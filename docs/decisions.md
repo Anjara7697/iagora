@@ -1197,7 +1197,7 @@ portait le nom IAGORA, une tuile « ▪ » et un accent bleu générique.
   IAGORA reste le nom du projet dans le dépôt et la documentation.
 - **Logo et symbole** : repris du site public de l'école, dessinés en `currentColor`
   (`components/ds/DatumLogo.tsx`) ; le symbole sert d'icône d'onglet (`app/icon.svg`).
-- **Couleurs** : accent `#167FA4` (contraste 4,6:1 sur blanc), `#4aa9cc` en thème sombre ; panneau
+- **Couleurs** : accent `#126B8B`, le bleu `#167FA4` de l'école un peu foncé pour le contraste (6:1 sur blanc, 5:1 au moins sur les fonds gris), `#4aa9cc` en thème sombre ; panneau
   de connexion bleu nuit, avec le violet `#3A3580` de l'école.
 - **Exception à D-28** : le logo et les couleurs de l'école entrent dans le dépôt, avec l'accord de
   DATUM. Les documents de l'école restent hors de Git.
