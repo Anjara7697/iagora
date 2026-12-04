@@ -553,11 +553,33 @@ def meeting_for_question(topic: str | None, preface: str) -> str:
     return f"{preface}\n\n{text}" if preface else text
 
 
+def _heading(passage: Passage) -> str:
+    """Titre de la section d'un extrait (« Document / Durée et crédits » -> « Durée et
+    crédits ») : il dit de quoi parle l'extrait, mieux qu'un mot pris dans le texte."""
+    return passage.source.rsplit(" / ", 1)[-1]
+
+
 def passages_cover(inbound: str, passages: Sequence[Passage]) -> bool:
-    """Les extraits retenus parlent du sujet de la question (un mot propre à la question s'y
-    retrouve) : un signal `[CONSEILLER]` est alors peut-être trop prudent (D-72)."""
-    asked = _stems(inbound) - _QUESTION_WORDS
-    return bool(asked) and any(asked & _stems(p.text) for p in passages)
+    """D-74 : une section retrouvée porte sur le sujet de la question (son titre partage un mot
+    propre à la question : « Durée et crédits » pour « combien de temps dure… ») : la réponse
+    est dans les extraits, le signal `[CONSEILLER]` n'est pas accepté du premier coup."""
+    asked = _stems(inbound, asked=True) - _QUESTION_WORDS
+    return bool(asked) and any(asked & _stems(_heading(p), asked=True) for p in passages)
+
+
+def topic_from_question(topic: str | None, inbound: str) -> str | None:
+    """D-74 : le sujet nommé au prospect doit venir de sa question (un mot en commun) ; un sujet
+    inventé (« les modalités de la rentrée » après un simple merci) est écarté."""
+    if not topic:
+        return None
+    asked = _stems(inbound, asked=True)
+    return topic if asked & _stems(topic, asked=True) else None
+
+
+def asks_something(inbound: str, intent: str | None) -> bool:
+    """Le message contient une question : sans question, pas de consigne « questions sans
+    réponse », donc pas de signal ni de sujet inventé (D-74)."""
+    return "?" in inbound or intent == "question"
 
 
 def defers_to_advisor(reply: str) -> bool:
@@ -597,6 +619,7 @@ def reply_system(
     hold_question: bool = False,
     instruction: str | None = None,
     house_rules: HouseRules | None = None,
+    asks_question: bool = True,
 ) -> str:
     target = PROGRAMS.get(ctx.target_code or "", "les programmes de DATUM Academy")
     if passages:
@@ -627,7 +650,7 @@ def reply_system(
             "si l'on ne sait rien de lui, reste général sans rien supposer."
         )
     # Répondre à un message du prospect : signaler ce que les extraits ne couvrent pas.
-    advisor_rule = ADVISOR_RULE if mode != "nurture" and ctx.history else ""
+    advisor_rule = ADVISOR_RULE if mode != "nurture" and ctx.history and asks_question else ""
     if then_meeting:
         # D-33 : des créneaux réels suivent la réponse dans le même message.
         ask = (

@@ -1069,3 +1069,34 @@ prospect qualifié, et « je vais réfléchir » ou une objection répétée res
 
 **Conséquence.** Les cas de la console qui attendaient un transfert pour un prospect engagé
 attendent désormais une proposition de rendez-vous.
+
+## D-74 — Contrôle de sortie unique, couverture jugée par le code
+
+**Contexte.** La quatrième évaluation de la campagne 2026 (4 décembre) montre que les fautes
+restantes viennent de chemins où le texte du modèle part sans passer par tous les garde-fous :
+mention des sources internes (« les extraits à notre disposition ne précisent pas… ») sur le
+chemin « réponse puis créneaux », rendez-vous proposé dès le premier message, signal
+`[CONSEILLER]` émis alors qu'une section de la base répond (durée), sujet de transfert inventé
+après un simple remerciement. La mesure comptait aussi l'amorce écrite par le code comme texte
+du modèle.
+
+**Décision.**
+- **Engagé** (D-73) : il faut qu'un message de l'agent soit déjà parti ; l'historique contient
+  le message en cours, il ne suffit donc pas qu'il soit non vide.
+- **Contrôle de sortie unique** (`policy.exit_check`) appliqué à tout texte du modèle, sur tous
+  les chemins : mention IA recopiée retirée, salutation retirée en pleine conversation,
+  question déjà posée retirée.
+- **Sources internes** (« les extraits / les informations disponibles ne précisent pas »,
+  « base de connaissances ») : traitées comme un renvoi au conseiller ; ces phrases ne partent
+  jamais, ni dans la réponse ni dans la réponse partielle.
+- **Couverture jugée par le code** : une question est couverte quand ses mots rejoignent le
+  titre d'une section des extraits (« Durée et crédits »), pas un mot quelconque du texte. La
+  consigne de renvoi au conseiller n'est donnée que si le message pose une question, et le sujet
+  du transfert n'est gardé que s'il reprend les mots du prospect.
+- **Mesure** : dans le message « réponse puis créneaux », seule la réponse rédigée par le modèle
+  compte comme texte du modèle (`answer_chars`).
+- **Non-régression** : `tests/test_agent_regressions.py` reprend les vraies phrases fautives des
+  évaluations ; toute nouvelle faute observée y est ajoutée.
+
+**Conséquence.** Un sujet de transfert absent de la question du prospect donne « Pour cette
+question… » au lieu d'un sujet inventé.

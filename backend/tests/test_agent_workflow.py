@@ -330,6 +330,43 @@ async def test_a_hesitating_prospect_gets_an_answer_then_real_slots(client, env)
     assert last.startswith("Prenez le temps") and "Pour avancer, voici des créneaux" in last
 
 
+async def test_an_internal_mention_on_the_answer_first_path_never_leaves(client, env):
+    """D-74 : sur le chemin « réponse puis créneaux », une réponse qui cite ses sources internes
+    (phrase réelle d'une évaluation) passe par le même contrôle : elle ne part jamais."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "J'hésite encore : le master est-il ouvert en alternance ?")
+    env.kb.passages = [Passage(source="Master eBIHAR 2026 / Format", text="Cours en ligne.")]
+    env.llm.qualification = Qualification(intent="question")
+    leak = (
+        "Le Master eBIHAR est proposé en ligne, mais les informations disponibles ne précisent "
+        "pas s'il est ouvert en alternance."
+    )
+    env.llm.reply = lambda system, messages: leak if "Extraits de la base" in system else "R."
+    out = (await run(client, cid)).json()
+    assert out["action"] in {"propose_meeting", "human_handoff"}
+    texts = [m["content"] for m in (await conversation(client, cid))["messages"]]
+    assert not any("informations disponibles" in t for t in texts)
+
+
+async def test_only_the_model_preface_is_measured_as_model_text(client, env):
+    """D-74 : dans le message « réponse puis créneaux », `answer_chars` ne couvre que la réponse
+    rédigée par le modèle ; l'amorce et les créneaux sont écrits par le code."""
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    preface = "Les études eBIHAR coûtent 7000 euros par an, hors aides."
+    env.llm.reply = lambda system, messages: (
+        f"{preface}\n\n[CONSEILLER] : un conseiller reprendra la conversation pour répondre à "
+        "votre question sur les bourses d'études."
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+    last = (await conversation(client, cid))["messages"][-1]
+    assert last["metadata"]["answer_chars"] == len(preface)
+    assert last["content"].startswith(preface)
+
+
 def test_hesitation_is_recognized():
     assert policy.hesitates("Merci, je vais y réfléchir.")
     assert policy.hesitates("J'hésite encore entre deux écoles")
@@ -523,12 +560,13 @@ def test_a_reply_citing_its_sources_is_a_handoff_in_words():
 
 
 async def test_an_overcautious_signal_is_retried_when_the_passages_cover_the_topic(client, env):
-    """D-72 : le signal arrive alors que les extraits parlent des certifications : un second
-    essai, qui répond avec eux ; sans le sujet dans les extraits, pas de second essai."""
+    """D-72/D-74 : le signal arrive alors qu'une section des extraits porte sur les
+    certifications (titre de section) : un second essai, qui répond avec eux."""
     question = "Quelles certifications je peux obtenir avec ce master ?"
     pid, mid, cid = await lead(client, question)
     source = "Double certification : certification académique ESTIA et certifications Oracle."
-    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    heading = "Master eBIHAR 2026 — certifications et diplôme / Double certification"
+    env.kb.passages = [Passage(source=heading, text=source)]
     env.llm.qualification = Qualification(intent="question")
     env.llm.reply = lambda system, messages: (
         source
