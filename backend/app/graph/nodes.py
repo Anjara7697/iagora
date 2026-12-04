@@ -314,6 +314,8 @@ class WorkflowNodes:
             hold_question=policy.question_unanswered(ctx.history, q, text),
             instruction=instruction,
             house_rules=self.deps.house_rules,
+            # D-74 : sans question, pas de consigne « questions sans réponse ».
+            asks_question=prompts.asks_something(text, q.intent if q is not None else None),
         )
         messages = prompts.to_chat(ctx.history) or [
             ChatMessage(
@@ -389,37 +391,36 @@ class WorkflowNodes:
             and not about_agent
             and policy.defers_to_advisor_in_words(reply)
         )
-        if prompts.defers_to_advisor(reply) or in_words:
+        # D-74 : un texte qui cite les sources internes ne part jamais, quel que soit le chemin.
+        internal = policy.mentions_internal_sources(reply)
+        if prompts.defers_to_advisor(reply) or in_words or internal:
             # Les extraits ne répondent pas à la question : le message (« un conseiller vous
             # répondra ») n'est pas envoyé, le transfert le remplace et la promesse est tenue.
             # D-71 : la partie de la question à laquelle les extraits répondent part devant.
             preface = prompts.advisor_preface(reply, text)
             if preface and any(check(preface, [])):
                 preface = ""
+            # D-74 : le sujet nommé au prospect vient de sa question, jamais d'une invention.
+            topic = prompts.topic_from_question(prompts.advisor_topic(reply), text)
             if policy.can_offer_meeting(state) and mode != "nurture":
-                return self._meeting_for_question(
-                    prompts.advisor_topic(reply), preface, "réponse absente des extraits"
-                )
+                return self._meeting_for_question(topic, preface, "réponse absente des extraits")
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
-                "handoff_topic": prompts.advisor_topic(reply),
+                "handoff_topic": topic,
                 "handoff_preface": preface or None,
                 "trace": _t(
                     "generate_response",
                     "réponse absente des extraits : transfert"
-                    + (" (renvoi au conseiller sans signal)" if in_words else ""),
+                    + (" (sources internes citées)" if internal else "")
+                    + (" (renvoi au conseiller sans signal)" if in_words and not internal else ""),
                 ),
             }
         # D-38 : l'email de premier contact porte un objet écrit par le modèle (vérifié avec le
         # message par le garde-fou ci-dessus) ; ailleurs, une ligne « Objet : » est retirée.
         subject, reply = prompts.split_subject(reply)
-        # D-71 : la mention IA est ajoutée par l'application ; en réponse au prospect, on ne
-        # salue qu'une fois (une relance après un silence peut saluer).
-        reply = policy.strip_ai_notice(reply)
-        if state["trigger"] == "inbound_message" and any(m.role != "prospect" for m in ctx.history):
-            reply = policy.strip_greeting(reply)
-        reply = policy.drop_repeated_question(reply, ctx.history)
+        # D-74 : contrôle de sortie unique (mention IA, salutation, question reposée).
+        reply = policy.exit_check(reply, ctx.history, inbound=state["trigger"] == "inbound_message")
         if state["trigger"] != "first_contact" or not prompts.is_email(ctx.channel):
             subject = None
         elif imposed := prompts.imposed_subject(ctx):
@@ -607,6 +608,8 @@ class WorkflowNodes:
         }
         if state.get("meeting_for_question"):
             metadata["pending_question"] = state.get("inbound_text", "")
+            # Seule la réponse partielle est rédigée par le modèle ; le reste est écrit ici.
+            answer = state.get("handoff_preface") or None
         if answer:
             # Les `answer_chars` premiers caractères sont rédigés par le modèle ; la suite (les
             # créneaux) est écrite par le code.

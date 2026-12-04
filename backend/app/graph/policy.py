@@ -129,6 +129,22 @@ def asks_about_personal_data(text: str) -> bool:
 # Renvoi vers un conseiller écrit sans le signal `[CONSEILLER]` (« je préfère laisser un conseiller
 # vous apporter cette précision », « un conseiller vous précisera… ») : la réponse manque, il faut
 # un vrai transfert pour tenir la promesse (D-34).
+# D-71 / D-74 : « les extraits à notre disposition ne mentionnent pas… », « les informations
+# disponibles ne précisent pas… » : le modèle ne sait pas, et le dit en citant ses sources.
+_INTERNAL_PATTERN = (
+    r"\b(les|ces|nos|mes) (extraits|documents|sources|informations)( [\w.]+){0,5}? ne "
+    r"(mentionn|precis|indiqu|parl|contien|donn|fourniss|abord|detaill|evoqu)"
+    r"|\b(les |des )?extraits (fournis|disponibles|a (ma|notre) disposition)"
+    r"|\bbase de connaissances?\b"
+)
+_INTERNAL = re.compile(_INTERNAL_PATTERN)
+
+
+def mentions_internal_sources(reply: str) -> bool:
+    """Le message parle des sources internes de l'agent : il ne part jamais (D-74)."""
+    return bool(_INTERNAL.search(normalize(reply)))
+
+
 _INFO_VERBS = r"(donn|precis|apport|indiqu|confirm|communiqu|detaill|repond|expliqu|renseign)"
 _ADVISOR = r"\b(un|le|votre|nos|des) conseillers?(?: [\w.]+){0,3}? "
 _PRONOUNS = r"(vous |nous )?(la |le |les |l.|en |y )?"
@@ -138,10 +154,7 @@ _DEFERS = re.compile(
     rf"|{_ADVISOR}(pourra|pourront|saura|sauront|va|vont) {_PRONOUNS}{_INFO_VERBS}(er|re)\b"
     r"|je n.ai pas (cette |l.|d.|de )?(information|precision|reponse)"
     r"|je ne dispose pas (de cette|de l.|d.)"
-    # D-71 : « les extraits à notre disposition ne mentionnent pas… » : le modèle ne sait pas,
-    # et le dit en citant ses sources internes.
-    r"|\b(les|ces|nos|mes) (extraits|documents|sources|informations)( [\w.]+){0,5}? ne "
-    r"(mentionn|precis|indiqu|parl|contien|donn|fourniss|abord|detaill|evoqu)"
+    rf"|{_INTERNAL_PATTERN}"
 )
 
 
@@ -299,7 +312,9 @@ def can_offer_meeting(state: SalesAgentState) -> bool:
     plutôt qu'un transfert sec ; une fois, et jamais quand un rendez-vous existe déjà."""
     ctx = state["ctx"]
     profile = state.get("profile", ctx.profile) or {}
-    engaged = bool(ctx.history) and any(v for k, v in profile.items() if k in FIELD_LABELS)
+    # L'historique contient déjà le message en cours : il faut un message de l'agent (D-74).
+    spoke = any(m.role != "prospect" for m in ctx.history)
+    engaged = spoke and any(v for k, v in profile.items() if k in FIELD_LABELS)
     return (
         engaged
         and state.get("trigger") == "inbound_message"
@@ -725,3 +740,14 @@ def drop_repeated_question(reply: str, history: Sequence[HistoryMessage]) -> str
         kept_paragraphs.append(" ".join(kept) if len(kept) < len(sentences) else paragraph)
     result = re.sub(r"\n\s*\n(\s*\n)*", "\n\n", "".join(kept_paragraphs)).strip()
     return result or reply
+
+
+def exit_check(reply: str, history: Sequence[HistoryMessage], *, inbound: bool) -> str:
+    """Contrôle de sortie (D-74) : tout texte du modèle passe ici avant d'être envoyé, quel que
+    soit le chemin (réponse, réponse puis créneaux, relance). La mention IA recopiée, la
+    salutation en pleine conversation et la question déjà posée mot pour mot sont retirées ; un
+    texte qui cite les sources internes est refusé par l'appelant (`mentions_internal_sources`)."""
+    text = strip_ai_notice(reply)
+    if inbound and any(m.role != "prospect" for m in history):
+        text = strip_greeting(text)
+    return drop_repeated_question(text, history)

@@ -80,7 +80,7 @@ Les décisions de la feuille de route d'audit ont été prises le 12 novembre 20
 Meta, sous-traitance du modèle) y sont des propositions à faire valider avant un pilote réel. Restent hors
 décision : les documents officiels de la base de connaissances (fournis par DATUM) et la double
 authentification (reportée). Les lots de la feuille de route sont tous livrés, le lot 10 (sessions et accès)
-compris. Les décisions suivantes (D-29 à D-73, jusqu'aux ajustements de l'agent après la troisième évaluation de la campagne 2026, du 3 décembre) sont dans le même
+compris. Les décisions suivantes (D-29 à D-74, jusqu'au contrôle de sortie de l'agent après la quatrième évaluation de la campagne 2026, du 4 décembre) sont dans le même
 fichier.
 
 ## 2bis. Depuis le 12 novembre
