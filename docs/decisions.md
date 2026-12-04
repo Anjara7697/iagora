@@ -1126,3 +1126,42 @@ rendez-vous suivie d'une liste sèche, refus d'appel sans promesse de réponse �
 
 **Hors code.** La fiche « le programme » de la campagne (hors Git, D-28) définit le
 téléapprentissage : études en ligne, pas alternance.
+
+## D-76 — Vente-conseil : relier, reformuler, anticiper
+
+**Contexte.** Après D-75, la conformité est à 100 % (cas, conversations) et trois prospects
+simulés sur cinq réservent un rendez-vous. Mais la technique reste celle d'une fiche à
+remplir : 0 question d'exploration et 0 reformulation dans les simulations. Restent aussi
+quelques défauts : rappel « je suis une intelligence artificielle » non demandé, « n'hésitez
+pas à revenir vers moi » juste avant des créneaux, « Pour cette question » après une réponse
+déjà complète, sujet de transfert qui prête au prospect une situation qu'il n'a pas décrite,
+transfert sec d'un prospect engagé qui demande des preuves.
+
+**Décision.**
+- **Méthode de vente-conseil** donnée au modèle dès que la conversation est engagée :
+  - relier chaque fait au projet du prospect (CAP) ;
+  - reformuler un doute ou une objection avant d'y répondre, et proposer une piste concrète
+    tirée des extraits (CRAC) ;
+  - mettre en avant le fait qui répond à sa motivation (SONCAS) ;
+  - anticiper sa question suivante quand les extraits y répondent.
+
+  Les règles absolues priment : aucun fait hors des extraits.
+- **Questions de qualification** : le projet et la situation se demandent par une question
+  d'exploration reliée à ce qu'il vient de dire, et non par une case de fiche.
+- **Contrôle de sortie** :
+  - une présentation « je suis une IA » non demandée est retirée ; elle reste si le prospect
+    demande s'il parle à un robot ;
+  - devant de vrais créneaux, les phrases de clôture (« n'hésitez pas à revenir vers moi »,
+    « prenez le temps ») sont retirées.
+- **Rendez-vous** :
+  - après une réponse déjà donnée, l'amorce devient « Pour aller plus loin sur votre
+    situation, un conseiller… » ;
+  - un sujet en « votre … » est écarté si le prospect n'a rien dit de lui ;
+  - un prospect engagé dont la demande exige un conseiller reçoit une réponse puis de vrais
+    créneaux, sauf s'il refuse l'appel (D-75).
+
+**Hors code.** Les fiches de la campagne (hors Git, D-28) gagnent trois sections qui
+permettent d'anticiper, tirées des documents officiels :
+- commencer avant la rentrée : parcours Oracle Associate gratuits ;
+- justifier ses certificats Oracle pour le tarif réduit ;
+- reconnaissance du diplôme : Master of Science européen accrédité, ECTS.

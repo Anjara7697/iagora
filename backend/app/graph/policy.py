@@ -392,6 +392,18 @@ def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Dec
     if q is not None:
         if q.intent == "needs_advisor":
             return Decision(Action.HUMAN_HANDOFF, "Le prospect demande explicitement un conseiller")
+        if (
+            q.needs_human
+            and can_offer_meeting(state)
+            and not wants_written(state.get("inbound_text", ""))
+        ):
+            # D-76 : un prospect engagé dont la demande exige un conseiller (preuves, cas
+            # particulier) reçoit une réponse puis de vrais créneaux, pas un transfert sec.
+            return Decision(
+                Action.PROPOSE_MEETING,
+                "Demande qui exige un conseiller, prospect engagé : réponse puis créneaux",
+                answer_first=True,
+            )
         if q.needs_human:
             return Decision(
                 Action.HUMAN_HANDOFF, "Demande qui exige un conseiller (décision, cas particulier)"
@@ -709,16 +721,24 @@ _AI_NOTICE = re.compile(
 _GREETING = re.compile(r"^\s*(bonjour|bonsoir|salut|hello)\b[^\n.!?,]{0,40}[,.!]?[ \t]*\n*", re.I)
 
 
-def strip_ai_notice(reply: str) -> str:
+_SELF_AI = re.compile(
+    r"\bje suis (un |une )?(ia|intelligence artificielle|assistant (virtuel|ia)|agent (virtuel|ia))"
+)
+
+
+def strip_ai_notice(reply: str, *, asked: bool = False) -> str:
     """Retire les paragraphes où le modèle recopie la mention IA (en italique, ou « générée par
-    une IA ») : la vraie mention est ajoutée par l'application. Une réponse franche à « je parle
-    à un robot ? » (« oui, je suis une IA… ») reste."""
+    une IA ») ou se présente comme une IA sans qu'on le lui demande (D-76, « Pour rappel, je suis
+    une intelligence artificielle… ») : la vraie mention est ajoutée par l'application. Une
+    réponse franche à « je parle à un robot ? » (`asked`) reste."""
     kept = []
     for paragraph in re.split(r"\n\s*\n", reply.strip()):
         bare = paragraph.strip()
         text = normalize(bare.strip("*_ "))
         italic = bare[:1] in "*_" and bare[-1:] in "*_"
         if (italic and _AI_WORDS.search(text)) or _AI_NOTICE.search(text):
+            continue
+        if not asked and _SELF_AI.search(text):
             continue
         kept.append(paragraph)
     return "\n\n".join(kept).strip() or reply.strip()
@@ -767,7 +787,26 @@ def exit_check(reply: str, history: Sequence[HistoryMessage], *, inbound: bool) 
     soit le chemin (réponse, réponse puis créneaux, relance). La mention IA recopiée, la
     salutation en pleine conversation et la question déjà posée mot pour mot sont retirées ; un
     texte qui cite les sources internes est refusé par l'appelant (`mentions_internal_sources`)."""
-    text = strip_ai_notice(reply)
+    last = next((m.content for m in reversed(history) if m.role == "prospect"), "")
+    text = strip_ai_notice(reply, asked=bool(_ASKS_ABOUT_AGENT.search(normalize(last))))
     if inbound and any(m.role != "prospect" for m in history):
         text = strip_greeting(text)
     return drop_repeated_question(text, history)
+
+
+_CLOSING = re.compile(
+    r"n.hesitez pas a (revenir|me (re)?contacter|me (re)?ecrire|reprendre contact|me (re)?poser)"
+    r"|je reste a (votre|ton) (entiere )?disposition|revenez vers moi|prenez (tout )?le temps"
+)
+
+
+def drop_closing(text: str) -> str:
+    """D-76 : devant de vrais créneaux, « n'hésitez pas à revenir vers moi » ou « prenez le
+    temps » contredisent la suite : ces phrases de clôture sont retirées."""
+    paragraphs = []
+    for paragraph in re.split(r"\n\s*\n", text.strip()):
+        kept = [s for s in _SENTENCES.split(paragraph.strip()) if s]
+        kept = [s for s in kept if not _CLOSING.search(normalize(s))]
+        if kept:
+            paragraphs.append(" ".join(kept))
+    return "\n\n".join(paragraphs)

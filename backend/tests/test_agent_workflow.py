@@ -323,11 +323,12 @@ async def test_a_hesitating_prospect_gets_an_answer_then_real_slots(client, env)
     await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
     await say(client, cid, "Merci pour ces précisions, je vais réfléchir.")
     env.llm.qualification = Qualification(intent="interested")
-    env.llm.reply = "Prenez le temps qu'il vous faut."
+    env.llm.reply = "Le master se suit entièrement en ligne. Prenez le temps qu'il vous faut."
     out = (await run(client, cid)).json()
     assert out["action"] == "propose_meeting"
     last = (await conversation(client, cid))["messages"][-1]["content"]
-    assert last.startswith("Prenez le temps") and "Pour avancer, voici des créneaux" in last
+    assert last.startswith("Le master se suit") and "Pour avancer, voici des créneaux" in last
+    assert "Prenez le temps" not in last  # D-76 : pas de clôture juste avant des créneaux
 
 
 async def test_an_internal_mention_on_the_answer_first_path_never_leaves(client, env):
@@ -415,6 +416,18 @@ async def test_a_name_absent_from_the_passages_is_flagged_to_the_model(client, e
     env.llm.reply = reply
     await run(client, cid)
     assert any("« eMIAGE », absent des extraits" in s for s in seen)
+
+
+async def test_an_engaged_prospect_needing_an_advisor_gets_slots(client, env):
+    """D-76 : un prospect engagé qui demande des preuves (cas qui exige un conseiller) reçoit
+    une réponse puis de vrais créneaux ; s'il refuse l'appel, il est transféré (D-75)."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Le master est doublement certifié.", role="agent")
+    await say(client, cid, "Avez-vous des preuves de l'employabilité de vos anciens élèves ?")
+    env.llm.qualification = Qualification(intent="question", needs_human=True)
+    env.llm.reply = "Le master délivre des crédits ECTS de l'ESTIA."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting" and out["handoff_reason"] is None
 
 
 def test_hesitation_is_recognized():
