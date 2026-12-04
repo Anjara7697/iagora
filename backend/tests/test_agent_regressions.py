@@ -123,3 +123,45 @@ def test_no_meeting_on_the_first_message_even_with_a_known_profile():
     assert not policy.can_offer_meeting(_state(first))  # type: ignore[arg-type]
     spoke = [HistoryMessage(role="agent", content="Bonjour, que puis-je pour vous ?"), *first]
     assert policy.can_offer_meeting(_state(spoke))  # type: ignore[arg-type]
+
+
+# --- D-75 : quatrième évaluation, deuxième passage (4 décembre) ---------------------------
+
+
+def test_any_sentence_saying_an_information_is_not_given_is_internal():
+    reply = (
+        "Le Master eBIHAR est proposé en téléapprentissage sous forme de MOOCs, mais les "
+        "modalités spécifiques concernant une éventuelle alternance en entreprise ne sont pas "
+        "précisées dans les informations dont je dispose."
+    )
+    assert policy.mentions_internal_sources(reply)
+    for fine in (
+        "Je reste à votre disposition pour toute question.",
+        "Les examens Associate ne sont pas payants.",
+        "Il n'est pas nécessaire d'avoir un Master 1 MIAGE.",
+    ):
+        assert not policy.mentions_internal_sources(fine)
+
+
+def test_ready_to_think_it_over_is_a_hesitation():
+    assert policy.hesitates(
+        "Merci pour ces précisions. J'ai toutes les informations nécessaires pour réfléchir à "
+        "mon inscription."
+    )
+
+
+def test_refusing_a_call_for_a_written_answer_is_recognized():
+    assert policy.wants_written(
+        "Je ne vais pas bloquer mon agenda pour un appel commercial sans avoir de réponses "
+        "écrites. Pouvez-vous m'envoyer par mail les noms des entreprises partenaires ?"
+    )
+    assert not policy.wants_written("Le deuxième créneau me convient.")
+
+
+def test_a_precise_name_absent_from_the_passages_is_flagged():
+    passages = [_passage("Accès direct en Master 2")]
+    passages[0] = Passage(source=passages[0].source, text="titulaire d'un Master 1 MIAGE")
+    assert prompts.unknown_names("Est-ce qu'il existe un parcours avec eMIAGE ?", passages) == [
+        "eMIAGE"
+    ]
+    assert prompts.unknown_names("Un parcours avec la MIAGE ?", passages) == []

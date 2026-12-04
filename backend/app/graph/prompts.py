@@ -543,6 +543,17 @@ COVERED_RETRY_NOTE = (
 )
 
 
+_NAME = re.compile(r"\b\w*[A-Z]\w*[A-Z]\w*\b")
+
+
+def unknown_names(inbound: str, passages: Sequence[Passage]) -> list[str]:
+    """D-75 : noms précis (sigles, noms à majuscules internes : « eMIAGE », « CPF ») cités par
+    le prospect et absents, comme mot entier, de tous les extraits."""
+    known = set(re.findall(r"\w+", normalize(" ".join(f"{p.source} {p.text}" for p in passages))))
+    names = dict.fromkeys(_NAME.findall(inbound))
+    return [n for n in names if normalize(n) not in known]
+
+
 def meeting_for_question(topic: str | None, preface: str) -> str:
     """D-73 : la question sans réponse sera traitée par un conseiller, lors d'un échange dont
     les vrais créneaux suivent (écrits par le code)."""
@@ -620,6 +631,7 @@ def reply_system(
     instruction: str | None = None,
     house_rules: HouseRules | None = None,
     asks_question: bool = True,
+    unknown_names: Sequence[str] = (),
 ) -> str:
     target = PROGRAMS.get(ctx.target_code or "", "les programmes de DATUM Academy")
     if passages:
@@ -651,6 +663,16 @@ def reply_system(
         )
     # Répondre à un message du prospect : signaler ce que les extraits ne couvrent pas.
     advisor_rule = ADVISOR_RULE if mode != "nurture" and ctx.history and asks_question else ""
+    if advisor_rule and unknown_names:
+        # D-75 : un nom précis absent des extraits (« eMIAGE ») ne se confond pas avec un nom
+        # proche qui, lui, y figure (« MIAGE »).
+        names = ", ".join(f"« {n} »" for n in unknown_names)
+        advisor_rule += (
+            f"\nLe prospect cite {names}, absent des extraits. Si sa question porte sur ce nom, "
+            "ne le confonds pas avec un nom proche des extraits : pour cette partie, utilise "
+            f"le signal {ADVISOR_MARKER}. S'il ne fait que le citer (employeur, ville), ignore "
+            "cette consigne."
+        )
     if then_meeting:
         # D-33 : des créneaux réels suivent la réponse dans le même message.
         ask = (

@@ -136,6 +136,11 @@ _INTERNAL_PATTERN = (
     r"(mentionn|precis|indiqu|parl|contien|donn|fourniss|abord|detaill|evoqu)"
     r"|\b(les |des )?extraits (fournis|disponibles|a (ma|notre) disposition)"
     r"|\bbase de connaissances?\b"
+    # D-75 : toute phrase où l'agent dit qu'une information « n'est pas précisée », quels que
+    # soient les mots autour : règle générale, pas une liste de formulations.
+    r"|\bn(e |')(\w+ ){0,2}?pas (encore )?(precise|mentionne|indique|specifie|detaille|evoque)"
+    r"|\bne (precis|mentionn|indiqu|specifi|detaill|evoqu)\w* pas\b"
+    r"|\b(dont je dispose|dont nous disposons|a ma disposition|a notre disposition)\b"
 )
 _INTERNAL = re.compile(_INTERNAL_PATTERN)
 
@@ -300,7 +305,22 @@ _HESITATES = re.compile(
     r"\bje (vais|dois|veux|voudrais) (y |encore )?reflechir|laissez[- ]moi (y )?reflechir"
     r"|\bje reviendrai vers vous|\bj.hesite\b|\bje ne suis pas (encore )?(sur|decide)"
     r"|\bpas encore (sur|decide)"
+    # D-75 : la réflexion annoncée autrement (« pour réfléchir », « j'ai toutes les
+    # informations ») est le moment de proposer un échange, pas de clore.
+    r"|\bpour (y )?reflechir|\bje (vais|dois) (en )?(parler|discuter|voir)\b"
+    r"|\bje vous recontacte|\bj.ai (toutes )?les informations (necessaires|qu.il me faut)"
 )
+
+
+_WRITTEN = re.compile(
+    r"\bpar (ecrit|mail|e-mail|email|courriel)\b|\breponses? ecrites?"
+    r"|\bpas (d.|un )?(appel|coup de fil|telephone)|\bbloquer mon agenda"
+)
+
+
+def wants_written(text: str) -> bool:
+    """D-75 : le prospect refuse un appel et veut une réponse écrite."""
+    return bool(_WRITTEN.search(normalize(text)))
 
 
 def hesitates(text: str) -> bool:
@@ -413,15 +433,15 @@ def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Dec
                 "candidature : réponse puis créneaux",
                 answer_first=True,
             )
-        # D-73 : hésitation (« je vais réfléchir ») ou objection répétée d'un prospect engagé ->
-        # l'agent répond à ce point, puis propose de vrais créneaux avec un conseiller.
-        agent_messages = sum(m.role != "prospect" for m in ctx.history)
+        # D-73/D-75 : hésitation (« je vais réfléchir ») ou objection d'un prospect engagé ->
+        # l'agent répond à ce point, puis propose de vrais créneaux avec un conseiller. Dès le
+        # premier échange : `can_offer_meeting` exige déjà un message de l'agent.
         text = state.get("inbound_text", "")
         if (
             q is not None
             and q.intent in ("question", "interested", "other")
             and can_offer_meeting(state)
-            and (hesitates(text) or (q.sentiment == "negative" and agent_messages >= 2))
+            and (hesitates(text) or q.sentiment == "negative")
         ):
             return Decision(
                 Action.PROPOSE_MEETING,

@@ -316,6 +316,7 @@ class WorkflowNodes:
             house_rules=self.deps.house_rules,
             # D-74 : sans question, pas de consigne « questions sans réponse ».
             asks_question=prompts.asks_something(text, q.intent if q is not None else None),
+            unknown_names=prompts.unknown_names(text, passages),
         )
         messages = prompts.to_chat(ctx.history) or [
             ChatMessage(
@@ -593,7 +594,14 @@ class WorkflowNodes:
             # D-33 : la réponse rédigée (et vérifiée) d'abord, puis les vrais créneaux.
             text = f"{answer}\n\nPour avancer, voici {offer}"
         else:
-            text = prompts.opening(ctx) + f"Voici {offer}"
+            q = state.get("qualification")
+            # D-75 : une demande de rendez-vous reçoit d'abord un accord, pas une liste sèche.
+            lead = (
+                "Avec plaisir, faisons le point sur votre situation.\n\n"
+                if q is not None and q.intent == "meeting_request"
+                else ""
+            )
+            text = prompts.opening(ctx) + lead + f"Voici {offer}"
         metadata: dict[str, Any] = {
             "mode": "meeting_proposal",
             "proposed_slots": [
@@ -711,6 +719,12 @@ class WorkflowNodes:
         message = handoff_message(
             state.get("handoff_topic") if out_of_base else None, question=out_of_base
         )
+        if not out_of_base and policy.wants_written(text):
+            # D-75 : le prospect refuse l'appel et veut une réponse écrite : on la lui promet.
+            message = (
+                "Je transmets votre demande à un conseiller de DATUM Academy, qui vous répondra "
+                "par écrit dans cette conversation."
+            )
         if reason == "question_hors_base" and (preface := state.get("handoff_preface")):
             message = f"{preface}\n\n{message}"
         update: Update = {

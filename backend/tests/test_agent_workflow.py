@@ -367,6 +367,56 @@ async def test_only_the_model_preface_is_measured_as_model_text(client, env):
     assert last["content"].startswith(preface)
 
 
+async def test_an_objection_after_one_answer_gets_slots(client, env):
+    """D-75 : « octobre 2027, c'est trop loin » après la première réponse de l'agent : réponse
+    à l'objection, puis de vrais créneaux, sans attendre un deuxième message de l'agent."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Licence 3"})
+    await say(client, cid, "La rentrée a lieu en octobre.", role="agent")
+    await say(client, cid, "Octobre 2027 ? C'est beaucoup trop loin, je ne peux pas attendre.")
+    env.llm.qualification = Qualification(intent="question", sentiment="negative")
+    env.llm.reply = "Je comprends que ce délai vous paraisse long."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+
+
+async def test_a_meeting_request_is_answered_before_the_slots(client, env):
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Est-il possible de prendre rendez-vous pour discuter ?")
+    env.llm.qualification = Qualification(intent="meeting_request")
+    out = (await run(client, cid)).json()
+    assert out["reply"].startswith("Avec plaisir, faisons le point sur votre situation.")
+    assert "Voici des créneaux disponibles" in out["reply"]
+
+
+async def test_a_prospect_refusing_a_call_is_promised_a_written_answer(client, env):
+    pid, mid, cid = await lead(client, "Bonjour")
+    await say(client, cid, "Voici des créneaux…", role="agent")
+    await say(client, cid, "Pas d'appel : envoyez-moi plutôt une réponse par mail.")
+    env.llm.qualification = Qualification(intent="needs_advisor")
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "demande_conseiller"
+    assert "vous répondra par écrit" in out["reply"]
+
+
+async def test_a_name_absent_from_the_passages_is_flagged_to_the_model(client, env):
+    pid, mid, cid = await lead(client, "Bonjour")
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Est-ce qu'il existe un parcours avec eMIAGE ?")
+    near = "Le parcours d'accès direct en Master 2 est ouvert aux titulaires d'un M1 MIAGE."
+    env.kb.passages = [Passage(source="x / Accès direct en Master 2", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    seen: list[str] = []
+
+    def reply(system, messages):
+        seen.append(system)
+        return "Résumé."
+
+    env.llm.reply = reply
+    await run(client, cid)
+    assert any("« eMIAGE », absent des extraits" in s for s in seen)
+
+
 def test_hesitation_is_recognized():
     assert policy.hesitates("Merci, je vais y réfléchir.")
     assert policy.hesitates("J'hésite encore entre deux écoles")
