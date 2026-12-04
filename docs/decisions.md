@@ -1100,3 +1100,29 @@ du modèle.
 
 **Conséquence.** Un sujet de transfert absent de la question du prospect donne « Pour cette
 question… » au lieu d'un sujet inventé.
+
+## D-75 — Règles générales plutôt que listes de phrases ; suites de vente
+
+**Contexte.** La cinquième évaluation (4 décembre) montre la même faute qu'avant avec d'autres
+mots (« ne sont pas précisées dans les informations dont je dispose ») et une confusion de noms
+(« eMIAGE » pris pour « MIAGE »). Côté vente, des prospects chauds repartent sans suite :
+« j'ai toutes les informations pour réfléchir », objection dès la première réponse, demande de
+rendez-vous suivie d'une liste sèche, refus d'appel sans promesse de réponse écrite.
+
+**Décision.**
+- **Information « non précisée »** : toute phrase où l'agent dit qu'une information n'est pas
+  précisée, mentionnée ou indiquée, ou parle des informations « dont il dispose », vaut renvoi
+  au conseiller et ne part jamais : règle générale, plus de liste de formulations.
+- **Nom absent des extraits** : un sigle ou un nom à majuscules internes cité par le prospect
+  (« eMIAGE », « CPF ») et absent des extraits est signalé au modèle, qui ne doit pas le
+  confondre avec un nom proche ; s'il ne fait que le citer, la consigne est ignorée.
+- **Hésitation** élargie (« pour réfléchir », « j'ai toutes les informations », « je vais en
+  parler ») et **objection** prise en compte dès la première réponse de l'agent : réponse, puis
+  vrais créneaux.
+- **Demande de rendez-vous** : un accord (« Avec plaisir, faisons le point sur votre
+  situation. ») précède les créneaux.
+- **Refus d'appel** : le prospect qui veut une réponse écrite est transféré avec la promesse
+  qu'un conseiller lui répondra par écrit dans la conversation.
+
+**Hors code.** La fiche « le programme » de la campagne (hors Git, D-28) définit le
+téléapprentissage : études en ligne, pas alternance.
