@@ -282,6 +282,33 @@ DEFAULT_TUNING = PolicyTuning(
 )
 
 
+# D-73 : « je vais réfléchir », « j'hésite » : l'agent répond puis propose de vrais créneaux.
+_HESITATES = re.compile(
+    r"\bje (vais|dois|veux|voudrais) (y |encore )?reflechir|laissez[- ]moi (y )?reflechir"
+    r"|\bje reviendrai vers vous|\bj.hesite\b|\bje ne suis pas (encore )?(sur|decide)"
+    r"|\bpas encore (sur|decide)"
+)
+
+
+def hesitates(text: str) -> bool:
+    return bool(_HESITATES.search(normalize(text)))
+
+
+def can_offer_meeting(state: SalesAgentState) -> bool:
+    """D-73 : un prospect engagé (il a déjà parlé de lui) se voit proposer de vrais créneaux
+    plutôt qu'un transfert sec ; une fois, et jamais quand un rendez-vous existe déjà."""
+    ctx = state["ctx"]
+    profile = state.get("profile", ctx.profile) or {}
+    engaged = bool(ctx.history) and any(v for k, v in profile.items() if k in FIELD_LABELS)
+    return (
+        engaged
+        and state.get("trigger") == "inbound_message"
+        and ctx.stage not in _ADVANCED_STAGES
+        and ctx.stage is not ConversionStage.MEETING_PROPOSED
+        and ctx.pending_slots == []
+    )
+
+
 def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Decision:
     """Choisit la prochaine action. L'ordre des règles est l'ordre de priorité ; les seuils viennent
     des Paramètres (`tuning`, décision D-27)."""
@@ -369,6 +396,21 @@ def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Dec
                 Action.PROPOSE_MEETING,
                 "Qualification complète et question sur l'admission, la rentrée ou la "
                 "candidature : réponse puis créneaux",
+                answer_first=True,
+            )
+        # D-73 : hésitation (« je vais réfléchir ») ou objection répétée d'un prospect engagé ->
+        # l'agent répond à ce point, puis propose de vrais créneaux avec un conseiller.
+        agent_messages = sum(m.role != "prospect" for m in ctx.history)
+        text = state.get("inbound_text", "")
+        if (
+            q is not None
+            and q.intent in ("question", "interested", "other")
+            and can_offer_meeting(state)
+            and (hesitates(text) or (q.sentiment == "negative" and agent_messages >= 2))
+        ):
+            return Decision(
+                Action.PROPOSE_MEETING,
+                "Hésitation ou objection : réponse puis créneaux avec un conseiller",
                 answer_first=True,
             )
         threshold = tuning.propose_meeting_min_score

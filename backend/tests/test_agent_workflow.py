@@ -276,6 +276,66 @@ async def test_without_a_calendar_the_answer_is_still_sent_without_handoff(clien
     assert conv["messages"][-1]["content"] == env.llm.reply
 
 
+async def _engaged_prospect_with_an_unanswered_question(client, env):
+    """Prospect qui a déjà parlé de lui, puis pose une question absente de la base (D-73)."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Licence 3"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Proposez-vous des bourses d'études ?")
+    near = "Les bourses d'études et le coût du programme eBIHAR : 7000 euros par an."
+    env.kb.passages = [Passage(source="faq-ebihar", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses d'études."
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    return cid
+
+
+async def test_an_engaged_prospect_gets_real_slots_instead_of_a_bare_handoff(client, env):
+    """D-73 : la question attend le conseiller, qui répondra lors d'un vrai rendez-vous."""
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting" and out["handoff_reason"] is None
+    conv = await conversation(client, cid)
+    assert conv["status"] == "open"
+    last = conv["messages"][-1]
+    assert last["content"].startswith("Pour votre question sur les bourses d'études, le mieux")
+    assert "Voici des créneaux disponibles" in last["content"] and "\n1. " in last["content"]
+    assert last["metadata"]["pending_question"] == "Proposez-vous des bourses d'études ?"
+
+
+async def test_without_slots_the_unanswered_question_is_handed_off(client, env):
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    env.calendar = UnconfiguredCalendar()
+    app.dependency_overrides[get_calendar] = lambda: env.calendar
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    conv = await conversation(client, cid)
+    assert conv["status"] == "handed_off"
+    assert conv["messages"][-1]["content"].startswith("Pour votre question sur les bourses")
+
+
+async def test_a_hesitating_prospect_gets_an_answer_then_real_slots(client, env):
+    """D-73 : « je vais réfléchir » -> l'agent répond, puis propose de vrais créneaux."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Merci pour ces précisions, je vais réfléchir.")
+    env.llm.qualification = Qualification(intent="interested")
+    env.llm.reply = "Prenez le temps qu'il vous faut."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+    last = (await conversation(client, cid))["messages"][-1]["content"]
+    assert last.startswith("Prenez le temps") and "Pour avancer, voici des créneaux" in last
+
+
+def test_hesitation_is_recognized():
+    assert policy.hesitates("Merci, je vais y réfléchir.")
+    assert policy.hesitates("J'hésite encore entre deux écoles")
+    assert not policy.hesitates("Je ne suis pas intéressé.")
+
+
 async def test_asking_whether_it_is_a_robot_is_answered_not_handed_off(client, env):
     pid, mid, cid = await lead(client, "Je parle à un robot ou à une vraie personne ?")
     env.llm.qualification = Qualification(intent="needs_advisor")

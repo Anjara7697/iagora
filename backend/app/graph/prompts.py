@@ -543,6 +543,16 @@ COVERED_RETRY_NOTE = (
 )
 
 
+def meeting_for_question(topic: str | None, preface: str) -> str:
+    """D-73 : la question sans réponse sera traitée par un conseiller, lors d'un échange dont
+    les vrais créneaux suivent (écrits par le code)."""
+    lead = f"Pour votre question {topic}" if topic else "Pour cette question"
+    text = (
+        f"{lead}, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous répondra."
+    )
+    return f"{preface}\n\n{text}" if preface else text
+
+
 def passages_cover(inbound: str, passages: Sequence[Passage]) -> bool:
     """Les extraits retenus parlent du sujet de la question (un mot propre à la question s'y
     retrouve) : un signal `[CONSEILLER]` est alors peut-être trop prudent (D-72)."""

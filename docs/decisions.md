@@ -1046,3 +1046,26 @@ question restée sans réponse, et la même question de fin revenait dans un cas
   transmets… ».
 - **Mesure** : le résumé pour le conseiller n'est plus compté parmi les brouillons de l'agent
   (« brouillons non sourcés » le comptait à tort).
+
+## D-73 — Rendez-vous plutôt que transfert sec pour un prospect engagé
+
+**Contexte.** Dans les prospects simulés de la campagne 2026, aucune conversation ne finissait
+sur un rendez-vous : une question absente de la base donnait un transfert sec, même pour un
+prospect qualifié, et « je vais réfléchir » ou une objection répétée restaient sans suite.
+
+**Décision.** Le responsable du projet choisit le rendez-vous.
+- **Question sans réponse dans la base** : si le prospect est engagé (il a déjà échangé avec
+  l'agent et dit au moins une chose sur lui), l'agent répond à ce qu'il peut, écrit « Pour votre
+  question sur …, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous
+  répondra », puis propose les vrais créneaux. La question en attente est gardée avec la
+  proposition (`pending_question`). Sans créneau (agenda absent ou plein), le transfert a lieu
+  comme avant. Un prospect au premier message, ou qui a déjà un rendez-vous proposé ou pris,
+  est transféré comme avant.
+- **Hésitation ou objection** : « je vais réfléchir », « j'hésite », ou un message négatif
+  après au moins deux messages de l'agent : l'agent répond à ce point, puis propose les vrais
+  créneaux (une fois).
+- L'agent ne propose toujours pas de rendez-vous lui-même dans son texte : seule l'application
+  le fait, avec de vrais créneaux.
+
+**Conséquence.** Les cas de la console qui attendaient un transfert pour un prospect engagé
+attendent désormais une proposition de rendez-vous.
