@@ -63,6 +63,7 @@ export const TASK_LABELS: Record<TodoKind, string> = {
   kb_gap: "Réponses à compléter",
   incident: "Incidents",
   opt_out_check: "Oppositions à vérifier",
+  appointment: "Rendez-vous à clôturer",
 };
 export const KIND_ORDER: TodoKind[] = [
   "enrollment",
@@ -73,6 +74,7 @@ export const KIND_ORDER: TodoKind[] = [
   "kb_gap",
   "incident",
   "opt_out_check",
+  "appointment",
 ];
 
 export function itemName(item: TodoItem): string {
@@ -93,6 +95,7 @@ export const KIND_TONE: Record<TodoKind, Tone> = {
   kb_gap: "agent",
   incident: "danger",
   opt_out_check: "warning",
+  appointment: "accent",
 };
 export const PRIORITY_TONE: Record<string, Tone> = {
   critical: "danger",

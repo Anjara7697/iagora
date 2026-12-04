@@ -75,6 +75,14 @@ Ce réglage ne sert que tant qu'aucun agenda n'est enregistré dans la console.
   plus « planifié », réservé moins de 24 h avant son début (la confirmation vient de partir), vers un
   prospect désinscrit, fictif ou sans conversation ouverte. Si la veille tombe hors fenêtre (rendez-vous
   le lundi matin), le rappel part à la réouverture de la fenêtre, jusqu'à 30 minutes avant le début.
+- **Agenda relu avant le rappel (D-59)** : l'événement est relu dans l'agenda du conseiller juste avant
+  l'envoi.
+  - Annulé ou supprimé dans Google : pas de rappel, et le rendez-vous passe à « annulé » dans IAGORA.
+  - Déplacé : l'heure enregistrée suit Google, et le rappel part la veille de la nouvelle heure, avec cette
+    heure.
+  - Google injoignable ou en erreur, ou événement introuvable dans l'agenda (par exemple, le conseiller a
+    connecté un autre compte depuis) : le rappel part comme avant, avec une note dans le résumé du passage.
+  - Agenda de démonstration : rien n'est relu.
 - Exécuté par l'exécuteur des relances (même bail, même cadence `FOLLOW_UP_INTERVAL_SECONDS`). Chaque rappel
   est réclamé dans MongoDB (`appointment_reminders`) : deux instances n'envoient pas le même.
 
@@ -157,8 +165,47 @@ et conseiller, et les liens vers le prospect et la visio lorsqu’elle existe.
 Les heures utilisent le fuseau du navigateur affiché à l’écran. Les conseillers
 arrivent sur leurs rendez-vous ; tous les rôles authentifiés peuvent consulter la liste.
 
-La consultation ne contacte ni Google ni Zoom. Une réservation passée n’est pas
-marquée « Réalisé » automatiquement. Les modifications ou annulations faites dans
-Google ne sont pas synchronisées vers cette liste ; les statuts affichés sont ceux
-stockés dans IAGORA. La gestion des rendez-vous (modification, annulation) reste à développer ; le rappel de la veille
-est décrit plus haut.
+La consultation ne contacte ni Google ni Zoom. Les modifications ou annulations faites
+directement dans Google ne sont reprises dans IAGORA qu'à la relecture qui précède le rappel
+de la veille (D-59) ; sinon, les statuts affichés sont ceux stockés dans IAGORA.
+
+## Annuler, déplacer et clôturer un rendez-vous (D-60, D-61)
+
+Le conseiller du prospect, ou un administrateur, agit depuis l'écran **Rendez-vous** ; un
+observateur consulte seulement.
+
+- **Annuler** (rendez-vous à venir), avec un **motif** obligatoire, gardé dans IAGORA et
+  jamais envoyé au prospect :
+  - l'événement est supprimé de l'agenda du conseiller ; avec l'agenda connecté par OAuth,
+    Google prévient le prospect invité ;
+  - la réunion Zoom est supprimée ;
+  - un court message écrit par le code (date, heure, fuseau, « il suffit de répondre à ce
+    message ») part au prospect sur sa conversation ouverte, sans brouillon, comme le rappel ;
+  - si Google refuse la suppression, rien ne change dans IAGORA et l'écran le dit ; si
+    l'agenda n'est plus branché ou si Zoom refuse, l'annulation est enregistrée et l'écran
+    dit ce qui reste à supprimer à la main.
+- **Déplacer** (rendez-vous à venir, D-61) : la fenêtre propose les créneaux libres de l'agenda
+  du conseiller, lus à son ouverture (mêmes règles de disponibilité que les propositions de
+  l'agent). Juste avant de déplacer, le serveur vérifie que le créneau choisi est toujours libre
+  (sinon 409, rien ne bouge), avec le même verrou que la réservation. Puis :
+  - l'événement Google change d'heure (Google prévient le prospect invité) et la réunion Zoom
+    aussi ; le lien de connexion ne change pas ;
+  - un court message écrit par le code donne la nouvelle heure au prospect et rappelle le lien ;
+  - le rappel de la veille est préparé de nouveau pour la nouvelle heure ;
+  - « Déplacé », avec la note facultative, son auteur et sa date, s'affiche sous le statut.
+  Si Google refuse, rien ne change (502) ; si Zoom refuse, l'écran dit que la réunion est à
+  déplacer à la main.
+- **Réalisé** ou **Absent** (rendez-vous commencé) :
+  - « Réalisé » fait passer les parcours du prospect encore à « Rendez-vous planifié » à
+    « Rendez-vous réalisé », avec le nom du conseiller dans l'historique ;
+  - « Absent » propose, coché par défaut, d'écrire au prospect pour fixer un autre rendez-vous ;
+    une note facultative reste dans IAGORA.
+- Un rendez-vous terminé encore « planifié » apparaît dans **À traiter** (« Rendez-vous à
+  clôturer »), avec les mêmes boutons.
+- Rien n'est envoyé à un prospect désinscrit ; sans conversation ouverte, l'écran le signale.
+- Chaque décision garde son motif, son auteur et sa date (`status_reason`, `status_changed_by`,
+  `status_changed_at`, migration 0019). Une seconde décision sur le même rendez-vous est refusée
+  (409).
+- API : `POST /appointments/{id}/cancel` (`reason`), `GET /appointments/{id}/slots`,
+  `POST /appointments/{id}/reschedule` (`start_at`, `end_at`, `reason`) et
+  `POST /appointments/{id}/close` (`outcome` : `done` ou `no_show`, `reason`, `notify_prospect`).

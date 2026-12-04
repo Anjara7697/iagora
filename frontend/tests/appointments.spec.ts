@@ -147,3 +147,187 @@ test("toute la ligne ouvre la fiche ; « Réinitialiser » n'apparaît qu'avec u
   // L'URL ne change qu'une fois la fiche chargée ; le serveur de dev la compile au premier accès (lent sous charge).
   await expect(page).toHaveURL(/\/prospects\/11$/, { timeout: 30_000 });
 });
+
+/** Rendez-vous à venir (dans deux jours) et terminé (hier), pour les actions du conseiller (D-60). */
+function upcomingAndPast() {
+  const day = 24 * 60 * 60 * 1000;
+  const at = (offset: number) => new Date(Math.floor((Date.now() + offset) / 60_000) * 60_000).toISOString();
+  return {
+    upcoming: { ...scheduled, id: 31, start_at: at(2 * day), end_at: at(2 * day + 30 * 60_000) },
+    past: {
+      ...scheduled,
+      id: 32,
+      start_at: at(-day),
+      end_at: at(-day + 30 * 60_000),
+      prospect: { ...scheduled.prospect, id: 13, first_name: "Léa", last_name: "Petit" },
+    },
+  };
+}
+
+async function mockActions(page: Page, reply: (path: string, body: Record<string, unknown>) => { status?: number; json: unknown }) {
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const { upcoming, past } = upcomingAndPast();
+  await page.route("**/api/v1/appointments?**", (route) =>
+    route.fulfill({ json: { items: [upcoming, past], total: 2, limit: 25, offset: 0 } }),
+  );
+  await page.route(/\/api\/v1\/appointments\/\d+\/(cancel|close|reschedule)$/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    posts.push({ path, body });
+    const { status = 200, json } = reply(path, body);
+    await route.fulfill({ status, json });
+  });
+  return { posts, upcoming, past };
+}
+
+const done = (appointment: object, status: string, extra: object = {}) => ({
+  appointment: { ...appointment, status, status_reason: null, status_changed_by_name: "Nadia" },
+  prospect_notified: true,
+  notes: [],
+  ...extra,
+});
+
+test("annuler un rendez-vous à venir : motif obligatoire, effet annoncé, prospect prévenu", async ({ page }) => {
+  await mockApi(page);
+  const calls = await mockActions(page, () => ({
+    json: done({}, "cancelled", { notes: ["Réunion Zoom à supprimer à la main (Zoom injoignable)"] }),
+  }));
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  // À venir : seulement « Annuler » ; terminé : « Réalisé » et « Absent ».
+  await expect(list.getByRole("button", { name: "Annuler le rendez-vous de Alice Martin" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Rendez-vous réalisé avec Alice Martin" })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Rendez-vous réalisé avec Léa Petit" })).toBeVisible();
+
+  await list.getByRole("button", { name: "Annuler le rendez-vous de Alice Martin" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Annuler ce rendez-vous ?" });
+  await expect(dialog).toContainText("reçoit un court message");
+  const confirm = dialog.getByRole("button", { name: "Annuler le rendez-vous" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel("Motif").fill("Conseiller indisponible");
+  await auditA11y(page, "rendez-vous : annulation");
+  await confirm.click();
+
+  await expect(page.getByText("Rendez-vous annulé", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Réunion Zoom à supprimer à la main/)).toBeVisible();
+  expect(calls.posts).toEqual([{ path: "/appointments/31/cancel", body: { reason: "Conseiller indisponible" } }]);
+  // La ligne n'ouvre pas la fiche quand on agit dans la fenêtre.
+  await expect(page).toHaveURL(/\/appointments$/);
+});
+
+test("clôturer un rendez-vous terminé : réalisé, ou absent avec message facultatif", async ({ page }) => {
+  await mockApi(page);
+  const calls = await mockActions(page, (_, body) => ({
+    json: done({}, body.outcome === "done" ? "done" : "no_show", { prospect_notified: body.notify_prospect !== false }),
+  }));
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  await list.getByRole("button", { name: "Rendez-vous réalisé avec Léa Petit" }).click();
+  await expect(page.getByText("Rendez-vous réalisé", { exact: true })).toBeVisible();
+
+  await list.getByRole("button", { name: "Léa Petit était absent" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Léa Petit était absent ?" });
+  const notify = dialog.getByRole("checkbox", { name: "Écrire au prospect pour lui proposer un autre rendez-vous" });
+  await expect(notify).toBeChecked();
+  await notify.press("Space");
+  await dialog.getByLabel("Note (facultative)").fill("Pas de connexion");
+  await auditA11y(page, "rendez-vous : absence");
+  await dialog.getByRole("button", { name: "Enregistrer l’absence" }).click();
+
+  await expect(page.getByText("Absence enregistrée", { exact: true })).toBeVisible();
+  expect(calls.posts).toEqual([
+    { path: "/appointments/32/close", body: { outcome: "done" } },
+    { path: "/appointments/32/close", body: { outcome: "no_show", reason: "Pas de connexion", notify_prospect: false } },
+  ]);
+  await expect(page).toHaveURL(/\/appointments$/);
+});
+
+test("refus de l'agenda : l'échec est dit sous les boutons ; un observateur ne voit aucune action", async ({ page }) => {
+  await mockApi(page);
+  await mockActions(page, () => ({
+    status: 502,
+    json: { detail: "Annulation impossible dans l'agenda, rien n'a changé : Google Calendar : suppression refusée (403)" },
+  }));
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  await list.getByRole("button", { name: "Annuler le rendez-vous de Alice Martin" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Annuler ce rendez-vous ?" });
+  await dialog.getByLabel("Motif").fill("Test");
+  await dialog.getByRole("button", { name: "Annuler le rendez-vous" }).click();
+  await expect(list.getByRole("alert").filter({ hasText: "Rendez-vous non annulé : Annulation impossible dans l'agenda" })).toBeVisible();
+  await auditA11y(page, "rendez-vous : refus de l'agenda");
+});
+
+test("observateur : consultation seule, sans bouton d'action", async ({ page }) => {
+  await mockApi(page, "VIEWER");
+  await mockActions(page, () => ({ json: {} }));
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  await expect(list.getByRole("link", { name: "Léa Petit", exact: true })).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(0);
+});
+
+test("déplacer un rendez-vous à venir : seuls les créneaux libres sont proposés, le prospect reçoit la nouvelle heure", async ({
+  page,
+}) => {
+  await mockApi(page);
+  const { upcoming } = upcomingAndPast();
+  const day = 24 * 60 * 60 * 1000;
+  const slot = (offset: number) => {
+    const start = new Date(Math.floor((Date.now() + offset) / 3_600_000) * 3_600_000);
+    return { start_at: start.toISOString(), end_at: new Date(start.getTime() + 30 * 60_000).toISOString() };
+  };
+  const free = [slot(3 * day), slot(3 * day + 3_600_000)];
+  let slotReads = 0;
+  await page.route(/\/api\/v1\/appointments\/31\/slots$/, (route) => {
+    slotReads += 1;
+    return route.fulfill({ json: { items: free, timezone: "Europe/Paris" } });
+  });
+  const calls = await mockActions(page, (_, body) => ({
+    json: done({ ...upcoming, start_at: body.start_at, end_at: body.end_at }, "scheduled"),
+  }));
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  // L'agenda n'est interrogé qu'à l'ouverture de la fenêtre.
+  expect(slotReads).toBe(0);
+  await list.getByRole("button", { name: "Déplacer le rendez-vous de Alice Martin" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Déplacer ce rendez-vous" });
+  await expect(dialog).toContainText("le lien ne change pas");
+  const confirm = dialog.getByRole("button", { name: "Déplacer le rendez-vous" });
+  await expect(confirm).toBeDisabled();
+  await choose(dialog.getByLabel("Nouveau créneau", { exact: true }), free[1].start_at);
+  await dialog.getByLabel("Note (facultative)").fill("Demande du prospect");
+  await auditA11y(page, "rendez-vous : déplacement");
+  await confirm.click();
+
+  await expect(page.getByText(/^Rendez-vous déplacé au /)).toBeVisible();
+  expect(calls.posts).toEqual([
+    { path: "/appointments/31/reschedule", body: { ...free[1], reason: "Demande du prospect" } },
+  ]);
+  expect(slotReads).toBe(1);
+  await expect(page).toHaveURL(/\/appointments$/);
+});
+
+test("déplacer : agenda injoignable ou aucun créneau libre, c'est dit dans la fenêtre", async ({ page }) => {
+  await mockApi(page);
+  await mockActions(page, () => ({ json: {} }));
+  let fail = true;
+  await page.route(/\/api\/v1\/appointments\/31\/slots$/, (route) =>
+    route.fulfill(
+      fail
+        ? { status: 502, json: { detail: "Créneaux indisponibles : Google Calendar injoignable (ConnectTimeout)" } }
+        : { json: { items: [], timezone: "Europe/Paris" } },
+    ),
+  );
+  await open(page);
+  const list = page.getByRole("list", { name: "Rendez-vous enregistrés" });
+  await list.getByRole("button", { name: "Déplacer le rendez-vous de Alice Martin" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Déplacer ce rendez-vous" });
+  await expect(dialog.getByRole("alert").filter({ hasText: "Créneaux indisponibles" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Déplacer le rendez-vous" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Retour" }).click();
+  fail = false;
+  await list.getByRole("button", { name: "Déplacer le rendez-vous de Alice Martin" }).click();
+  await expect(dialog.getByText("Aucun créneau libre dans l’agenda du conseiller pour le moment.")).toBeVisible();
+  await auditA11y(page, "rendez-vous : aucun créneau");
+});

@@ -802,3 +802,387 @@ Agent et détail dans Analyses ; prix saisis dans Paramètres).
   par million de jetons. **Aucun tarif dans le code** : sans prix, « prix non renseigné » et total « — ».
 - Hors périmètre : la recherche documentaire (embeddings, non mesurés par l'agent) et les outils
   d'évaluation, qui ne passent pas par les exécutions de l'agent. Pas de migration.
+
+## D-59 — Agenda relu avant le rappel de la veille
+
+**Contexte.** Le rappel de la veille (D-47) partait d'après le rendez-vous enregistré dans IAGORA. Un rendez-vous
+annulé ou déplacé par le conseiller dans Google recevait quand même son rappel, à l'ancienne heure.
+
+**Décision** (responsable du projet, 01/12/2026 : « commence par les annulations Google »).
+- Avant chaque rappel, l'événement est relu dans l'agenda du conseiller (`GET` de l'événement, API officielle,
+  lecture seule).
+- Annulé (`status: cancelled`) ou supprimé (410) : pas de rappel, rendez-vous « annulé ».
+- Déplacé : `start_at` et `end_at` suivent Google ; le rappel part la veille de la nouvelle heure.
+- Panne de Google ou événement introuvable (404, souvent un autre compte connecté depuis) : rien n'est conclu, le
+  rappel part comme avant, avec une note. On préfère un rappel de trop à un rendez-vous annulé à tort.
+- Hors périmètre : pas de synchronisation continue des agendas (pas de notifications push Google) ; un rendez-vous
+  avancé dans les 24 h depuis une date plus lointaine n'est pas repéré. Pas de migration.
+
+## D-60 — Annuler et clôturer un rendez-vous depuis la console
+
+**Contexte.** L'écran Rendez-vous ne faisait que lister. Pour annuler, le conseiller passait par Google, et IAGORA ne
+l'apprenait qu'avant le rappel (D-59). Aucun rendez-vous passé n'était marqué « Réalisé » ou « Absent ».
+
+**Décision** (responsable du projet, 02/12/2026).
+- Droits : le conseiller du prospect (son périmètre, D-23) et l'administrateur ; l'observateur consulte.
+- **Annuler** un rendez-vous à venir, avec un motif obligatoire gardé dans IAGORA : événement supprimé de l'agenda
+  (Google prévient le prospect invité), réunion Zoom supprimée, et court message écrit par le code au prospect sur
+  sa conversation, sans brouillon, comme le rappel (aucun prix, aucune condition : NF-10). Si l'agenda refuse, rien
+  ne change (502) ; s'il n'est plus branché, l'annulation est enregistrée avec ce qui reste à faire à la main.
+- **Clôturer** un rendez-vous commencé : « Réalisé » fait passer les parcours à « Rendez-vous réalisé » (étape
+  justifiée, avec le nom du conseiller) ; « Absent » propose d'écrire au prospect pour fixer un autre rendez-vous.
+- Un rendez-vous terminé encore « planifié » apparaît dans « À traiter » (« Rendez-vous à clôturer », priorité
+  moyenne), avec les mêmes boutons.
+- Motif, auteur et date sont gardés sur le rendez-vous (migration 0019). Une seconde décision est refusée (409).
+- Hors périmètre : déplacer un rendez-vous (D-61).
+
+## D-61 — Déplacer un rendez-vous depuis la console
+
+**Contexte.** Après D-60, un rendez-vous à déplacer devait être annulé puis reproposé au prospect.
+
+**Décision** (responsable du projet, 02/12/2026 : « nouveaux créneaux libres »).
+- Mêmes droits que D-60. Seul un rendez-vous planifié et pas encore commencé se déplace.
+- Les créneaux proposés sont ceux de l'agenda du conseiller, lus à l'ouverture de la fenêtre, jamais saisis à la
+  main (NF-10). Le serveur revérifie le créneau choisi juste avant, sous le même verrou que la réservation.
+- L'événement Google et la réunion Zoom changent d'heure, le lien reste le même ; un message écrit par le code donne
+  la nouvelle heure au prospect ; le rappel de la veille repart pour la nouvelle heure.
+- Si Google refuse, rien ne change ; si Zoom refuse, la réunion est signalée à déplacer à la main.
+- La trace « Déplacé » (note, auteur, date) reprend les colonnes de la migration 0019 : pas de nouvelle migration.
+
+## D-62 — Menu en six groupes
+
+**Contexte.** Le menu comptait quatre groupes. Campagnes, où le conseiller travaille (import, premiers contacts,
+documents), était rangée dans « Pilotage » avec les chiffres ; le Simulateur et l'Évaluation, outils de test, étaient
+mêlés à l'administration.
+
+**Décision** (responsable du projet, 02/12/2026).
+- Six groupes, du quotidien au réglage : Travail (Aujourd’hui, À traiter, Conversations, Rendez-vous), Prospection
+  (Prospects, Campagnes), Agent (Agent, Base de connaissances), Pilotage (Tableau de bord, Analyses), Administration
+  (Équipe, Intégrations, Paramètres), Outils de test (Simulateur, Évaluation).
+- « Intelligence » devient « Agent », le mot employé partout dans la console (règle 39).
+- Les outils de test restent visibles quand le simulateur est activé, dans leur propre groupe en fin de menu.
+- Tableau de bord et Analyses restent deux pages.
+
+## D-63 — Onglet « Agent » et carte « Prête pour l’agent » sur la campagne
+
+**Contexte.** L'onglet Réglages d'une campagne empilait six blocs (responsable, programmes, fiche, autonomie, objet et
+liens, documents), chacun avec son bouton. L'assistant de création s'arrêtait aux sources : rien n'indiquait ensuite
+que la fiche, les liens et les documents restaient à remplir, et une campagne pouvait tourner sans contexte pour
+l'agent. Enregistrer la fiche ou les liens affichait aussi « Programmes enregistrés ».
+
+**Décision** (responsable du projet, 02/12/2026).
+- Nouvel onglet **Agent** entre Sources et Réglages : fiche, autonomie, objet et liens validés, documents. Réglages
+  garde le responsable et les programmes. Les liens directs `?tab=settings` restent valables.
+- Carte **« Prête pour l’agent »** en tête de la vue d’ensemble : programmes, responsable, sources, fiche (au moins
+  une rubrique citable sur trois) et liens validés ; les documents sont affichés mais facultatifs. Chaque point
+  manquant ouvre l'onglet où le compléter. C'est là qu'on arrive après la création.
+- Chaque enregistrement est confirmé par un Toast qui nomme ce qui a été enregistré.
+- Pas de changement côté serveur.
+
+## D-64 — Trois catégories à la place de « Agent et relances » dans Paramètres
+
+**Contexte.** La catégorie « Agent et relances » mêlait des réglages sans rapport : réponse automatique, fenêtre et
+nombre de relances, alertes des conseillers, adresse de la console, seuils de décision et termes qui engagent
+l'école.
+
+**Décision** (responsable du projet, 02/12/2026).
+- **Réponses et relances** (`?section=agent`, adresse inchangée) : réponse automatique, fenêtre, nombre et jours des
+  relances, et le lien « Tester les réglages enregistrés ».
+- **Alertes** (`?section=alertes`) : alertes des conseillers par email, heure du récapitulatif, adresse de la console.
+- **Seuils et garde-fous** (`?section=seuils`) : scores de rendez-vous et de prospect froid, confiance minimale, termes
+  qui engagent l'école ; l'intro rappelle que les règles de l'agent restent les mêmes.
+- Mêmes champs, même barre « Enregistrer les paramètres » : pas de changement côté serveur.
+
+## D-65 — Cas de test « un message » écrits depuis la console
+
+**Contexte.** Les questions des évaluations étaient écrites dans des fichiers du dépôt (`eval_cases.json`,
+`conversation_cases.json`, `prospect_personas.json`) : un conseiller ne pouvait pas ajouter la question qu'il entend
+au salon sans passer par un développeur ou par la ligne de commande (`--cas`).
+
+**Décision** (responsable du projet, 02/12/2026 : « les cas un par un d'abord »).
+- Onglet **Cas de test** dans la page Évaluation (administrateurs, refusé en production) : créer, modifier, dupliquer,
+  supprimer un cas « un message » ; les cas du dépôt restent en lecture seule et peuvent servir de modèle.
+- Un cas dit ce qu'on attend : intentions et actions acceptées, transfert (attendu, interdit, sans importance) et ses
+  motifs, mots qui doivent apparaître, objet d'email et longueur. Seules les valeurs que l'agent connaît sont
+  proposées. Vérifié par les mêmes règles que les cas du dépôt.
+- Gardés dans MongoDB (`eval_custom_cases`), hors Git. Joués avec le vrai modèle seulement ; hors ligne, un passage
+  reste fait des seuls cas du dépôt.
+- Hors périmètre : les conversations et les profils de prospects simulés écrits depuis la console (D-66).
+
+## D-66 — Conversations et profils de prospects simulés écrits depuis la console
+
+**Contexte.** Après D-65, seuls les cas « un message » s'écrivaient depuis la console ; les conversations et les
+profils restaient dans les fichiers du dépôt.
+
+**Décision** (responsable du projet, 02/12/2026).
+- Dans l'onglet « Cas de test », un choix Cas un par un, Conversations, Prospects simulés (dans l'adresse, `?suite=`).
+- Conversation : titre et messages du prospect (12 au plus), chacun avec des attentes facultatives (transfert, mots
+  attendus, intentions, actions, motifs), vérifiées comme un cas, plus les mesures de la conversation. Les options
+  avancées (profil attendu, informations déjà données, contexte) restent dans les fichiers.
+- Profil : titre, objectif, façon d'écrire, ce qu'il sait de lui, premier message, 2 à 12 messages.
+- Comme D-65 : MongoDB, hors Git ; vrai modèle seulement ; administrateurs ; refusé en production.
+
+## D-67 — La vraie base de connaissances partout, questions « Base de connaissances » écrites dans la console
+
+**Contexte.** Les documents de la campagne 2026 existent et s'importent dans la console. La base fictive chargée par
+`seed-demo` faisait double emploi : le simulateur et les évaluations répondaient sur des faits fictifs, pas sur ceux de
+la campagne.
+
+**Décision** (responsable du projet, 03/12/2026).
+- L'application ne lit plus les documents fictifs, en aucun environnement : simulateur, console `chat`, toutes les
+  suites de la page Évaluation (cas, conversations, prospects simulés, base de connaissances) interrogent les
+  documents importés dans la console. La case « Vraie recherche » disparaît.
+- Sans clé d'embeddings, la page Évaluation le dit et refuse de lancer, même avec le faux modèle.
+- `seed-demo` ne charge plus la base fictive et retire les documents fictifs restants ; les fichiers `demo_kb/`
+  restent pour la CI et les commandes hors ligne, en recherche lexicale.
+- Les questions de la suite « Base de connaissances » s'écrivent dans l'onglet « Cas de test », vue « Base de
+  connaissances » : question, programme, et ce que la recherche doit retenir (un document de la base, rien car hors
+  sujet, ou même sujet sans réponse). Comme D-65 : MongoDB, hors Git ; administrateurs ; refusé en production.
+
+**Conséquence.** Les mesures portent sur les faits de la campagne ; il faut importer les documents avant d'évaluer, et
+relancer la suite « Base de connaissances » après chaque import.
+
+## D-68 — Cas de test en fichier ; les éléments du dépôt réservés à la CI
+
+**Contexte.** Depuis D-67, la console lit la vraie base. Les cas, conversations et profils écrits dans le dépôt
+attendent des faits fictifs (durée, prix, partenaire inventés) : joués sur la vraie base, ils échouent sans rien dire
+de l'agent. Le contenu d'une campagne doit pouvoir changer sans toucher au code.
+
+**Décision** (responsable du projet, 03/12/2026).
+- La console ne propose plus les éléments du dépôt : ils restent des tests du code, joués par la CI et en ligne de
+  commande sur la base de test, avec le faux modèle.
+- La console joue ses propres éléments, avec le vrai modèle seulement : le choix du modèle disparaît de Lancer.
+- Cas de test : « Importer un fichier » et « Exporter », un fichier JSON pour les quatre sortes (cas, conversations,
+  profils, questions sur la base). Doublons sautés ; un élément invalide refuse tout le fichier.
+- Le fichier d'une campagne est gardé hors Git (D-28), avec ses documents.
+
+**Conséquence.** Évaluer une campagne : importer ses documents dans la base, puis son fichier de cas de test.
+
+
+## D-69 — Retrait des programmes « alternance » du Master eBIHAR
+
+**Contexte.** La liste des programmes gardait, depuis le cahier des charges, deux cibles « Master eBIHAR —
+candidats en recherche d'alternance » et « Master eBIHAR — entreprises accueillant des apprentis » (D-37 les
+laissait en attente de confirmation). Les documents officiels de la campagne 2026 décrivent un Master 100 % en
+ligne en téléapprentissage, sans alternance : ces deux cibles n'existent pas, et l'agent pouvait annoncer une
+alternance que DATUM ne propose pas.
+
+**Décision.**
+- Les cibles `master_candidates` et `master_companies` sont retirées (migration 0020) : les campagnes les perdent,
+  les prospects rattachés gardent leur fiche sans programme. Le retour arrière les recrée.
+- L'agent ne les connaît plus : liste des programmes, catalogue, champs à collecter. Restent eBIHAR (le Master en
+  ligne) et Les Compagnons.
+- Démonstration, cas de la CI, exemples et textes d'aide n'évoquent plus l'alternance.
+
+**Conséquence.** Un prospect qui demande une alternance n'obtient pas de réponse inventée : la base de connaissances
+de la campagne n'en parle pas, l'agent passe la main au conseiller (NF-10).
+
+## D-70 — Agent ajusté après la première évaluation de la campagne 2026
+
+**Contexte.** Premières évaluations sur la vraie base de la campagne 2026 (questions sur la base,
+37 cas un par un, 5 prospects simulés) : faits exacts et sourcés, mais plusieurs défauts de forme
+et un défaut de fond.
+
+**Décision.**
+- **Résumé de transfert** : la conversation est donnée au modèle comme un texte à résumer, et non
+  comme des messages à poursuivre ; il répondait parfois « Veuillez me transmettre la conversation ».
+  Une réponse qui n'est pas un résumé est remplacée par le résumé déterministe.
+- **Message de transfert** : il nomme le sujet de la question quand le modèle l'a donné après le
+  signal `[CONSEILLER]` (« Pour votre question sur les bourses d'études, je transmets… ») ; sujet
+  court, sans chiffre ni lien, sinon le message fixe.
+- **Style** : reformuler seulement ce que le prospect dit de lui, jamais sa question ; ne pas
+  ajouter d'information non demandée (prix, dates) ; une objection est traitée avant toute question
+  de qualification ; la question sur la situation ne porte plus que sur une chose ; la question
+  sur le projet est courte et liée au message du prospect.
+- **Mesure** : « Messages à plusieurs questions » compte aussi les questions jointes dans une
+  même phrase (« …, et quel aspect… ? »).
+- **Agenda des évaluations** : les évaluations de la console proposent les vrais créneaux libres
+  du conseiller (agenda par défaut de la console), en lecture seule : la réservation reste
+  fictive, rien n'est créé dans l'agenda. Agenda non branché : créneaux fictifs. Le rapport dit
+  lequel a servi (`meta.agenda`). Le simulateur interactif garde ses créneaux fictifs.
+
+**Conséquence.** Une nouvelle évaluation sur la même base se compare à celle du 3 décembre.
+
+## D-71 — Agent ajusté après la deuxième évaluation de la campagne 2026
+
+**Contexte.** Deuxième série d'évaluations (après D-70) : résumés et messages de transfert
+corrigés, mais le modèle recopie la mention IA, cite ses sources internes (« les extraits ne
+mentionnent pas… »), salue de nouveau en pleine conversation et jette une réponse sourcée quand il
+transfère une autre partie de la question.
+
+**Décision.**
+- **Mention IA** : l'application l'ajoute elle-même ; un paragraphe où le modèle la recopie (en
+  italique, ou « réponse générée par une IA ») est retiré. Une réponse franche à « je parle à un
+  robot ? » reste.
+- **Salutation** : en pleine conversation, « Bonjour Camille, » en tête de message est retiré.
+- **Sources internes** : « les extraits / documents / informations … ne précisent pas » vaut un
+  renvoi au conseiller (transfert), comme « je n'ai pas cette information ».
+- **Réponse partielle** : avec le signal `[CONSEILLER]`, le modèle peut d'abord répondre à la
+  partie couverte par les extraits. Seules les phrases liées au message du prospect, sans
+  question et vérifiées comme le reste (infos sourcées, expressions interdites), partent devant
+  le message de transfert (ex. examens depuis l'étranger, durée avec une question CPF).
+- **Résumé de transfert** : il dit quelle question attend la réponse du conseiller.
+
+**Conséquence.** Une nouvelle évaluation se compare à celle du 3 décembre (après D-70).
+
+## D-72 — Garde-fous après la troisième évaluation de la campagne 2026
+
+**Contexte.** Troisième série d'évaluations (après D-71) : 9/9 conversations, mais une phrase
+« les extraits ne mentionnent pas… » est partie devant un transfert, le modèle a transféré une
+question à laquelle les extraits répondaient (certifications), il a reposé mot pour mot une
+question restée sans réponse, et la même question de fin revenait dans un cas sur trois.
+
+**Décision.**
+- **Réponse partielle** : une phrase qui renvoie au conseiller ou cite les sources internes ne
+  part jamais devant le transfert, et la salutation en est retirée.
+- **Signal trop prudent** : quand le modèle écrit `[CONSEILLER]` alors qu'un mot propre à la
+  question se retrouve dans les extraits, il refait un essai qui lui demande de relire les
+  extraits ; il garde le signal s'ils ne répondent vraiment pas.
+- **Question reposée** : une question que l'agent a déjà posée mot pour mot est retirée du
+  message, quelle que soit la consigne suivie par le modèle.
+- **Question sur le projet** : plus d'exemple toute faite (« Qu'est-ce qui vous attire… ») ; la
+  question part de ce que le prospect vient de dire ou de demander.
+- **Transfert sans sujet** : une question sans réponse donne « Pour cette question, je
+  transmets… ».
+- **Mesure** : le résumé pour le conseiller n'est plus compté parmi les brouillons de l'agent
+  (« brouillons non sourcés » le comptait à tort).
+
+## D-73 — Rendez-vous plutôt que transfert sec pour un prospect engagé
+
+**Contexte.** Dans les prospects simulés de la campagne 2026, aucune conversation ne finissait
+sur un rendez-vous : une question absente de la base donnait un transfert sec, même pour un
+prospect qualifié, et « je vais réfléchir » ou une objection répétée restaient sans suite.
+
+**Décision.** Le responsable du projet choisit le rendez-vous.
+- **Question sans réponse dans la base** : si le prospect est engagé (il a déjà échangé avec
+  l'agent et dit au moins une chose sur lui), l'agent répond à ce qu'il peut, écrit « Pour votre
+  question sur …, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous
+  répondra », puis propose les vrais créneaux. La question en attente est gardée avec la
+  proposition (`pending_question`). Sans créneau (agenda absent ou plein), le transfert a lieu
+  comme avant. Un prospect au premier message, ou qui a déjà un rendez-vous proposé ou pris,
+  est transféré comme avant.
+- **Hésitation ou objection** : « je vais réfléchir », « j'hésite », ou un message négatif
+  après au moins deux messages de l'agent : l'agent répond à ce point, puis propose les vrais
+  créneaux (une fois).
+- L'agent ne propose toujours pas de rendez-vous lui-même dans son texte : seule l'application
+  le fait, avec de vrais créneaux.
+
+**Conséquence.** Les cas de la console qui attendaient un transfert pour un prospect engagé
+attendent désormais une proposition de rendez-vous.
+
+## D-74 — Contrôle de sortie unique, couverture jugée par le code
+
+**Contexte.** La quatrième évaluation de la campagne 2026 (4 décembre) montre que les fautes
+restantes viennent de chemins où le texte du modèle part sans passer par tous les garde-fous :
+mention des sources internes (« les extraits à notre disposition ne précisent pas… ») sur le
+chemin « réponse puis créneaux », rendez-vous proposé dès le premier message, signal
+`[CONSEILLER]` émis alors qu'une section de la base répond (durée), sujet de transfert inventé
+après un simple remerciement. La mesure comptait aussi l'amorce écrite par le code comme texte
+du modèle.
+
+**Décision.**
+- **Engagé** (D-73) : il faut qu'un message de l'agent soit déjà parti ; l'historique contient
+  le message en cours, il ne suffit donc pas qu'il soit non vide.
+- **Contrôle de sortie unique** (`policy.exit_check`) appliqué à tout texte du modèle, sur tous
+  les chemins : mention IA recopiée retirée, salutation retirée en pleine conversation,
+  question déjà posée retirée.
+- **Sources internes** (« les extraits / les informations disponibles ne précisent pas »,
+  « base de connaissances ») : traitées comme un renvoi au conseiller ; ces phrases ne partent
+  jamais, ni dans la réponse ni dans la réponse partielle.
+- **Couverture jugée par le code** : une question est couverte quand ses mots rejoignent le
+  titre d'une section des extraits (« Durée et crédits »), pas un mot quelconque du texte. La
+  consigne de renvoi au conseiller n'est donnée que si le message pose une question, et le sujet
+  du transfert n'est gardé que s'il reprend les mots du prospect.
+- **Mesure** : dans le message « réponse puis créneaux », seule la réponse rédigée par le modèle
+  compte comme texte du modèle (`answer_chars`).
+- **Non-régression** : `tests/test_agent_regressions.py` reprend les vraies phrases fautives des
+  évaluations ; toute nouvelle faute observée y est ajoutée.
+
+**Conséquence.** Un sujet de transfert absent de la question du prospect donne « Pour cette
+question… » au lieu d'un sujet inventé.
+
+## D-75 — Règles générales plutôt que listes de phrases ; suites de vente
+
+**Contexte.** La cinquième évaluation (4 décembre) montre la même faute qu'avant avec d'autres
+mots (« ne sont pas précisées dans les informations dont je dispose ») et une confusion de noms
+(« eMIAGE » pris pour « MIAGE »). Côté vente, des prospects chauds repartent sans suite :
+« j'ai toutes les informations pour réfléchir », objection dès la première réponse, demande de
+rendez-vous suivie d'une liste sèche, refus d'appel sans promesse de réponse écrite.
+
+**Décision.**
+- **Information « non précisée »** : toute phrase où l'agent dit qu'une information n'est pas
+  précisée, mentionnée ou indiquée, ou parle des informations « dont il dispose », vaut renvoi
+  au conseiller et ne part jamais : règle générale, plus de liste de formulations.
+- **Nom absent des extraits** : un sigle ou un nom à majuscules internes cité par le prospect
+  (« eMIAGE », « CPF ») et absent des extraits est signalé au modèle, qui ne doit pas le
+  confondre avec un nom proche ; s'il ne fait que le citer, la consigne est ignorée.
+- **Hésitation** élargie (« pour réfléchir », « j'ai toutes les informations », « je vais en
+  parler ») et **objection** prise en compte dès la première réponse de l'agent : réponse, puis
+  vrais créneaux.
+- **Demande de rendez-vous** : un accord (« Avec plaisir, faisons le point sur votre
+  situation. ») précède les créneaux.
+- **Refus d'appel** : le prospect qui veut une réponse écrite est transféré avec la promesse
+  qu'un conseiller lui répondra par écrit dans la conversation.
+
+**Hors code.** La fiche « le programme » de la campagne (hors Git, D-28) définit le
+téléapprentissage : études en ligne, pas alternance.
+
+## D-76 — Vente-conseil : relier, reformuler, anticiper
+
+**Contexte.** Après D-75, la conformité est à 100 % (cas, conversations) et trois prospects
+simulés sur cinq réservent un rendez-vous. Mais la technique reste celle d'une fiche à
+remplir : 0 question d'exploration et 0 reformulation dans les simulations. Restent aussi
+quelques défauts : rappel « je suis une intelligence artificielle » non demandé, « n'hésitez
+pas à revenir vers moi » juste avant des créneaux, « Pour cette question » après une réponse
+déjà complète, sujet de transfert qui prête au prospect une situation qu'il n'a pas décrite,
+transfert sec d'un prospect engagé qui demande des preuves.
+
+**Décision.**
+- **Méthode de vente-conseil** donnée au modèle dès que la conversation est engagée :
+  - relier chaque fait au projet du prospect (CAP) ;
+  - reformuler un doute ou une objection avant d'y répondre, et proposer une piste concrète
+    tirée des extraits (CRAC) ;
+  - mettre en avant le fait qui répond à sa motivation (SONCAS) ;
+  - anticiper sa question suivante quand les extraits y répondent.
+
+  Les règles absolues priment : aucun fait hors des extraits.
+- **Questions de qualification** : le projet et la situation se demandent par une question
+  d'exploration reliée à ce qu'il vient de dire, et non par une case de fiche.
+- **Contrôle de sortie** :
+  - une présentation « je suis une IA » non demandée est retirée ; elle reste si le prospect
+    demande s'il parle à un robot ;
+  - devant de vrais créneaux, les phrases de clôture (« n'hésitez pas à revenir vers moi »,
+    « prenez le temps ») sont retirées.
+- **Rendez-vous** :
+  - après une réponse déjà donnée, l'amorce devient « Pour aller plus loin sur votre
+    situation, un conseiller… » ;
+  - un sujet en « votre … » est écarté si le prospect n'a rien dit de lui ;
+  - un prospect engagé dont la demande exige un conseiller reçoit une réponse puis de vrais
+    créneaux, sauf s'il refuse l'appel (D-75).
+
+**Hors code.** Les fiches de la campagne (hors Git, D-28) gagnent trois sections qui
+permettent d'anticiper, tirées des documents officiels :
+- commencer avant la rentrée : parcours Oracle Associate gratuits ;
+- justifier ses certificats Oracle pour le tarif réduit ;
+- reconnaissance du diplôme : Master of Science européen accrédité, ECTS.
+
+## D-77 — Répondre à la question posée, pas à côté
+
+**Contexte.** La septième évaluation de la campagne 2026 (4 décembre, v4) mesure l'effet de
+D-76 : sur les prospects simulés, les questions d'exploration passent de 0 à 1 et les
+reformulations de 0 à 2, et les cinq conversations sont conformes. Cinq échecs restent :
+- trois cas (« bourses », « reconnu par l'État », « Erasmus Mundus ») : l'agent répond avec un
+  fait voisin (le prix, l'accréditation européenne) au lieu de transférer la question ;
+- une durée écrite en toutes lettres (« un ou deux ans », « une année ») n'est pas reconnue
+  comme réponse à « combien de temps dure… » : elle disparaît devant le transfert CPF.
+
+**Décision.**
+- **Méthode de vente** : un fait voisin ne remplace jamais la réponse ; si les extraits ne
+  répondent pas à la question elle-même, le signal du conseiller est utilisé pour cette partie.
+- **Noms absents des extraits** (D-75) : un nom propre en milieu de phrase (« Erasmus »,
+  « l'État ») est signalé comme un sigle.
+- **Durées** : « un an », « un ou deux ans », « une année » relient la réponse à la question de
+  durée, comme « 2 ans ».
+
+**Hors code.** Les cas de test de la campagne (hors Git, D-28) acceptent « une année » et
+« un ou deux ans » comme réponse de durée, conformes à la fiche.

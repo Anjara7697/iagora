@@ -10,7 +10,7 @@ from app.models.mixins import TimestampMixin, str_enum
 
 
 class Target(Base):
-    """Cible commerciale : étudiants eBIHAR, Les Compagnons, Master (candidats / entreprises)."""
+    """Cible commerciale (programme) : étudiants eBIHAR, Les Compagnons (D-69)."""
 
     __tablename__ = "targets"
 

@@ -132,9 +132,7 @@ def main() -> None:
     ev.add_argument(
         "--ablation", choices=["sans-rag", "sans-garde-chiffres"], help="Variante dégradée"
     )
-    ev.add_argument(
-        "--rag-reel", action="store_true", help="Vraie recherche sur la base de démonstration"
-    )
+    ev.add_argument("--rag-reel", action="store_true", help="Vraie recherche (documents importés)")
     ev.add_argument("--pause", type=float, default=0.0, help="Secondes entre deux cas (quota)")
     ev.add_argument("--report", help="Écrire un rapport Markdown à ce chemin")
     ev.add_argument("--json", dest="json_path", help="Écrire les résultats JSON à ce chemin")
@@ -157,7 +155,7 @@ def main() -> None:
         "--live", action="store_true", help="Utiliser le vrai modèle (par défaut : faux modèle)"
     )
     conv.add_argument(
-        "--rag-reel", action="store_true", help="Vraie recherche sur la base de démonstration"
+        "--rag-reel", action="store_true", help="Vraie recherche (documents importés)"
     )
     conv.add_argument("--pause", type=float, default=0.0, help="Secondes entre deux conversations")
     conv.add_argument("--report", help="Écrire un rapport Markdown à ce chemin")
@@ -178,9 +176,7 @@ def main() -> None:
     sim.add_argument(
         "--live", action="store_true", help="Utiliser le vrai modèle (par défaut : faux modèle)"
     )
-    sim.add_argument(
-        "--rag-reel", action="store_true", help="Vraie recherche sur la base de démonstration"
-    )
+    sim.add_argument("--rag-reel", action="store_true", help="Vraie recherche (documents importés)")
     sim.add_argument("--passes", type=int, default=1, help="Nombre de passages par profil")
     sim.add_argument("--pause", type=float, default=0.0, help="Secondes entre deux conversations")
     sim.add_argument("--report", help="Écrire un rapport Markdown à ce chemin")

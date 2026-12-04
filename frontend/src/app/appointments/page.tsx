@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useState } from "react";
 import { useCurrentUser } from "@/lib/session";
+import { toast } from "@heroui/react";
+import { AppointmentActions } from "@/components/appointments/AppointmentActions";
 import { AppointmentStatus, MeetingLink, timeFormats } from "@/components/appointments/shared";
 import { Box } from "@/components/ds/card";
 import { Btn, Check, SelectBox, Segmented } from "@/components/ds/controls";
@@ -164,7 +166,7 @@ function Appointments() {
         <span>
           {when === "upcoming"
             ? "Rendez-vous à venir et en cours, du plus proche au plus lointain."
-            : "Rendez-vous passés, du plus récent au plus ancien. Le statut indique le suivi enregistré."}
+            : "Rendez-vous passés, du plus récent au plus ancien. Indiquez pour chacun s’il a eu lieu."}
           {timeZone && <> Horaires : {timeZone}.</>}
         </span>
       </p>
@@ -195,7 +197,7 @@ function Appointments() {
                       }}
                       style={row.style}
                       className={cx(
-                        "grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-t border-separator px-5 py-4 transition-colors hover:bg-surface-secondary md:grid-cols-[110px_minmax(0,1.4fr)_minmax(0,1fr)_120px_auto]",
+                        "grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-t border-separator px-5 py-4 transition-colors hover:bg-surface-secondary md:grid-cols-[110px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(120px,0.9fr)_auto]",
                         dead && "opacity-70",
                         row.className,
                       )}
@@ -231,11 +233,25 @@ function Appointments() {
                         {appointment.advisor_name ??
                           (appointment.advisor_id ? `Conseiller #${appointment.advisor_id}` : "Non affecté")}
                       </span>
-                      <span className="col-span-2 md:col-span-1">
+                      <span className="col-span-2 flex flex-col items-start gap-1 md:col-span-1">
                         <AppointmentStatus status={appointment.status} />
+                        {appointment.status_reason && (
+                          <span className="type-caption text-muted">
+                            {appointment.status_reason}
+                            {appointment.status_changed_by_name && <> · {appointment.status_changed_by_name}</>}
+                          </span>
+                        )}
                       </span>
-                      <span className="col-span-2 md:col-span-1 md:justify-self-end">
+                      <span className="col-span-2 flex flex-col items-start gap-2 md:col-span-1 md:items-end md:justify-self-end">
                         <MeetingLink appointment={appointment} name={name} />
+                        <AppointmentActions
+                          appointment={appointment}
+                          name={name}
+                          onDone={(title, description) => {
+                            toast.success(title, { description });
+                            list.reload();
+                          }}
+                        />
                       </span>
                     </li>
                   </Fragment>
@@ -273,8 +289,8 @@ function Appointments() {
             />
           )}
           <p className="type-caption leading-4.5 text-muted">
-            Les statuts affichés sont ceux enregistrés dans IAGORA. Les modifications faites directement dans l’agenda
-            externe ne sont pas synchronisées ici.
+            Les statuts affichés sont ceux enregistrés dans IAGORA. Un rendez-vous annulé ou déplacé directement dans
+            Google n’est repris ici qu’avant le rappel de la veille : pour annuler, passez plutôt par cette page.
           </p>
         </>
       )}

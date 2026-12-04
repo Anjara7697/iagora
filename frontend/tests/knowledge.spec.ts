@@ -351,9 +351,9 @@ test("bannière de lacune, filtre par programme et statut de chaque document", a
     docs: [
       doc(),
       doc({
-        slug: "master",
-        title: "Master eBIHAR",
-        target_code: "master_candidates",
+        slug: "compagnons",
+        title: "Les Compagnons",
+        target_code: "compagnons_pros",
         needs_reindex: true,
       }),
     ],
@@ -374,13 +374,13 @@ test("bannière de lacune, filtre par programme et statut de chaque document", a
   await expect(page.getByText("À jour").first()).toBeVisible();
   const filter = page.getByRole("group", { name: "Programme" });
   await filter
-    .getByRole("button", { name: "Master eBIHAR — candidats" })
+    .getByRole("button", { name: "Les Compagnons" })
     .click();
   await expect(
     page.getByRole("row", { name: /Programme eBIHAR/ }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("row", { name: /Master eBIHAR/ }),
+    page.getByRole("row", { name: /Les Compagnons/ }),
   ).toBeVisible();
 });
 
@@ -465,7 +465,7 @@ test("changer de programme retire les résultats de la question précédente", a
     .fill("Combien de temps dure le programme ?");
   await page.getByRole("button", { name: "Tester", exact: true }).click();
   await expect(page.getByText("Pertinence 0,85")).toBeVisible();
-  await choose(page.getByLabel("Programme du prospect"), "master_candidates");
+  await choose(page.getByLabel("Programme du prospect"), "compagnons_pros");
   await expect(page.getByText("Pertinence 0,85")).toHaveCount(0);
 });
 

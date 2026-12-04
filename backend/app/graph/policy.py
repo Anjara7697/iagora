@@ -31,8 +31,6 @@ SLOT_MIN_NOTICE = timedelta(minutes=15)
 REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "ebihar_students": ("goal", "study_level", "current_situation", "start_term"),
     "compagnons_pros": ("goal", "current_situation", "start_term", "location"),
-    "master_candidates": ("goal", "study_level", "start_term", "location"),
-    "master_companies": ("company_need", "availability"),
 }
 DEFAULT_REQUIRED = ("goal",)
 
@@ -131,6 +129,27 @@ def asks_about_personal_data(text: str) -> bool:
 # Renvoi vers un conseiller écrit sans le signal `[CONSEILLER]` (« je préfère laisser un conseiller
 # vous apporter cette précision », « un conseiller vous précisera… ») : la réponse manque, il faut
 # un vrai transfert pour tenir la promesse (D-34).
+# D-71 / D-74 : « les extraits à notre disposition ne mentionnent pas… », « les informations
+# disponibles ne précisent pas… » : le modèle ne sait pas, et le dit en citant ses sources.
+_INTERNAL_PATTERN = (
+    r"\b(les|ces|nos|mes) (extraits|documents|sources|informations)( [\w.]+){0,5}? ne "
+    r"(mentionn|precis|indiqu|parl|contien|donn|fourniss|abord|detaill|evoqu)"
+    r"|\b(les |des )?extraits (fournis|disponibles|a (ma|notre) disposition)"
+    r"|\bbase de connaissances?\b"
+    # D-75 : toute phrase où l'agent dit qu'une information « n'est pas précisée », quels que
+    # soient les mots autour : règle générale, pas une liste de formulations.
+    r"|\bn(e |')(\w+ ){0,2}?pas (encore )?(precise|mentionne|indique|specifie|detaille|evoque)"
+    r"|\bne (precis|mentionn|indiqu|specifi|detaill|evoqu)\w* pas\b"
+    r"|\b(dont je dispose|dont nous disposons|a ma disposition|a notre disposition)\b"
+)
+_INTERNAL = re.compile(_INTERNAL_PATTERN)
+
+
+def mentions_internal_sources(reply: str) -> bool:
+    """Le message parle des sources internes de l'agent : il ne part jamais (D-74)."""
+    return bool(_INTERNAL.search(normalize(reply)))
+
+
 _INFO_VERBS = r"(donn|precis|apport|indiqu|confirm|communiqu|detaill|repond|expliqu|renseign)"
 _ADVISOR = r"\b(un|le|votre|nos|des) conseillers?(?: [\w.]+){0,3}? "
 _PRONOUNS = r"(vous |nous )?(la |le |les |l.|en |y )?"
@@ -140,6 +159,7 @@ _DEFERS = re.compile(
     rf"|{_ADVISOR}(pourra|pourront|saura|sauront|va|vont) {_PRONOUNS}{_INFO_VERBS}(er|re)\b"
     r"|je n.ai pas (cette |l.|d.|de )?(information|precision|reponse)"
     r"|je ne dispose pas (de cette|de l.|d.)"
+    rf"|{_INTERNAL_PATTERN}"
 )
 
 
@@ -280,6 +300,50 @@ DEFAULT_TUNING = PolicyTuning(
 )
 
 
+# D-73 : « je vais réfléchir », « j'hésite » : l'agent répond puis propose de vrais créneaux.
+_HESITATES = re.compile(
+    r"\bje (vais|dois|veux|voudrais) (y |encore )?reflechir|laissez[- ]moi (y )?reflechir"
+    r"|\bje reviendrai vers vous|\bj.hesite\b|\bje ne suis pas (encore )?(sur|decide)"
+    r"|\bpas encore (sur|decide)"
+    # D-75 : la réflexion annoncée autrement (« pour réfléchir », « j'ai toutes les
+    # informations ») est le moment de proposer un échange, pas de clore.
+    r"|\bpour (y )?reflechir|\bje (vais|dois) (en )?(parler|discuter|voir)\b"
+    r"|\bje vous recontacte|\bj.ai (toutes )?les informations (necessaires|qu.il me faut)"
+)
+
+
+_WRITTEN = re.compile(
+    r"\bpar (ecrit|mail|e-mail|email|courriel)\b|\breponses? ecrites?"
+    r"|\bpas (d.|un )?(appel|coup de fil|telephone)|\bbloquer mon agenda"
+)
+
+
+def wants_written(text: str) -> bool:
+    """D-75 : le prospect refuse un appel et veut une réponse écrite."""
+    return bool(_WRITTEN.search(normalize(text)))
+
+
+def hesitates(text: str) -> bool:
+    return bool(_HESITATES.search(normalize(text)))
+
+
+def can_offer_meeting(state: SalesAgentState) -> bool:
+    """D-73 : un prospect engagé (il a déjà parlé de lui) se voit proposer de vrais créneaux
+    plutôt qu'un transfert sec ; une fois, et jamais quand un rendez-vous existe déjà."""
+    ctx = state["ctx"]
+    profile = state.get("profile", ctx.profile) or {}
+    # L'historique contient déjà le message en cours : il faut un message de l'agent (D-74).
+    spoke = any(m.role != "prospect" for m in ctx.history)
+    engaged = spoke and any(v for k, v in profile.items() if k in FIELD_LABELS)
+    return (
+        engaged
+        and state.get("trigger") == "inbound_message"
+        and ctx.stage not in _ADVANCED_STAGES
+        and ctx.stage is not ConversionStage.MEETING_PROPOSED
+        and ctx.pending_slots == []
+    )
+
+
 def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Decision:
     """Choisit la prochaine action. L'ordre des règles est l'ordre de priorité ; les seuils viennent
     des Paramètres (`tuning`, décision D-27)."""
@@ -328,6 +392,18 @@ def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Dec
     if q is not None:
         if q.intent == "needs_advisor":
             return Decision(Action.HUMAN_HANDOFF, "Le prospect demande explicitement un conseiller")
+        if (
+            q.needs_human
+            and can_offer_meeting(state)
+            and not wants_written(state.get("inbound_text", ""))
+        ):
+            # D-76 : un prospect engagé dont la demande exige un conseiller (preuves, cas
+            # particulier) reçoit une réponse puis de vrais créneaux, pas un transfert sec.
+            return Decision(
+                Action.PROPOSE_MEETING,
+                "Demande qui exige un conseiller, prospect engagé : réponse puis créneaux",
+                answer_first=True,
+            )
         if q.needs_human:
             return Decision(
                 Action.HUMAN_HANDOFF, "Demande qui exige un conseiller (décision, cas particulier)"
@@ -367,6 +443,21 @@ def decide(state: SalesAgentState, tuning: PolicyTuning = DEFAULT_TUNING) -> Dec
                 Action.PROPOSE_MEETING,
                 "Qualification complète et question sur l'admission, la rentrée ou la "
                 "candidature : réponse puis créneaux",
+                answer_first=True,
+            )
+        # D-73/D-75 : hésitation (« je vais réfléchir ») ou objection d'un prospect engagé ->
+        # l'agent répond à ce point, puis propose de vrais créneaux avec un conseiller. Dès le
+        # premier échange : `can_offer_meeting` exige déjà un message de l'agent.
+        text = state.get("inbound_text", "")
+        if (
+            q is not None
+            and q.intent in ("question", "interested", "other")
+            and can_offer_meeting(state)
+            and (hesitates(text) or q.sentiment == "negative")
+        ):
+            return Decision(
+                Action.PROPOSE_MEETING,
+                "Hésitation ou objection : réponse puis créneaux avec un conseiller",
                 answer_first=True,
             )
         threshold = tuning.propose_meeting_min_score
@@ -618,3 +709,104 @@ def banned_phrases(reply: str, banned: Sequence[str]) -> list[str]:
         if re.search(rf"(?<!\w){pattern}(?!\w)", text):
             found.append(" ".join(phrase.split()))
     return list(dict.fromkeys(found))
+
+
+# --- Nettoyage du message (D-71) ---
+# Le modèle recopie parfois la mention IA que l'application ajoute elle-même (D-32) : en
+# italique en fin de message, ou « réponse générée par une IA ». Elle partirait en double.
+_AI_WORDS = re.compile(r"\b(intelligence artificielle|une ia|assistant virtuel|agent virtuel)\b")
+_AI_NOTICE = re.compile(
+    r"\b(generee?|redigee?|ecrite?) par une? (ia|intelligence artificielle|assistant)\b"
+)
+_GREETING = re.compile(r"^\s*(bonjour|bonsoir|salut|hello)\b[^\n.!?,]{0,40}[,.!]?[ \t]*\n*", re.I)
+
+
+_SELF_AI = re.compile(
+    r"\bje suis (un |une )?(ia|intelligence artificielle|assistant (virtuel|ia)|agent (virtuel|ia))"
+)
+
+
+def strip_ai_notice(reply: str, *, asked: bool = False) -> str:
+    """Retire les paragraphes où le modèle recopie la mention IA (en italique, ou « générée par
+    une IA ») ou se présente comme une IA sans qu'on le lui demande (D-76, « Pour rappel, je suis
+    une intelligence artificielle… ») : la vraie mention est ajoutée par l'application. Une
+    réponse franche à « je parle à un robot ? » (`asked`) reste."""
+    kept = []
+    for paragraph in re.split(r"\n\s*\n", reply.strip()):
+        bare = paragraph.strip()
+        text = normalize(bare.strip("*_ "))
+        italic = bare[:1] in "*_" and bare[-1:] in "*_"
+        if (italic and _AI_WORDS.search(text)) or _AI_NOTICE.search(text):
+            continue
+        if not asked and _SELF_AI.search(text):
+            continue
+        kept.append(paragraph)
+    return "\n\n".join(kept).strip() or reply.strip()
+
+
+def strip_greeting(reply: str) -> str:
+    """Retire « Bonjour Camille, » en tête d'un message écrit en pleine conversation : on ne
+    salue qu'au premier message (D-34)."""
+    rest = _GREETING.sub("", reply, count=1).lstrip()
+    if rest == reply.lstrip() or len(rest.split()) < 3:
+        return reply
+    return rest[:1].upper() + rest[1:]
+
+
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+
+
+def _question_key(sentence: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", normalize(sentence)))
+
+
+def drop_repeated_question(reply: str, history: Sequence[HistoryMessage]) -> str:
+    """Retire du message une question que l'agent a déjà posée mot pour mot plus tôt dans la
+    conversation (D-72) : la reposer telle quelle est insistant, quelle que soit la consigne
+    suivie par le modèle."""
+    asked = {
+        _question_key(q)
+        for m in history
+        if m.role != "prospect"
+        for q in _SENTENCES.split(m.content)
+        if q.strip().endswith("?")
+    }
+    if not asked:
+        return reply
+    kept_paragraphs = []
+    for paragraph in re.split(r"(\n\s*\n)", reply):
+        sentences = _SENTENCES.split(paragraph)
+        kept = [x for x in sentences if not (x.strip().endswith("?") and _question_key(x) in asked)]
+        kept_paragraphs.append(" ".join(kept) if len(kept) < len(sentences) else paragraph)
+    result = re.sub(r"\n\s*\n(\s*\n)*", "\n\n", "".join(kept_paragraphs)).strip()
+    return result or reply
+
+
+def exit_check(reply: str, history: Sequence[HistoryMessage], *, inbound: bool) -> str:
+    """Contrôle de sortie (D-74) : tout texte du modèle passe ici avant d'être envoyé, quel que
+    soit le chemin (réponse, réponse puis créneaux, relance). La mention IA recopiée, la
+    salutation en pleine conversation et la question déjà posée mot pour mot sont retirées ; un
+    texte qui cite les sources internes est refusé par l'appelant (`mentions_internal_sources`)."""
+    last = next((m.content for m in reversed(history) if m.role == "prospect"), "")
+    text = strip_ai_notice(reply, asked=bool(_ASKS_ABOUT_AGENT.search(normalize(last))))
+    if inbound and any(m.role != "prospect" for m in history):
+        text = strip_greeting(text)
+    return drop_repeated_question(text, history)
+
+
+_CLOSING = re.compile(
+    r"n.hesitez pas a (revenir|me (re)?contacter|me (re)?ecrire|reprendre contact|me (re)?poser)"
+    r"|je reste a (votre|ton) (entiere )?disposition|revenez vers moi|prenez (tout )?le temps"
+)
+
+
+def drop_closing(text: str) -> str:
+    """D-76 : devant de vrais créneaux, « n'hésitez pas à revenir vers moi » ou « prenez le
+    temps » contredisent la suite : ces phrases de clôture sont retirées."""
+    paragraphs = []
+    for paragraph in re.split(r"\n\s*\n", text.strip()):
+        kept = [s for s in _SENTENCES.split(paragraph.strip()) if s]
+        kept = [s for s in kept if not _CLOSING.search(normalize(s))]
+        if kept:
+            paragraphs.append(" ".join(kept))
+    return "\n\n".join(paragraphs)

@@ -5,18 +5,23 @@ Les priorités sont des valeurs de conception (à valider avec les conseillers) 
 - demande d'un conseiller : critique si le prospect est chaud, sinon élevée ;
 - incident technique (modèle, agenda, réponse non vérifiable) : élevée ;
 - lacune de la base de connaissances : élevée si le prospect est chaud, sinon moyenne ;
-- brouillon à valider : élevée, moyenne ou faible selon que le prospect est chaud, tiède ou froid.
+- brouillon à valider : élevée, moyenne ou faible selon que le prospect est chaud, tiède ou froid ;
+- rendez-vous passé à clôturer (réalisé ou absent, D-60) : moyenne.
 """
 
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.collections import AGENT_RUNS as RUNS
+from app.models import Appointment
+from app.models.enums import AppointmentStatus
 from app.schemas.conversation import ConversationProspect
 from app.schemas.todo import (
     Priority,
+    TodoAppointment,
     TodoAttachment,
     TodoDraft,
     TodoItem,
@@ -30,6 +35,7 @@ from app.services import conversations, drafts, inbox
 from app.services import scope as scope_service
 
 MAX_SCANNED = 500
+MAX_APPOINTMENTS = 100  # rendez-vous à clôturer lus par passage, les plus récents d'abord
 INCIDENT_REASONS = {
     "llm_indisponible",
     "agenda_indisponible",
@@ -90,6 +96,67 @@ _HANDOFF_TITLES = {
     "incident": "Incident : l'agent n'a pas pu répondre",
     "escalation": "Escalade : intervention d'un conseiller",
 }
+
+
+def _utc(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+async def appointments_to_close(
+    session: AsyncSession,
+    db: Any,
+    prospect_ids: list[int] | None,
+    *,
+    appointment_id: int | None = None,
+) -> list[TodoItem]:
+    """Rendez-vous terminés encore « planifiés » : le conseiller dit s'ils ont eu lieu (D-60)."""
+    if prospect_ids is not None and not prospect_ids:
+        return []
+    query = select(Appointment).where(
+        Appointment.status == AppointmentStatus.SCHEDULED,
+        Appointment.end_at < datetime.now(UTC),
+    )
+    if prospect_ids is not None:
+        query = query.where(Appointment.prospect_id.in_(prospect_ids))
+    if appointment_id is not None:
+        query = query.where(Appointment.id == appointment_id)
+    rows = list(
+        await session.scalars(query.order_by(Appointment.end_at.desc()).limit(MAX_APPOINTMENTS))
+    )
+    cards = await inbox.prospect_cards(session, sorted({a.prospect_id for a in rows}))
+    items: list[TodoItem] = []
+    for appointment in rows:
+        doc = await db["conversations"].find_one(
+            {"prospect_id": appointment.prospect_id, "simulation": {"$ne": True}},
+            {"channel": 1},
+            sort=[("last_message_at", -1)],
+        )
+        end = _utc(appointment.end_at)
+        items.append(
+            TodoItem(
+                id=f"appointment:{appointment.id}",
+                kind="appointment",
+                priority="medium",
+                conversation_id=str(doc["_id"]) if doc else "",
+                prospect=cards.get(appointment.prospect_id),
+                channel=doc["channel"] if doc else "",
+                title="Rendez-vous à clôturer",
+                created_at=end,
+                appointment=TodoAppointment(
+                    id=appointment.id,
+                    start_at=_utc(appointment.start_at),
+                    end_at=end,
+                    meeting_url=appointment.meeting_url,
+                ),
+                recommendation=TodoRecommendation(
+                    action="Indiquer si le rendez-vous a eu lieu",
+                    reason="Le rendez-vous est terminé. Son suivi alimente l'étape du prospect "
+                    "et les indicateurs.",
+                    risk="low",
+                ),
+            )
+        )
+    return items
 
 
 async def list_todo(
@@ -237,6 +304,8 @@ async def list_todo(
                     ),
                 )
             )
+    if conversation_id is None:
+        items += await appointments_to_close(session, db, prospect_ids)
     counts: dict[str, int] = {}
     for item in items:
         counts[item.kind] = counts.get(item.kind, 0) + 1

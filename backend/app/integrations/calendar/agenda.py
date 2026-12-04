@@ -9,9 +9,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.config import Settings
-from app.graph.ports import BookedMeeting, CalendarError, Slot
+from app.graph.ports import BookedMeeting, CalendarError, EventState, Slot
 from app.integrations.calendar.availability import compute_slots
-from app.integrations.calendar.google_calendar import GoogleCalendarClient
+from app.integrations.calendar.google_calendar import GoogleCalendarClient, parse_time
 from app.integrations.calendar.zoom import ZoomClient
 
 logger = logging.getLogger(__name__)
@@ -124,6 +124,77 @@ class GoogleZoomCalendar:
             calendar_event_id=event_id, meeting_url=url, zoom_meeting_id=zoom_id, slot=slot
         )
 
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None:
+        """`None` : événement introuvable dans cet agenda, rien n'est conclu (D-59)."""
+        event = await self._google.get_event(self._calendar_id(advisor_email), event_id)
+        if event is None:
+            return None
+        if event.get("status") == "cancelled":
+            return EventState(cancelled=True)
+        start = (event.get("start") or {}).get("dateTime")
+        end = (event.get("end") or {}).get("dateTime")
+        if not (start and end):  # passé en « journée entière » : heure inconnue
+            return EventState(cancelled=False)
+        return EventState(cancelled=False, start=parse_time(start), end=parse_time(end))
+
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        if event_id:
+            await self._google.delete_event(
+                self._calendar_id(advisor_email), event_id, notify=self._invite_prospect
+            )
+        if not zoom_meeting_id:
+            return []
+        if not self._zoom.configured:
+            return ["Réunion Zoom à supprimer à la main (Zoom n'est plus branché)"]
+        try:
+            await self._zoom.delete_meeting(zoom_meeting_id)
+        except CalendarError as exc:
+            logger.warning("Réunion Zoom %s à supprimer à la main", zoom_meeting_id)
+            return [f"Réunion Zoom à supprimer à la main ({exc})"]
+        return []
+
+    async def move_event(
+        self,
+        event_id: str | None,
+        slot: Slot,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        if slot.start <= datetime.now(UTC):
+            raise CalendarError("Créneau déjà passé")
+        calendar_id = self._calendar_id(advisor_email)
+        # Le créneau a pu être pris depuis l'affichage : on revérifie juste avant de déplacer.
+        if await self._google.busy(calendar_id, slot.start, slot.end, self._s.calendar_timezone):
+            raise CalendarError("Créneau pris entre-temps")
+        if event_id:
+            await self._google.move_event(
+                calendar_id, event_id, start=slot.start, end=slot.end, notify=self._invite_prospect
+            )
+        if not zoom_meeting_id:
+            return []
+        if not self._zoom.configured:
+            return ["Réunion Zoom à déplacer à la main (Zoom n'est plus branché)"]
+        minutes = int((slot.end - slot.start).total_seconds() // 60)
+        try:
+            await self._zoom.move_meeting(
+                zoom_meeting_id, start=slot.start, minutes=minutes, tz=self._s.calendar_timezone
+            )
+        except CalendarError as exc:
+            logger.warning("Réunion Zoom %s à déplacer à la main", zoom_meeting_id)
+            return [f"Réunion Zoom à déplacer à la main ({exc})"]
+        return []
+
     async def check(self, advisor_email: str | None = None) -> dict[str, str]:
         """Diagnostic : rien n'est réservé."""
         result: dict[str, str] = {}
@@ -153,6 +224,32 @@ class DemoCalendar:
         self, count: int, *, advisor_email: str | None = None, advisor_id: int | None = None
     ) -> list[Slot]:
         return compute_slots([], now=datetime.now(UTC), count=count, **_availability_args(self._s))  # type: ignore[arg-type]
+
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None:
+        return None  # rendez-vous fictifs : rien à relire
+
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        return []  # rendez-vous fictifs : rien à supprimer
+
+    async def move_event(
+        self,
+        event_id: str | None,
+        slot: Slot,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        return []  # rendez-vous fictifs : rien à déplacer
 
     async def book(
         self,

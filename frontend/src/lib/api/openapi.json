@@ -426,6 +426,84 @@
         "title": "ApplicationResolution",
         "type": "object"
       },
+      "AppointmentAction": {
+        "properties": {
+          "appointment": {
+            "$ref": "#/components/schemas/AppointmentRead"
+          },
+          "notes": {
+            "default": [],
+            "description": "Ce qui reste à faire à la main, s'il y a lieu",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "prospect_notified": {
+            "description": "Un message part au prospect sur sa conversation",
+            "title": "Prospect Notified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appointment",
+          "prospect_notified"
+        ],
+        "title": "AppointmentAction",
+        "type": "object"
+      },
+      "AppointmentCancel": {
+        "properties": {
+          "reason": {
+            "description": "Motif, gardé dans IAGORA",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AppointmentCancel",
+        "type": "object"
+      },
+      "AppointmentClose": {
+        "properties": {
+          "notify_prospect": {
+            "default": true,
+            "description": "Absent : écrire au prospect pour proposer un autre rendez-vous",
+            "title": "Notify Prospect",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "no_show"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "AppointmentClose",
+        "type": "object"
+      },
       "AppointmentProspect": {
         "properties": {
           "email": {
@@ -529,6 +607,40 @@
           },
           "status": {
             "$ref": "#/components/schemas/AppointmentStatus"
+          },
+          "status_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed At"
+          },
+          "status_changed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Changed By Name"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Reason"
           }
         },
         "required": [
@@ -542,6 +654,81 @@
           "meeting_url"
         ],
         "title": "AppointmentRead",
+        "type": "object"
+      },
+      "AppointmentReschedule": {
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "AppointmentReschedule",
+        "type": "object"
+      },
+      "AppointmentSlot": {
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "AppointmentSlot",
+        "type": "object"
+      },
+      "AppointmentSlots": {
+        "description": "Créneaux libres de l'agenda du conseiller, pour déplacer un rendez-vous (D-60).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentSlot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "timezone": {
+            "description": "Fuseau des rendez-vous (Paramètres)",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "timezone"
+        ],
+        "title": "AppointmentSlots",
         "type": "object"
       },
       "AppointmentStatus": {
@@ -1168,7 +1355,7 @@
             "default": "",
             "description": "Offre et message clé",
             "examples": [
-              "Rentrée de janvier en alternance : frais de dossier offerts"
+              "Rentrée d'octobre : inscriptions ouvertes toute l'année"
             ],
             "maxLength": 800,
             "title": "Offer",
@@ -1944,6 +2131,52 @@
         "title": "ConsentStatus",
         "type": "string"
       },
+      "ConsolePack": {
+        "description": "Fichier de cas de test : cas un par un, conversations, profils simulés, questions sur la base.\nChaque élément est validé comme s'il était écrit dans la console ; une sorte absente est ignorée.",
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/CustomCaseIn"
+            },
+            "maxItems": 200,
+            "title": "Cases",
+            "type": "array"
+          },
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/CustomConversationIn"
+            },
+            "maxItems": 200,
+            "title": "Conversations",
+            "type": "array"
+          },
+          "kb": {
+            "items": {
+              "$ref": "#/components/schemas/CustomKbQuestionIn"
+            },
+            "maxItems": 200,
+            "title": "Kb",
+            "type": "array"
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/CustomPersonaIn"
+            },
+            "maxItems": 200,
+            "title": "Personas",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "ConsolePack",
+        "type": "object"
+      },
       "ConversationCreate": {
         "properties": {
           "channel": {
@@ -2405,6 +2638,274 @@
           "answered"
         ],
         "title": "Coverage",
+        "type": "object"
+      },
+      "CustomCaseIn": {
+        "description": "Ce qu'on attend de l'agent pour un message. Une attente laissée vide n'est pas vérifiée.",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Actions",
+            "type": "array"
+          },
+          "category": {
+            "description": "ex. question_couverte",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "channel": {
+            "default": "email",
+            "enum": [
+              "email",
+              "facebook",
+              "instagram"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transfert attendu ; None : les deux conviennent",
+            "title": "Handoff"
+          },
+          "handoff_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Handoff Reasons",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "title": "Intents",
+            "type": "array"
+          },
+          "message": {
+            "description": "Ce que dit le prospect",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "must_mention": {
+            "description": "« a|b » : l'un ou l'autre",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Mention",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Objet d'email attendu (oui, non, sans importance)",
+            "title": "Subject"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "words": {
+            "description": "[min, max] mots, ou vide",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "message"
+        ],
+        "title": "CustomCaseIn",
+        "type": "object"
+      },
+      "CustomConversationIn": {
+        "description": "Conversation écrite d'avance : chaque tour est vérifié comme un cas, plus les mesures de la\nconversation (redemandes, salutations répétées, présentation comme IA, parcours).",
+        "properties": {
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnIn"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "turns"
+        ],
+        "title": "CustomConversationIn",
+        "type": "object"
+      },
+      "CustomKbQuestionIn": {
+        "description": "Question type sur la vraie base de connaissances (D-67) : le document qui doit répondre,\nou aucun (hors sujet : rien ne doit être retenu), ou « même sujet, sans réponse ».",
+        "properties": {
+          "expect": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Document attendu (identifiant)",
+            "title": "Expect"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "same_topic": {
+            "default": false,
+            "description": "Même sujet, sans réponse : mesurée, jamais en échec",
+            "title": "Same Topic",
+            "type": "boolean"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "CustomKbQuestionIn",
+        "type": "object"
+      },
+      "CustomPersonaIn": {
+        "description": "Profil de prospect simulé : un second modèle joue ce prospect, message après message.",
+        "properties": {
+          "facts": {
+            "description": "Ce qu'il sait de lui",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Facts",
+            "type": "string"
+          },
+          "goal": {
+            "description": "Ce que le prospect veut obtenir",
+            "maxLength": 800,
+            "minLength": 1,
+            "title": "Goal",
+            "type": "string"
+          },
+          "max_turns": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 2.0,
+            "title": "Max Turns",
+            "type": "integer"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "opening": {
+            "description": "Son premier message",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Opening",
+            "type": "string"
+          },
+          "style": {
+            "description": "Sa façon d'écrire",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Style",
+            "type": "string"
+          },
+          "target": {
+            "default": "ebihar_students",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "goal",
+          "style",
+          "facts",
+          "opening"
+        ],
+        "title": "CustomPersonaIn",
         "type": "object"
       },
       "DashboardOverview": {
@@ -7248,6 +7749,12 @@
             "title": "Cleanup",
             "type": "boolean"
           },
+          "custom": {
+            "default": false,
+            "description": "Ajouter les cas, conversations ou profils créés dans la console (vrai modèle seulement, D-65, D-66)",
+            "title": "Custom",
+            "type": "boolean"
+          },
           "ids": {
             "description": "Vide : tout",
             "items": {
@@ -7333,7 +7840,7 @@
           },
           "real_rag": {
             "default": false,
-            "description": "Vraie recherche sur la base de démonstration",
+            "description": "Ignoré depuis D-67 : la console lit toujours la vraie base",
             "title": "Real Rag",
             "type": "boolean"
           },
@@ -8745,6 +9252,43 @@
         "title": "TemporaryPassword",
         "type": "object"
       },
+      "TodoAppointment": {
+        "description": "Rendez-vous passé que le conseiller n'a pas encore clôturé (D-60).",
+        "properties": {
+          "end_at": {
+            "format": "date-time",
+            "title": "End At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "meeting_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Url"
+          },
+          "start_at": {
+            "format": "date-time",
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start_at",
+          "end_at"
+        ],
+        "title": "TodoAppointment",
+        "type": "object"
+      },
       "TodoAttachment": {
         "description": "Document de campagne joint par l'agent (D-42), visible avant validation.",
         "properties": {
@@ -8876,6 +9420,16 @@
       },
       "TodoItem": {
         "properties": {
+          "appointment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodoAppointment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "channel": {
             "title": "Channel",
             "type": "string"
@@ -8942,7 +9496,8 @@
               "incident",
               "application",
               "enrollment",
-              "opt_out_check"
+              "opt_out_check",
+              "appointment"
             ],
             "title": "Kind",
             "type": "string"
@@ -9281,6 +9836,65 @@
           "hours"
         ],
         "title": "TreatedPage",
+        "type": "object"
+      },
+      "TurnIn": {
+        "description": "Un message du prospect et ce qu'on attend de l'agent à ce moment (attentes facultatives).",
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Actions",
+            "type": "array"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handoff"
+          },
+          "handoff_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Handoff Reasons",
+            "type": "array"
+          },
+          "intents": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "title": "Intents",
+            "type": "array"
+          },
+          "must_mention": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Mention",
+            "type": "array"
+          },
+          "says": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "says"
+        ],
+        "title": "TurnIn",
         "type": "object"
       },
       "UserCreate": {
@@ -10222,6 +10836,228 @@
           }
         ],
         "summary": "List Appointments",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/cancel": {
+      "post": {
+        "description": "Annule un rendez-vous à venir : événement et réunion supprimés, prospect prévenu.\n\n409 s'il n'est plus planifié ou déjà passé ; 502 si l'agenda refuse (rien n'a changé).",
+        "operationId": "cancel_appointment_api_v1_appointments__appointment_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/close": {
+      "post": {
+        "description": "Clôture un rendez-vous commencé : réalisé, ou prospect absent (message facultatif).",
+        "operationId": "close_appointment_api_v1_appointments__appointment_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Close Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/reschedule": {
+      "post": {
+        "description": "Déplace un rendez-vous à venir sur un créneau libre : événement, réunion et prospect.\n\n409 si le créneau n'est plus libre ou le rendez-vous plus planifié ; 502 si l'agenda refuse.",
+        "operationId": "reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentReschedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentAction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reschedule Appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/api/v1/appointments/{appointment_id}/slots": {
+      "get": {
+        "description": "Créneaux libres de l'agenda du conseiller pour déplacer ce rendez-vous (lus maintenant).",
+        "operationId": "appointment_slots_api_v1_appointments__appointment_id__slots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "appointment_id",
+            "required": true,
+            "schema": {
+              "title": "Appointment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentSlots"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Appointment Slots",
         "tags": [
           "appointments"
         ]
@@ -13139,6 +13975,178 @@
         ]
       }
     },
+    "/api/v1/evaluations/cases": {
+      "get": {
+        "description": "Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire.",
+        "operationId": "list_cases_api_v1_evaluations_cases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Cases Api V1 Evaluations Cases Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Cases",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create_case_api_v1_evaluations_cases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomCaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Case Api V1 Evaluations Cases Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Case",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/cases/{case_id}": {
+      "delete": {
+        "operationId": "delete_case_api_v1_evaluations_cases__case_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Case",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update_case_api_v1_evaluations_cases__case_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomCaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Case Api V1 Evaluations Cases  Case Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Case",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
     "/api/v1/evaluations/catalog": {
       "get": {
         "description": "Suites, cas et conversations disponibles, modèle et embeddings utilisables.",
@@ -13163,6 +14171,611 @@
           }
         ],
         "summary": "Catalog",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/console/export": {
+      "get": {
+        "description": "Fichier des éléments écrits dans la console (D-68) : à garder hors Git, réimportable.",
+        "operationId": "export_console_items_api_v1_evaluations_console_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Console Items Api V1 Evaluations Console Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export Console Items",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/console/import": {
+      "post": {
+        "description": "Ajoute les éléments d'un fichier ; ceux déjà présents à l'identique sont sautés.",
+        "operationId": "import_console_items_api_v1_evaluations_console_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsolePack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Import Console Items Api V1 Evaluations Console Import Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Import Console Items",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-conversations": {
+      "get": {
+        "operationId": "list__custom_conversations_api_v1_evaluations_custom_conversations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Conversations Api V1 Evaluations Custom Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_conversations_api_v1_evaluations_custom_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Conversations Api V1 Evaluations Custom Conversations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-conversations/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomConversationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Conversations Api V1 Evaluations Custom Conversations  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Conversations",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-kb": {
+      "get": {
+        "operationId": "list__custom_kb_api_v1_evaluations_custom_kb_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Kb Api V1 Evaluations Custom Kb Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_kb_api_v1_evaluations_custom_kb_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomKbQuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Kb Api V1 Evaluations Custom Kb Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-kb/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_kb_api_v1_evaluations_custom_kb__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomKbQuestionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Kb Api V1 Evaluations Custom Kb  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Kb",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-personas": {
+      "get": {
+        "operationId": "list__custom_personas_api_v1_evaluations_custom_personas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List  Custom Personas Api V1 Evaluations Custom Personas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "post": {
+        "operationId": "create__custom_personas_api_v1_evaluations_custom_personas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomPersonaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create  Custom Personas Api V1 Evaluations Custom Personas Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/custom-personas/{item_id}": {
+      "delete": {
+        "operationId": "delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete /Custom-Personas",
+        "tags": [
+          "evaluations"
+        ]
+      },
+      "put": {
+        "operationId": "update__custom_personas_api_v1_evaluations_custom_personas__item_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomPersonaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update  Custom Personas Api V1 Evaluations Custom Personas  Item Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update /Custom-Personas",
         "tags": [
           "evaluations"
         ]
@@ -16968,7 +18581,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(validation|first_contact|escalation|kb_gap|incident|application|enrollment|opt_out_check)$",
+                  "pattern": "^(validation|first_contact|escalation|kb_gap|incident|application|enrollment|opt_out_check|appointment)$",
                   "type": "string"
                 },
                 {

@@ -159,8 +159,10 @@ modifie jamais le statut : un rendez-vous passé peut encore être « Planifié 
 renvoie une page SQL, sans appeler Google ou Zoom. Tous les rôles authentifiés ont
 accès en lecture. Le conseiller arrive sur « Mes rendez-vous » ; les autres rôles
 voient tous les rendez-vous. Les filtres et la pagination sont conservés dans l’URL.
-Changer un filtre remet la pagination au début. L’export et les opérations de
-création, modification, annulation et rappel ne font pas partie de ce premier lot.
+Changer un filtre remet la pagination au début. L’export, la création et la
+modification ne font pas partie de ce premier lot. Le rappel de la veille (D-47),
+puis l’annulation et la clôture par le conseiller (D-60, voir `docs/calendar.md`) sont
+venus ensuite.
 
 Les créneaux proposés restent dans les conversations : ils ne sont pas transformés
 en réservations fictives. Aucune campagne n’est attribuée rétroactivement au
@@ -208,7 +210,7 @@ Si une donnée manque, afficher la carte en pointillé « Pas encore mesuré »
 (comme « Escalades utiles » dans la maquette) plutôt qu’un chiffre inventé.
 API à créer : `GET /analytics?days=`.
 
-### 5.4 Agent (`/agent`, groupe Intelligence) — livré
+### 5.4 Agent (`/agent`, groupe Agent) — livré
 
 Choix du responsable du projet : l’écran propose seulement l’**arrêt d’urgence** et la **reprise en
 mode assisté** (mêmes confirmations que le menu du compte). Le mode Automatique est décrit en
@@ -217,7 +219,7 @@ reste la règle. L’activité sur 7 jours vient de `GET /dashboard/activity?day
 
 Contenu : état actuel et « Arrêt d’urgence » ; mode de fonctionnement (Assisté,
 Manuel, Automatique) ; ce que l’agent fait (lecture seule, avec lien vers
-Paramètres › Agent et relances) ; activité sur 7 jours ; état des intégrations.
+Paramètres › Réponses et relances) ; activité sur 7 jours ; état des intégrations.
 
 Données existantes : `GET/PUT /agent/mode` (déjà utilisé par
 `components/AgentModeCard.tsx` : réutiliser sa logique et ses confirmations),

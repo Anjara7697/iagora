@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Box } from "@/components/ds/card";
 import { Collapse } from "@/components/ds/collapse";
 import { ConfirmDialog } from "@/components/ds/ConfirmDialog";
-import { Btn, Check, ErrorText, Field, NumberInput, Notice, Segmented, SelectBox, Tag, TextBox, TextInput } from "@/components/ds/controls";
+import { Btn, Check, ErrorText, Field, NumberInput, Notice, Segmented, SelectBox, TextBox, TextInput } from "@/components/ds/controls";
 import { SCROLL_SHADOW_SIZE } from "@/components/ds/layout";
 import { api, failure } from "@/lib/api";
 import { SUITES, SUITE_HINTS, runHref, type Catalog, type EvalRun, type Suite } from "@/lib/evaluation";
@@ -24,9 +24,10 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const [label, setLabel] = useState(`${SUITES.conversations} · ${today()}`);
   const [labelEdited, setLabelEdited] = useState(false);
   const [notes, setNotes] = useState("");
-  const [live, setLive] = useState(false);
-  const [realRag, setRealRag] = useState(false);
-  const [pause, setPause] = useState(0);
+  // D-68 : la console ne joue que ses propres éléments, avec le vrai modèle (le faux modèle reste à la CI).
+  const live = true;
+  // Formules gratuites : une pause entre deux éléments évite les refus de quota.
+  const [pause, setPause] = useState(4);
   const [passes, setPasses] = useState(1);
   const [selected, setSelected] = useState<Record<Suite, string[] | null>>({ agent: null, conversations: null, simulation: null, kb: null });
   const [categories, setCategories] = useState<string[]>([]);
@@ -45,6 +46,7 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   const items = def?.items ?? [];
   const chosen = selected[suite];
   const inCategories = (group?: string) => suite !== "agent" || categories.length === 0 || (group !== undefined && categories.includes(group));
+  // Éléments créés dans la console (D-65, D-66) : joués avec le vrai modèle seulement.
   const played = items.filter((i) => (chosen === null || chosen.includes(i.id)) && inCategories(i.group));
   const longSuite = suite === "conversations" || suite === "simulation";
   const rounds = suite === "simulation" ? passes : 1;
@@ -58,9 +60,11 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
       ? "Un passage est déjà en cours : attendez sa fin ou annulez-le."
       : played.length === 0
         ? "Aucun élément à jouer avec ces réglages."
-        : suite === "kb" && !catalog.embeddings.available
-          ? "Embeddings indisponibles : la clé GEMINI_API_KEY n’est pas configurée."
-          : label.trim() === ""
+        : !catalog.embeddings.available
+          ? "Vraie base de connaissances indisponible : la clé d’embeddings (GEMINI_API_KEY) n’est pas configurée."
+          : usesModel && !catalog.model.available
+            ? "Vrai modèle indisponible : vérifiez la clé et le modèle dans le fichier .env."
+            : label.trim() === ""
             ? "Donnez un nom au passage."
             : null;
 
@@ -68,12 +72,6 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
     setSuite(next);
     if (!labelEdited) setLabel(`${SUITES[next]} · ${today()}`);
     setError(null);
-  };
-  const changeLive = (next: boolean) => {
-    setLive(next);
-    // Formules gratuites : une pause entre deux éléments évite les refus de quota.
-    if (next && pause === 0) setPause(4);
-    if (!next && pause === 4) setPause(0);
   };
 
   const launch = async () => {
@@ -88,10 +86,10 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
           label: label.trim(),
           notes,
           live: usesModel && live,
-          real_rag: usesModel && realRag,
           pause: usesModel ? pause : 0,
           ids,
           categories: suite === "agent" ? categories : [],
+          custom: usesModel && live,
           ablation: suite === "agent" && ablation ? ablation : null,
           price_in: suite === "agent" && withPrices ? priceIn : null,
           price_out: suite === "agent" && withPrices ? priceOut : null,
@@ -117,13 +115,13 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
   };
 
   return (
-    <Box as="section" aria-label="Lancer une évaluation" className="max-w-3xl gap-5 p-5">
+    <Box as="section" aria-label="Lancer une évaluation" className="gap-5 p-5">
       <div className="flex flex-col gap-2">
         <Segmented<Suite>
           label="Suite à jouer"
           value={suite}
           onChange={changeSuite}
-          options={(["conversations", "simulation", "agent", "kb"] as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
+          options={(Object.keys(SUITES) as Suite[]).map((s) => ({ value: s, text: SUITES[s] }))}
         />
         <p className="type-body-sm text-muted">{SUITE_HINTS[suite]}</p>
       </div>
@@ -147,36 +145,12 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
       {usesModel && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Segmented<"fake" | "live">
-              label="Modèle"
-              value={live ? "live" : "fake"}
-              onChange={(v) => changeLive(v === "live")}
-              options={[
-                { value: "fake", text: "Faux modèle (gratuit)" },
-                { value: "live", text: catalog.model.name ? `Vrai modèle · ${catalog.model.name}` : "Vrai modèle" },
-              ]}
-              disabledKeys={catalog.model.available ? [] : ["live"]}
-            />
             <p className="type-body-sm text-muted">
               {catalog.model.available
-                ? live
-                  ? "Mesure le vrai modèle configuré. Consomme du quota."
-                  : "Rejoue l’annotation : valide l’outil et les règles du workflow, pas le modèle."
+                ? `Vrai modèle${catalog.model.name ? ` · ${catalog.model.name}` : ""} : consomme du quota.`
                 : "Vrai modèle indisponible : vérifiez la clé et le modèle dans le fichier .env."}
             </p>
           </div>
-          <Check
-            checked={realRag}
-            onChange={setRealRag}
-            disabled={!catalog.embeddings.available}
-            hint={
-              catalog.embeddings.available
-                ? "Documents de démonstration chargés par seed-demo. Sinon : recherche lexicale sur la base fictive."
-                : "Indisponible : embeddings non configurés."
-            }
-          >
-            Vraie recherche dans la base de connaissances
-          </Check>
           <Field label="Pause entre deux éléments (secondes)" hint="Évite les refus de quota des formules gratuites.">
             <NumberInput className="sm:max-w-40" value={pause} min={0} max={60} step={0.5} onValueChange={setPause} />
           </Field>
@@ -283,7 +257,6 @@ export default function LaunchForm({ catalog, onLaunched }: { catalog: Catalog; 
                   >
                     <span className="flex flex-wrap items-center gap-2">
                       {i.title}
-                      {i.live_only && <Tag tone="muted">vrai modèle seulement</Tag>}
                     </span>
                   </Check>
                 </li>

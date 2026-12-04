@@ -145,10 +145,10 @@ export function AgentSection({
 }: SectionProps & { dirty: boolean; canSimulate: boolean }) {
   return (
         <SettingsCard
-          region="Agent et relances"
+          region="Réponses et relances"
           hidden={hidden}
           label="Paramètres"
-          title="Agent et relances"
+          title="Réponses et relances"
           intro="Chaque relance reste un brouillon soumis à validation en mode assisté ; elles s’arrêtent dès que le prospect répond, se désinscrit ou est transféré."
         >
           {canSimulate && (
@@ -213,6 +213,20 @@ export function AgentSection({
             onChange={(v) => set("follow_up_weekdays_only", v)}
             title="Relances en semaine uniquement"
           />
+        </SettingsCard>
+  );
+}
+
+/** Alertes des conseillers par email (D-49) : envoi, heure du récapitulatif et adresse de la console pour les liens. */
+export function AlertsSection({ form, set, num, hidden }: SectionProps) {
+  return (
+        <SettingsCard
+          region="Alertes des conseillers"
+          hidden={hidden}
+          label="Paramètres"
+          title="Alertes des conseillers"
+          intro="Ce qui prévient un conseiller par email, en plus de la file « À traiter »."
+        >
           <Toggle
             checked={form.advisor_alerts_enabled}
             onChange={(v) => set("advisor_alerts_enabled", v)}
@@ -239,10 +253,20 @@ export function AgentSection({
               onChange={(e) => set("console_url", e.target.value)}
             />
           </Field>
-          <InfoRow
-            label="Seuils de décision de l’agent"
-            note="Valeurs du cahier des charges par défaut (50, 24, 0,5), à confirmer avec DATUM. Les règles restent les mêmes : seuls les seuils changent."
-          />
+        </SettingsCard>
+  );
+}
+
+/** Seuils de décision et termes qui engagent l'école (D-27) : les règles de l'agent restent les mêmes. */
+export function GuardrailsSection({ form, set, num, hidden }: SectionProps) {
+  return (
+        <SettingsCard
+          region="Seuils et garde-fous"
+          hidden={hidden}
+          label="Paramètres"
+          title="Seuils et garde-fous"
+          intro="Valeurs du cahier des charges par défaut (50, 24, 0,5), à confirmer avec DATUM. Les règles de l’agent restent les mêmes : seuls les seuils changent."
+        >
           <Field
             label="Score à partir duquel proposer un rendez-vous"
             note="Prospect qualifié (profil complet) dont le score atteint ce seuil : l’agent propose des créneaux réels."

@@ -163,10 +163,10 @@ const PNG = Buffer.from(
 
 /** Affiche une catégorie de paramètres depuis la navigation latérale. */
 async function goSection(page: Page, name: string) {
-  await page
-    .getByRole("navigation", { name: "Catégories de paramètres" })
-    .getByRole("link", { name: new RegExp(`^${name}`) })
-    .click();
+  const link = page.getByRole("navigation", { name: "Catégories de paramètres" }).getByRole("link", { name: new RegExp(`^${name}`) });
+  await link.click();
+  // La section change à la fin de la navigation : attendre qu'elle soit la section en cours avant d'agir.
+  await expect(link).toHaveAttribute("aria-current", "page");
 }
 
 async function login(page: Page) {
@@ -375,9 +375,9 @@ test("les réglages modifiés doivent être enregistrés avant l’essai", async
   await mockApi(page, []);
   await login(page);
   await page.goto("/settings");
-  await goSection(page, "Agent et relances");
+  await goSection(page, "Réponses et relances");
   const agent = page.getByRole("region", {
-    name: "Agent et relances",
+    name: "Réponses et relances",
     exact: true,
   });
   await expect(
@@ -388,7 +388,7 @@ test("les réglages modifiés doivent être enregistrés avant l’essai", async
     .getByRole("region", { name: "Intelligence artificielle" })
     .getByLabel("Modèle principal", { exact: true })
     .fill("autre-modele");
-  await goSection(page, "Agent et relances");
+  await goSection(page, "Réponses et relances");
   await expect(
     agent.getByRole("button", {
       name: "Tester les réglages enregistrés",
@@ -441,9 +441,10 @@ test("les paramètres s'affichent par catégorie, sans perdre les saisies", asyn
   ).toBeVisible();
 
   // Un lien direct ouvre la bonne catégorie ; une valeur inconnue retombe sur la première.
+  // `?section=agent` garde son adresse (D-64) : la section s'appelle désormais « Réponses et relances ».
   await page.goto("/settings?section=agent");
   await expect(
-    page.getByRole("region", { name: "Agent et relances" }),
+    page.getByRole("region", { name: "Réponses et relances" }),
   ).toBeVisible();
   await page.goto("/settings?section=inconnue");
   await expect(
@@ -523,12 +524,13 @@ test("chargement en échec : message clair et nouvel essai ; test du modèle ref
   await expect(ia.getByLabel("Résultat du test du modèle")).toContainText("Le modèle ne répond pas : clé refusée");
 });
 
-test("les seuils de décision de l’agent se règlent dans Agent et relances", async ({ page }) => {
+test("les seuils de décision de l’agent se règlent dans Seuils et garde-fous (D-64)", async ({ page }) => {
   const calls: unknown[] = [];
   await mockApi(page, calls);
   await login(page);
-  await page.goto("/settings?section=agent");
-  const agent = page.getByRole("region", { name: "Agent et relances" });
+  await page.goto("/settings?section=seuils");
+  const agent = page.getByRole("region", { name: "Seuils et garde-fous" });
+  await expect(agent.getByText(/Valeurs du cahier des charges par défaut/)).toBeVisible();
   await agent.getByLabel("Score à partir duquel proposer un rendez-vous").fill("40");
   await agent.getByLabel("Termes qui engagent l’école (en plus de la liste intégrée)").fill("Pass Transition");
   await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
@@ -538,12 +540,16 @@ test("les seuils de décision de l’agent se règlent dans Agent et relances", 
   await auditA11y(page, "paramètres (seuils de l’agent)");
 });
 
-test("les alertes des conseillers se règlent dans Agent et relances", async ({ page }) => {
+test("les alertes des conseillers ont leur propre section (D-64)", async ({ page }) => {
   const calls: unknown[] = [];
   await mockApi(page, calls);
   await login(page);
-  await page.goto("/settings?section=agent");
-  const agent = page.getByRole("region", { name: "Agent et relances" });
+  await page.goto("/settings");
+  await goSection(page, "Alertes");
+  await expect(page).toHaveURL(/section=alertes/);
+  const agent = page.getByRole("region", { name: "Alertes des conseillers" });
+  // Les seuils ne sont plus mêlés aux alertes.
+  await expect(page.getByLabel("Score à partir duquel proposer un rendez-vous")).toBeHidden();
   await agent.getByLabel("Heure du récapitulatif (fuseau de l’agenda)").fill("9");
   await agent.getByLabel("Adresse de la console").fill("https://console.datum.fr");
   await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
@@ -554,6 +560,7 @@ test("les alertes des conseillers se règlent dans Agent et relances", async ({ 
     advisor_alerts_digest_hour: 9,
     console_url: "https://console.datum.fr",
   });
+  await auditA11y(page, "paramètres (alertes des conseillers)");
 });
 
 test("valeur hors bornes ou vide : signalée sous le champ, enregistrement bloqué jusqu'à correction", async ({ page }) => {
@@ -574,7 +581,7 @@ test("valeur hors bornes ou vide : signalée sous le champ, enregistrement bloqu
   await auditA11y(page, "paramètres, valeurs signalées");
 
   // Depuis une autre section, « Enregistrer » ramène au champ à corriger, sans rien envoyer.
-  await goSection(page, "Agent et relances");
+  await goSection(page, "Réponses et relances");
   await page.getByRole("button", { name: "Enregistrer les paramètres" }).click();
   await expect(page.getByText(/Enregistrement impossible : corrigez la valeur signalée \(« Début de journée \(heure\) », section Rendez-vous\)/)).toBeVisible();
   await expect(page).toHaveURL(/section=rdv/);

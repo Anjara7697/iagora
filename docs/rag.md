@@ -42,7 +42,7 @@ L'agent ne cherche que dans les documents de la **cible du prospect** et dans ce
 
 ## Interface d'administration
 
-La page **Base de connaissances** de la console (menu « Intelligence ») permet, sans ligne de commande :
+La page **Base de connaissances** de la console (groupe « Agent » du menu) permet, sans ligne de commande :
 
 - de lister les documents (programme, nombre d'extraits, mise à jour, marque « Fictif ») et de lire leurs sections ;
 - d'**ajouter ou modifier** un document (saisie ou chargement d'un fichier `.md`) et de le **supprimer** : réservé aux
@@ -88,9 +88,11 @@ API : `GET /knowledge/suggestions` (`?status=pending`, `?conversation_id=`), `GE
 | `kb-delete <slug>` / `kb-delete --demo` | Supprime un document / tous les documents fictifs |
 | `kb-eval` | (dev) Mesure la recherche sur des questions types et aide à régler le seuil ; `--json <chemin>` pour la page Évaluation (D-35) |
 
-`seed-demo` charge aussi une base **fictive** (`backend/app/devtools/demo_kb/`) marquée `is_demo`. Ces documents ne
-servent qu'aux prospects fictifs (`@demo.example.com`), ne sont **jamais servis en production**
-(`ENVIRONMENT=production`) et se retirent avec `kb-delete --demo`.
+Depuis D-67, l'application ne lit que les documents importés dans la console : le simulateur, la console `chat` et
+toutes les évaluations de la page Évaluation interrogent la vraie base. Les fichiers fictifs
+(`backend/app/devtools/demo_kb/`) ne servent plus qu'aux tests de la CI et aux commandes d'évaluation hors ligne, en
+recherche lexicale, sans passer par la base. `seed-demo` ne les charge plus et retire ceux qu'une version antérieure
+avait chargés (marqués `is_demo`) ; `kb-delete --demo` fait de même.
 
 ## Importer les documents officiels de DATUM (décision D-28)
 
@@ -103,7 +105,7 @@ par Git ni par un outil externe.
 2. Les déposer depuis la console (Base de connaissances → « Ajouter un document »), ou sur le serveur :
    `docker compose … exec iagora-api python -m app.cli kb-ingest /chemin/vers/le/dossier`.
 3. Lancer `kb-eval` puis ajuster `RAG_MIN_SCORE` si besoin (voir ci-dessous).
-4. Ajouter dans Paramètres → « Agent et relances » les termes propres à DATUM qui engagent l'école (dispositifs de
+4. Ajouter dans Paramètres → « Seuils et garde-fous » les termes propres à DATUM qui engagent l'école (dispositifs de
    financement, labels) : une réponse qui les cite sans document validé sera bloquée.
 5. Vérifier avec le simulateur ou `eval-agent --live` que l'agent répond à partir des nouveaux documents.
 

@@ -1,6 +1,9 @@
 "use client";
 
-/** Revues humaines d'« À traiter » : candidature déposée et inscription confirmée par une preuve. */
+/**
+ * Revues humaines d'« À traiter » : candidature déposée, inscription confirmée par une preuve, opposition à vérifier
+ * et rendez-vous terminé à clôturer (D-60).
+ */
 
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
@@ -14,6 +17,8 @@ import { useApi } from "@/lib/useApi";
 import { notifyWorkQueueChanged } from "@/lib/workQueue";
 import type { Prospect, Membership } from "@/lib/types";
 import { Box } from "@/components/ds/card";
+import { AppointmentActions } from "@/components/appointments/AppointmentActions";
+import { MeetingLink, timeFormats } from "@/components/appointments/shared";
 import { PanelProps, useReportDirty, itemName } from "@/components/todo/shared";
 
 const PRE_APPLICATION_STAGES = [
@@ -374,6 +379,37 @@ export function OptOutReview({ item, onDone }: PanelProps) {
             )}
           </div>
         </>
+      )}
+    </ReviewCard>
+  );
+}
+
+/** Rendez-vous terminé, encore « planifié » : le conseiller dit s'il a eu lieu (Réalisé, ou Absent après confirmation). */
+export function AppointmentReview({ item, onDone }: PanelProps) {
+  const user = useCurrentUser();
+  const appointment = item.appointment;
+  if (!appointment) return null;
+  const name = itemName(item);
+  const { day, hour } = timeFormats(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return (
+    <ReviewCard
+      label="Clôturer le rendez-vous"
+      title="Le rendez-vous a-t-il eu lieu ?"
+      intro={`Prévu ${day(appointment.start_at)}, de ${hour(appointment.start_at)} à ${hour(appointment.end_at)}.`}
+    >
+      {user?.role === "VIEWER" ? (
+        <Notice tone="info">Un conseiller ou administrateur peut clôturer ce rendez-vous.</Notice>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <AppointmentActions
+            appointment={{ ...appointment, status: "scheduled" }}
+            name={name}
+            size="md"
+            closeVariant="primary"
+            onDone={(title, description) => onDone({ title, description })}
+          />
+          <MeetingLink appointment={{ meeting_url: appointment.meeting_url ?? null }} name={name} />
+        </div>
       )}
     </ReviewCard>
   );

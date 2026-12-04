@@ -191,7 +191,8 @@ export type TodoKind =
   | "incident"
   | "application"
   | "enrollment"
-  | "opt_out_check";
+  | "opt_out_check"
+  | "appointment";
 export type Priority = "critical" | "high" | "medium" | "low";
 
 export type TodoItem = {
@@ -225,6 +226,8 @@ export type TodoItem = {
     confidence: number | null;
     sources: string[];
   } | null;
+  /** Rendez-vous terminé à clôturer (réalisé ou absent, D-60). */
+  appointment?: { id: number; start_at: string; end_at: string; meeting_url?: string | null } | null;
 };
 
 export type TodoPage = Page<TodoItem> & {
@@ -384,6 +387,10 @@ export type FirstContacts = Schemas["FirstContactsRead"];
 export type BatchResult = Schemas["BatchResult"];
 
 export type Appointment = Schemas["AppointmentRead"];
+/** Résultat d'une annulation ou d'une clôture (D-60) : rendez-vous à jour, prospect prévenu, reste à faire. */
+export type AppointmentAction = Schemas["AppointmentAction"];
+/** Créneaux libres de l'agenda du conseiller pour déplacer un rendez-vous (D-60). */
+export type AppointmentSlots = Schemas["AppointmentSlots"];
 
 /** Tableau de bord (Pilotage) : `GET /dashboard/overview?days=7|30|90`. */
 export type DashboardOverview = Schemas["DashboardOverview"];

@@ -14,7 +14,7 @@ const FIELDS: { key: Key; label: string; hint: string; placeholder: string; max:
     key: "offer",
     label: "Offre et message clé",
     hint: "Ce que cette campagne met en avant. L’agent peut le citer.",
-    placeholder: "ex. Rentrée de janvier en alternance : frais de dossier offerts",
+    placeholder: "ex. Rentrée d’octobre : inscriptions ouvertes toute l’année",
     max: 800,
   },
   {

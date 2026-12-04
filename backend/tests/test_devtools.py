@@ -111,7 +111,7 @@ async def test_seed_creates_a_coherent_dataset(session_factory, mongo_db):
         assert all(
             e.endswith("@demo.example.com") for e in emails
         )  # uniquement des adresses fictives
-        assert await count(s, Campaign) == 3
+        assert await count(s, Campaign) == 2
         assert await count(s, Appointment) == 1 and await count(s, FollowUp) == 1
         opted = await s.scalar(
             select(Prospect).where(Prospect.email == "julie.garnier@demo.example.com")
@@ -145,7 +145,7 @@ async def test_seed_is_idempotent_and_reset_rebuilds(session_factory, mongo_db):
         assert await count(s, Prospect) == 15
         rebuilt = await seed.seed_demo(s, mongo_db, reset=True)
         assert rebuilt.removed == 15 and rebuilt.created == 15
-        assert await count(s, Prospect) == 15 and await count(s, Campaign) == 3
+        assert await count(s, Prospect) == 15 and await count(s, Campaign) == 2
 
 
 async def test_reset_only_removes_demo_data(session_factory, mongo_db):

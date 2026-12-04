@@ -25,6 +25,7 @@ class KbCase:
     target: str
     expect: str | None
     same_topic: bool = False
+    id: str = ""  # questions écrites dans la console (D-67)
 
 
 @dataclass

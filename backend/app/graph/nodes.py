@@ -5,6 +5,7 @@ l'état plus une entrée de journal. Aucune dépendance à une API ou à un SDK 
 """
 
 import logging
+import re
 from typing import Any
 
 from app.graph import policy, prompts
@@ -44,6 +45,44 @@ HANDOFF_MESSAGE = (
     "Je transmets votre demande à un conseiller de DATUM Academy, qui reprendra la "
     "conversation avec vous."
 )
+
+
+def handoff_message(topic: str | None, *, question: bool = False) -> str:
+    """Message de transfert ; il nomme le sujet de la question quand le modèle l'a donné. Sans
+    sujet, une question sans réponse est tout de même reprise (« Pour cette question… »)."""
+    if not topic:
+        if question:
+            return (
+                "Pour cette question, je transmets votre demande à un conseiller de DATUM "
+                "Academy, qui reprendra la conversation avec vous."
+            )
+        return HANDOFF_MESSAGE
+    return (
+        f"Pour votre question {topic}, je transmets votre demande à un conseiller de DATUM "
+        "Academy, qui reprendra la conversation avec vous."
+    )
+
+
+SUMMARY_SYSTEM = (
+    "Tu rédiges une note interne pour un conseiller commercial. Résume en 3 phrases maximum la "
+    "conversation fournie entre un prospect et l'agent : ce que le prospect cherche, ce qu'il a "
+    "déjà dit, et la question ou la demande qui attend la réponse du conseiller. N'ajoute "
+    "aucune information absente de la conversation. "
+    "Ne t'adresse ni au prospect ni au conseiller : écris seulement le résumé."
+)
+_NOT_A_SUMMARY = re.compile(
+    r"\b(veuillez|transmettez|pourriez-vous|pouvez-vous|je n'ai pas|aucune conversation)\b",
+    re.IGNORECASE,
+)
+
+
+def transcript(history: Any, limit: int = 12) -> str:
+    """Conversation en texte, à résumer (et non à continuer)."""
+    return "\n".join(
+        f"{'Prospect' if m.role == 'prospect' else 'Agent'} : {m.content}" for m in history[-limit:]
+    )
+
+
 NUMBER_OF_SLOTS = 3
 
 
@@ -256,6 +295,8 @@ class WorkflowNodes:
             and not about_agent
         ):
             # F-20 / NF-10 : question hors base de connaissances -> on ne devine pas.
+            if policy.can_offer_meeting(state):
+                return self._meeting_for_question(None, "", "question sans extrait validé")
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
@@ -273,6 +314,9 @@ class WorkflowNodes:
             hold_question=policy.question_unanswered(ctx.history, q, text),
             instruction=instruction,
             house_rules=self.deps.house_rules,
+            # D-74 : sans question, pas de consigne « questions sans réponse ».
+            asks_question=prompts.asks_something(text, q.intent if q is not None else None),
+            unknown_names=prompts.unknown_names(text, passages),
         )
         messages = prompts.to_chat(ctx.history) or [
             ChatMessage(
@@ -311,6 +355,14 @@ class WorkflowNodes:
                 await self.deps.llm.generate(system, messages), files
             )
             claims, banned = check(reply, attached)
+            if prompts.defers_to_advisor(reply) and prompts.passages_cover(text, passages):
+                # D-72 : signal trop prudent alors que les extraits parlent du sujet : un essai
+                # de plus, qui garde le signal s'ils ne répondent vraiment pas.
+                attached, reply = prompts.split_attachments(
+                    await self.deps.llm.generate(system + prompts.COVERED_RETRY_NOTE, messages),
+                    files,
+                )
+                claims, banned = check(reply, attached)
             if claims or banned:  # un seul nouvel essai, plus strict
                 note = (prompts.strict_retry_note(claims) if claims else "") + (
                     prompts.banned_retry_note(banned) if banned else ""
@@ -340,21 +392,36 @@ class WorkflowNodes:
             and not about_agent
             and policy.defers_to_advisor_in_words(reply)
         )
-        if prompts.defers_to_advisor(reply) or in_words:
+        # D-74 : un texte qui cite les sources internes ne part jamais, quel que soit le chemin.
+        internal = policy.mentions_internal_sources(reply)
+        if prompts.defers_to_advisor(reply) or in_words or internal:
             # Les extraits ne répondent pas à la question : le message (« un conseiller vous
             # répondra ») n'est pas envoyé, le transfert le remplace et la promesse est tenue.
+            # D-71 : la partie de la question à laquelle les extraits répondent part devant.
+            preface = prompts.advisor_preface(reply, text)
+            if preface and any(check(preface, [])):
+                preface = ""
+            # D-74 : le sujet nommé au prospect vient de sa question, jamais d'une invention.
+            topic = prompts.topic_from_question(prompts.advisor_topic(reply), text)
+            if policy.can_offer_meeting(state) and mode != "nurture":
+                return self._meeting_for_question(topic, preface, "réponse absente des extraits")
             return {
                 "needs_human": True,
                 "handoff_reason": "question_hors_base",
+                "handoff_topic": topic,
+                "handoff_preface": preface or None,
                 "trace": _t(
                     "generate_response",
                     "réponse absente des extraits : transfert"
-                    + (" (renvoi au conseiller sans signal)" if in_words else ""),
+                    + (" (sources internes citées)" if internal else "")
+                    + (" (renvoi au conseiller sans signal)" if in_words and not internal else ""),
                 ),
             }
         # D-38 : l'email de premier contact porte un objet écrit par le modèle (vérifié avec le
         # message par le garde-fou ci-dessus) ; ailleurs, une ligne « Objet : » est retirée.
         subject, reply = prompts.split_subject(reply)
+        # D-74 : contrôle de sortie unique (mention IA, salutation, question reposée).
+        reply = policy.exit_check(reply, ctx.history, inbound=state["trigger"] == "inbound_message")
         if state["trigger"] != "first_contact" or not prompts.is_email(ctx.channel):
             subject = None
         elif imposed := prompts.imposed_subject(ctx):
@@ -397,6 +464,26 @@ class WorkflowNodes:
                 + (", consigne du conseiller suivie" if instruction else "")
                 + ")",
             ),
+        }
+
+    @staticmethod
+    def _meeting_for_question(topic: str | None, preface: str, why: str) -> Update:
+        """D-73 : prospect engagé et question sans réponse dans la base -> de vrais créneaux
+        avec un conseiller, qui répondra, plutôt qu'un transfert sec. Sans créneau, le
+        transfert a lieu (get_calendar_slots)."""
+        return {
+            "decision": Decision(
+                Action.PROPOSE_MEETING,
+                "Question sans réponse dans la base, prospect engagé : créneaux avec un conseiller",
+                answer_first=True,
+            ),
+            "meeting_for_question": True,
+            "handoff_topic": topic,
+            "handoff_preface": preface or None,
+            "reply_text": prompts.meeting_for_question(topic, preface),
+            "reply_metadata": {"mode": "continue"},
+            "needs_human": False,
+            "trace": _t("generate_response", f"{why} : créneaux avec un conseiller"),
         }
 
     async def send_message(self, state: SalesAgentState) -> Update:
@@ -444,6 +531,9 @@ class WorkflowNodes:
         # Créneaux proposés après une réponse (D-33) : sans agenda, la réponse part seule, sans
         # transfert ; le rendez-vous reste possible si le prospect le demande ensuite.
         after_answer = state["decision"].answer_first and bool(state.get("reply_text"))
+        if state.get("meeting_for_question"):
+            # D-73 : le message promet un conseiller ; sans créneau, le transfert tient parole.
+            after_answer = False
         try:
             slots = await self.deps.calendar.get_available_slots(
                 NUMBER_OF_SLOTS,
@@ -462,6 +552,8 @@ class WorkflowNodes:
                 if isinstance(exc, CalendarNotConfiguredError)
                 else "agenda_indisponible"
             )
+            if state.get("meeting_for_question"):
+                reason = "question_hors_base"
             return {
                 "slots": [],
                 "needs_human": True,
@@ -474,7 +566,9 @@ class WorkflowNodes:
             return {
                 "slots": [],
                 "needs_human": True,
-                "handoff_reason": "aucun_creneau",
+                "handoff_reason": "question_hors_base"
+                if state.get("meeting_for_question")
+                else "aucun_creneau",
                 "trace": _t("get_calendar_slots", "aucun créneau disponible"),
             }
         return {
@@ -495,10 +589,22 @@ class WorkflowNodes:
         )
         answer = state.get("reply_text") if state["decision"].answer_first else None
         if answer:
+            # D-76 : pas de « n'hésitez pas à revenir vers moi » juste avant des créneaux.
+            answer = policy.drop_closing(answer) or None
+        if answer and state.get("meeting_for_question"):
+            text = f"{answer}\n\nVoici {offer}"  # D-73 : la question attend le conseiller
+        elif answer:
             # D-33 : la réponse rédigée (et vérifiée) d'abord, puis les vrais créneaux.
             text = f"{answer}\n\nPour avancer, voici {offer}"
         else:
-            text = prompts.opening(ctx) + f"Voici {offer}"
+            q = state.get("qualification")
+            # D-75 : une demande de rendez-vous reçoit d'abord un accord, pas une liste sèche.
+            lead = (
+                "Avec plaisir, faisons le point sur votre situation.\n\n"
+                if q is not None and q.intent == "meeting_request"
+                else ""
+            )
+            text = prompts.opening(ctx) + lead + f"Voici {offer}"
         metadata: dict[str, Any] = {
             "mode": "meeting_proposal",
             "proposed_slots": [
@@ -511,6 +617,10 @@ class WorkflowNodes:
                 for s in slots
             ],
         }
+        if state.get("meeting_for_question"):
+            metadata["pending_question"] = state.get("inbound_text", "")
+            # Seule la réponse partielle est rédigée par le modèle ; le reste est écrit ici.
+            answer = state.get("handoff_preface") or None
         if answer:
             # Les `answer_chars` premiers caractères sont rédigés par le modèle ; la suite (les
             # créneaux) est écrite par le code.
@@ -608,15 +718,27 @@ class WorkflowNodes:
             target_code=ctx.target_code,
         )
         await self.deps.gateway.save_handoff(ctx.conversation_id, sheet)
+        out_of_base = reason == "question_hors_base"
+        message = handoff_message(
+            state.get("handoff_topic") if out_of_base else None, question=out_of_base
+        )
+        if not out_of_base and policy.wants_written(text):
+            # D-75 : le prospect refuse l'appel et veut une réponse écrite : on la lui promet.
+            message = (
+                "Je transmets votre demande à un conseiller de DATUM Academy, qui vous répondra "
+                "par écrit dans cette conversation."
+            )
+        if reason == "question_hors_base" and (preface := state.get("handoff_preface")):
+            message = f"{preface}\n\n{message}"
         update: Update = {
             "handoff_reason": reason,
             "needs_human": True,
-            "reply_text": HANDOFF_MESSAGE,
+            "reply_text": message,
             "reply_metadata": {"mode": "handoff", "reason": reason},
             "trace": _t("human_handoff", f"transfert au conseiller : {reason}"),
         }
         try:
-            await self.deps.messenger.send(ctx, HANDOFF_MESSAGE, update["reply_metadata"])
+            await self.deps.messenger.send(ctx, message, update["reply_metadata"])
         except MessageBlockedError:
             update["reply_text"] = None
         return update
@@ -645,15 +767,18 @@ class WorkflowNodes:
         if state.get("llm_failed") or not ctx.history:
             return fallback
         try:
+            # La conversation est donnée comme un texte à résumer : en messages, le modèle
+            # répondait parfois au prospect (« Veuillez me transmettre la conversation… »).
             summary = await self.deps.llm.generate(
-                "Résume en 3 phrases maximum, pour un conseiller commercial, cette conversation "
-                "avec un prospect : ce qu'il cherche, ce qu'il a déjà dit, ce qui est en attente. "
-                "N'ajoute aucune information absente de la conversation.",
-                prompts.to_chat(ctx.history),
+                SUMMARY_SYSTEM,
+                [ChatMessage(role="user", content=f"Conversation :\n{transcript(ctx.history)}")],
             )
-            return summary.strip() or fallback
         except LLMError:
             return fallback
+        summary = summary.strip()
+        if not summary or _NOT_A_SUMMARY.search(summary):
+            return fallback
+        return summary
 
     async def handle_opt_out(self, state: SalesAgentState) -> Update:
         ctx = state["ctx"]

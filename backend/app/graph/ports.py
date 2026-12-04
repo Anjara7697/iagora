@@ -105,6 +105,18 @@ class BookedMeeting:
 
 
 @dataclass(frozen=True)
+class EventState:
+    """État actuel, dans l'agenda, de l'événement d'un rendez-vous réservé (rappel, D-59).
+
+    `cancelled` : annulé ou supprimé par le conseiller. `start`/`end` : heure actuelle (déplacé).
+    """
+
+    cancelled: bool
+    start: datetime | None = None
+    end: datetime | None = None
+
+
+@dataclass(frozen=True)
 class Passage:
     """Extrait validé de la base de connaissances (RAG, F-14)."""
 
@@ -249,6 +261,40 @@ class Calendar(Protocol):
         advisor_id: int | None = None,
         prospect_email: str | None = None,
     ) -> BookedMeeting: ...
+
+
+class CalendarEvents(Protocol):
+    """Événements déjà réservés dans l'agenda du conseiller (rappel D-59, gestion D-60)."""
+
+    async def event_state(
+        self, event_id: str, *, advisor_email: str | None = None, advisor_id: int | None = None
+    ) -> EventState | None: ...
+
+    async def cancel_event(
+        self,
+        event_id: str | None,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """Supprime l'événement (le prospect invité est prévenu par l'agenda) et la réunion.
+        `CalendarError` si l'événement n'a pas pu être supprimé ; renvoie les points restés à
+        faire à la main (réunion de visioconférence non supprimée, par exemple)."""
+        ...
+
+    async def move_event(
+        self,
+        event_id: str | None,
+        slot: Slot,
+        *,
+        zoom_meeting_id: str | None = None,
+        advisor_email: str | None = None,
+        advisor_id: int | None = None,
+    ) -> list[str]:
+        """Déplace l'événement sur un créneau revérifié libre (le prospect invité est prévenu par
+        l'agenda) et la réunion. `CalendarError` si l'événement n'a pas bougé."""
+        ...
 
 
 class KnowledgeBase(Protocol):

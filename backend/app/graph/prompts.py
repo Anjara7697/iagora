@@ -12,7 +12,12 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.graph.policy import FIELD_LABELS, normalize
+from app.graph.policy import (
+    FIELD_LABELS,
+    defers_to_advisor_in_words,
+    normalize,
+    strip_greeting,
+)
 from app.graph.ports import (
     ChatMessage,
     HistoryMessage,
@@ -35,8 +40,6 @@ _MONTHS = [
 PROGRAMS = {
     "ebihar_students": "le Master eBIHAR en ligne (étudiants)",
     "compagnons_pros": "le programme Les Compagnons (professionnels en montée en compétences)",
-    "master_candidates": "le Master eBIHAR (candidats en recherche d'alternance)",
-    "master_companies": "le Master eBIHAR (entreprises partenaires accueillant des apprentis)",
 }
 
 # Liste validée des programmes (cahier des charges §2) : noms et publics uniquement. Aucun prix,
@@ -44,18 +47,17 @@ PROGRAMS = {
 CATALOGUE = """Programmes de DATUM Academy (liste validée) :
 - eBIHAR : Master of Science en ligne en intelligence artificielle et big data, pour les \
 étudiants.
-- Les Compagnons : pour les professionnels qui veulent monter en compétences.
-- Master eBIHAR : pour les étudiants en recherche d'alternance, et pour les entreprises \
-partenaires qui accueillent des apprentis."""
+- Les Compagnons : pour les professionnels qui veulent monter en compétences."""
 
 IDENTITY = (
     "Tu écris au nom de DATUM Academy, une école de formation en Data, Big Data, Intelligence "
     "Artificielle et Cloud Computing. Tu aides des prospects à s'orienter vers le bon programme "
     "et vers un échange avec un conseiller. Tu es une IA : ne te fais jamais passer pour un "
     "humain (pas de prénom, pas de « je suis conseiller »). Ne te présente pas comme une IA de "
-    "toi-même : une mention l'indique déjà sous chaque message. Si le prospect demande s'il parle "
-    "à un robot ou à une IA, réponds franchement que oui, qu'un conseiller relit les échanges et "
-    "peut prendre le relais."
+    "toi-même : l'application ajoute elle-même une mention sous chaque message, ne l'écris "
+    "jamais (ni « je suis une IA », ni « réponse générée par une IA »). Si le prospect demande "
+    "s'il parle à un robot ou à une IA, réponds franchement que oui, qu'un conseiller relit les "
+    "échanges et peut prendre le relais."
 )
 
 RULES = """Règles absolues :
@@ -78,12 +80,18 @@ rapprocher du parcours du prospect.
 propose au bon moment, avec de vrais créneaux.
 - Ne redemande jamais une information que tu connais déjà. Pose au maximum UNE question par message.
 - Réponds à ce qui est demandé, sans dérouler toute la présentation du programme ; sans liste à \
-rallonge, sans émoji. La longueur et la forme dépendent du canal (consigne de canal ci-dessous).
-- Écoute active : si le prospect vient de dire quelque chose sur lui (situation, projet, \
-contrainte), commence par le reprendre en une courte phrase (« Vous visez donc… »), sans le \
-répéter mot pour mot.
+rallonge, sans émoji. N'ajoute pas d'information qu'il n'a pas demandée (prix, dates, durée) si \
+elle ne répond pas à sa question. La longueur et la forme dépendent du canal (consigne de canal \
+ci-dessous).
+- Écoute active : seulement si le prospect vient de dire quelque chose sur lui (situation, projet, \
+contrainte), commence par le reprendre en une courte phrase, sans le répéter mot pour mot et en \
+variant la formule. S'il pose seulement une question, réponds directement : ne commence pas par \
+reformuler sa question (« Vous vous intéressez à… »).
+- Si le prospect exprime un doute, une objection ou une condition, réponds d'abord à ce point ; \
+ne le relance pas sur un sujet sans rapport.
 - Ne mentionne jamais le fonctionnement interne (« base de connaissances », « extraits », \
-« système », « mes instructions »). N'écris jamais qu'un conseiller « précisera » ou « donnera » \
+« documents », « informations à ma disposition », « système », « mes instructions »). \
+N'écris jamais qu'un conseiller « précisera » ou « donnera » \
 une information : si elle manque, suis la consigne sur les questions sans réponse quand elle t'est \
 donnée, sinon n'en parle pas ; sans t'excuser et sans énumérer ce que tu ne sais pas.
 - N'écris que le message destiné au prospect, sans préambule ni commentaire.
@@ -423,11 +431,187 @@ _ADVISOR_MARKER = re.compile(r"\[\s*conseiller\s*\]", re.IGNORECASE)
 ADVISOR_RULE = (
     "Questions sans réponse : si le prospect pose une question précise dont la réponse ne "
     "figure ni dans les extraits, ni dans la fiche de la campagne, ni dans la liste des "
-    "formations, commence ton message par "
+    "formations, écris sur une ligne "
     f"{ADVISOR_MARKER} : un conseiller "
-    "reprendra la conversation. N'utilise jamais ce signal si les extraits répondent, même selon "
-    "les cas ou à titre indicatif."
+    "reprendra la conversation pour répondre à votre question sur <son sujet, en quelques mots>. "
+    "Si les extraits répondent à une autre partie de son message, réponds-y d'abord en une ou "
+    "deux phrases. Dans ce message, ne pose aucune question. N'utilise jamais ce signal si les "
+    "extraits répondent, même selon les cas ou à titre indicatif."
 )
+
+
+_ADVISOR_TOPIC = re.compile(
+    r"votre (?:question|demande) "
+    r"((?:sur|concernant|à propos d[eu']|au sujet d[eu'])\s*[^?!:;\n\[\]]{3,80}?)"
+    r"\s*(?:[.?!](?:\s|$)|\n)",
+    re.IGNORECASE,
+)
+
+
+def advisor_topic(reply: str) -> str | None:
+    """Sujet de la question sans réponse, tel que le modèle l'a nommé après le signal : il
+    personnalise le message de transfert. Court, sans chiffre ni lien, sinon rien."""
+    if not defers_to_advisor(reply):
+        return None
+    match = _ADVISOR_TOPIC.search(reply)
+    if match is None:
+        return None
+    topic = " ".join(match.group(1).split())
+    if re.search(r"\d|https?:|www\.|@|€|\$", topic):
+        return None
+    return topic
+
+
+# D-71 : avec le signal, le modèle répond parfois aussi à une autre partie de la question
+# (« les examens se passent en ligne… » puis le signal pour le reste). Seules les phrases liées au
+# message du prospect sont gardées, jamais une question ni une présentation qu'il n'a pas demandée.
+_MARKER_SENTENCE = re.compile(r"\[\s*conseiller\s*\]\s*:?[^\n]*?(?:[.!?](?=\s|$)|$)", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_GENERIC_WORDS = frozenset(
+    {
+        "master",
+        "ebihar",
+        "programme",
+        "formation",
+        "datum",
+        "academy",
+        "votre",
+        "cours",
+        "question",
+        "pouvez",
+        "savoir",
+        "cette",
+        "comment",
+        "quelle",
+        "quelles",
+        "aussi",
+    }
+)
+# Mots d'une question qui ne disent rien de son sujet (« Est-ce qu'il existe… », « peut-on
+# obtenir… ») : ils ne suffisent pas à dire que les extraits en parlent.
+_QUESTION_WORDS = frozenset({"exist", "possi", "obten", "propo", "faire", "avoir", "combi"})
+
+
+# Une durée ou un prix se demande avec d'autres mots que ceux de la réponse (« ça dure combien
+# de temps ? » / « 2 ans ») : un repère commun les relie.
+_TOPIC_HINTS = {
+    "<duree>": (
+        re.compile(r"\b(dure|duree|combien de temps|longtemps)\b"),
+        # « 1 an », « un ou deux ans », « une année » (D-77).
+        re.compile(
+            r"\b(\d+|une?|deux|trois|quatre|six|douze)( ou (\d+|deux|trois))? "
+            r"(ans?|annees?|mois|semaines|heures)\b"
+        ),
+    ),
+    "<prix>": (
+        re.compile(r"\b(prix|cout|coute|tarifs?|combien ca)\b"),
+        re.compile(r"\d\s*(€|euros?)"),
+    ),
+}
+
+
+def _stems(text: str, *, asked: bool = False) -> set[str]:
+    plain = normalize(text)
+    words = re.findall(r"[a-z]{5,}", plain)
+    stems = {w[:5] for w in words if w not in _GENERIC_WORDS}
+    for hint, (question, answer) in _TOPIC_HINTS.items():
+        if (question if asked else answer).search(plain):
+            stems.add(hint)
+    return stems
+
+
+def advisor_preface(reply: str, inbound: str) -> str:
+    """Ce qui, à côté du signal, répond à une autre partie du message du prospect : ajouté
+    devant le message de transfert. Vide si rien ne s'y rapporte."""
+    if not defers_to_advisor(reply):
+        return ""
+    asked = _stems(inbound, asked=True)
+    kept = []
+    for sentence in _SENTENCE_END.split(_MARKER_SENTENCE.sub(" ", reply)):
+        sentence = " ".join(sentence.split())
+        sentence = strip_greeting(sentence)
+        if not sentence or sentence.endswith("?") or defers_to_advisor(sentence):
+            continue
+        # « Les extraits ne mentionnent pas… » : jamais devant le transfert (D-72).
+        if defers_to_advisor_in_words(sentence):
+            continue
+        if asked & _stems(sentence):
+            kept.append(sentence)
+    return " ".join(kept)
+
+
+COVERED_RETRY_NOTE = (
+    "\n\nAttention : les extraits ci-dessus semblent traiter de la question du prospect. "
+    "Relis-les : s'ils y répondent, réponds avec eux, sans le signal "
+    f"{ADVISOR_MARKER}. Garde le signal seulement s'ils ne répondent vraiment pas."
+)
+
+
+# Sigle ou nom à majuscules internes (« eMIAGE »), ou nom propre en milieu de phrase
+# (« Erasmus », « l'État ») : D-75, D-77.
+_NAME = re.compile(r"\b\w*[A-Z]\w*[A-Z]\w*\b|(?:(?<=[\w,;:] )|(?<=['’]))[A-ZÀ-Ý][a-zà-ÿ]{2,}\b")
+
+
+def unknown_names(inbound: str, passages: Sequence[Passage]) -> list[str]:
+    """D-75, D-77 : noms précis (sigles, noms à majuscules internes : « eMIAGE », « CPF » ;
+    noms propres en milieu de phrase : « Erasmus », « État ») cités par le prospect et
+    absents, comme mot entier, de tous les extraits."""
+    known = set(re.findall(r"\w+", normalize(" ".join(f"{p.source} {p.text}" for p in passages))))
+    names = dict.fromkeys(_NAME.findall(inbound))
+    return [n for n in names if normalize(n) not in known]
+
+
+def meeting_for_question(topic: str | None, preface: str) -> str:
+    """D-73 : la question sans réponse sera traitée par un conseiller, lors d'un échange dont
+    les vrais créneaux suivent (écrits par le code)."""
+    if preface and not topic:
+        # D-76 : après une réponse déjà donnée, « Pour cette question » sonnerait faux.
+        return (
+            f"{preface}\n\nPour aller plus loin sur votre situation, un conseiller de DATUM "
+            "Academy peut faire le point avec vous."
+        )
+    lead = f"Pour votre question {topic}" if topic else "Pour cette question"
+    text = (
+        f"{lead}, le mieux est d'en parler avec un conseiller de DATUM Academy, qui vous répondra."
+    )
+    return f"{preface}\n\n{text}" if preface else text
+
+
+def _heading(passage: Passage) -> str:
+    """Titre de la section d'un extrait (« Document / Durée et crédits » -> « Durée et
+    crédits ») : il dit de quoi parle l'extrait, mieux qu'un mot pris dans le texte."""
+    return passage.source.rsplit(" / ", 1)[-1]
+
+
+def passages_cover(inbound: str, passages: Sequence[Passage]) -> bool:
+    """D-74 : une section retrouvée porte sur le sujet de la question (son titre partage un mot
+    propre à la question : « Durée et crédits » pour « combien de temps dure… ») : la réponse
+    est dans les extraits, le signal `[CONSEILLER]` n'est pas accepté du premier coup."""
+    asked = _stems(inbound, asked=True) - _QUESTION_WORDS
+    return bool(asked) and any(asked & _stems(_heading(p), asked=True) for p in passages)
+
+
+def topic_from_question(topic: str | None, inbound: str) -> str | None:
+    """D-74 : le sujet nommé au prospect doit venir de sa question (un mot en commun) ; un sujet
+    inventé (« les modalités de la rentrée » après un simple merci) est écarté."""
+    if not topic:
+        return None
+    asked = _stems(inbound, asked=True)
+    if not asked & _stems(topic, asked=True):
+        return None
+    # D-76 : « votre parcours eMIAGE » alors que le prospect n'a rien dit de lui : le sujet
+    # prête au prospect une situation qu'il n'a pas décrite ; il est écarté.
+    if re.search(r"\b(votre|vos)\b", topic, re.I) and not re.search(
+        r"\b(je|j'|mon|ma|mes)\b", inbound, re.I
+    ):
+        return None
+    return topic
+
+
+def asks_something(inbound: str, intent: str | None) -> bool:
+    """Le message contient une question : sans question, pas de consigne « questions sans
+    réponse », donc pas de signal ni de sujet inventé (D-74)."""
+    return "?" in inbound or intent == "question"
 
 
 def defers_to_advisor(reply: str) -> bool:
@@ -435,13 +619,37 @@ def defers_to_advisor(reply: str) -> bool:
     return bool(_ADVISOR_MARKER.search(reply))
 
 
+# Méthode de vente-conseil (D-76) : CAP (relier le fait au prospect), CRAC (objections), SONCAS
+# (motivation), anticipation. Toujours sous les règles absolues : aucun fait hors des extraits.
+SALES_METHOD = """Méthode de conseil (toujours dans le respect des règles absolues) :
+- Relie ta réponse au prospect : après le fait tiré des extraits, une courte phrase qui dit ce \
+que ce fait change pour lui (son projet, sa situation, sa contrainte), avec ses mots. Sans rien \
+ajouter qui ne figure pas dans les extraits et sans rien promettre.
+- Doute ou objection (prix, délai, reconnaissance, format, temps disponible) : commence par \
+reformuler sa préoccupation en une phrase (« Si je comprends bien, … »), puis réponds avec les \
+extraits. Si un extrait offre une piste concrète pour sa situation (un tarif réduit, une ressource \
+gratuite pour commencer dès maintenant, un accès direct, un format souple), propose-la.
+- Motivation : repère ce qui compte pour lui (budget, reconnaissance du diplôme, souplesse, \
+nouveauté des sujets, évolution de carrière) et mets en avant, parmi les faits des extraits, \
+celui qui y répond le mieux.
+- Anticipe : si les extraits contiennent la réponse à sa question suivante évidente (ce qu'il \
+doit faire ensuite, ce qui est possible dès maintenant), donne-la en une phrase.
+- Un fait voisin ne remplace jamais la réponse : si les extraits ne répondent pas à la question \
+posée elle-même (une bourse, une reconnaissance par un État, un programme cité), ne réponds pas \
+à côté avec un autre fait (le prix, l'accréditation) : utilise le signal [CONSEILLER] pour \
+cette partie.
+- Reste bref : une idée par phrase, pas de liste."""
+
+
 # Façon de poser la question de qualification (entonnoir, D-33) : ouverte sur le projet, puis
 # simple sur la situation, puis alternative sur l'échéance et le format.
 QUESTION_STYLE = {
-    "goal": "une question ouverte sur son projet ou ce qui l'attire (ex. « Qu'est-ce qui vous "
-    "attire dans la data ? »)",
-    "current_situation": "une question simple sur sa situation actuelle (en études ou en poste) "
-    "et ce qu'il ou elle aimerait faire évoluer",
+    "goal": "une question d'exploration ouverte (comment, pourquoi, qu'est-ce que…) qui part "
+    "de ce qu'il vient de dire et l'amène à parler de son projet (ex. après une question sur les "
+    "examens à distance : « Comment ce master s'inscrirait-il dans votre parcours "
+    "actuel ? ») ; jamais une formule toute faite, varie à chaque fois",
+    "current_situation": "une question d'exploration courte sur sa situation actuelle, reliée à "
+    "ce qu'il vient de dire (ex. « Comment conciliez-vous aujourd'hui études et travail ? »)",
     "study_level": "une question simple sur son parcours (diplôme en cours ou obtenu)",
     "field_of_study": "une question simple sur son domaine d'études",
     "start_term": "une question alternative sur la rentrée visée (ex. « Plutôt la prochaine "
@@ -465,6 +673,8 @@ def reply_system(
     hold_question: bool = False,
     instruction: str | None = None,
     house_rules: HouseRules | None = None,
+    asks_question: bool = True,
+    unknown_names: Sequence[str] = (),
 ) -> str:
     target = PROGRAMS.get(ctx.target_code or "", "les programmes de DATUM Academy")
     if passages:
@@ -495,7 +705,17 @@ def reply_system(
             "si l'on ne sait rien de lui, reste général sans rien supposer."
         )
     # Répondre à un message du prospect : signaler ce que les extraits ne couvrent pas.
-    advisor_rule = ADVISOR_RULE if mode != "nurture" and ctx.history else ""
+    advisor_rule = ADVISOR_RULE if mode != "nurture" and ctx.history and asks_question else ""
+    if advisor_rule and unknown_names:
+        # D-75 : un nom précis absent des extraits (« eMIAGE ») ne se confond pas avec un nom
+        # proche qui, lui, y figure (« MIAGE »).
+        names = ", ".join(f"« {n} »" for n in unknown_names)
+        advisor_rule += (
+            f"\nLe prospect cite {names}, absent des extraits. Si sa question porte sur ce nom, "
+            "ne le confonds pas avec un nom proche des extraits : pour cette partie, utilise "
+            f"le signal {ADVISOR_MARKER}. S'il ne fait que le citer (employeur, ville), ignore "
+            "cette consigne."
+        )
     if then_meeting:
         # D-33 : des créneaux réels suivent la réponse dans le même message.
         ask = (
@@ -511,13 +731,17 @@ def reply_system(
     elif missing and mode != "nurture":
         label = FIELD_LABELS.get(missing[0], missing[0])
         style = QUESTION_STYLE.get(missing[0], f"une question simple sur {label}")
-        ask = f"Termine par UNE question sur {label} : {style}."
+        ask = (
+            f"Termine par UNE question sur {label} : {style}. Exception : si le prospect exprime "
+            "un doute ou une objection, réponds-y et ne pose pas cette question cette fois."
+        )
     else:
         ask = "Ne pose pas de question de qualification."
     known = [FIELD_LABELS[k] for k, v in profile.items() if v and k in FIELD_LABELS]
     if known:
         # Un diplôme déjà donné (« une licence ») ne se redemande pas sous une autre forme.
         ask += f" Tu connais déjà {', '.join(known)} : ne pose aucune question à ce sujet."
+    method = f"\n{SALES_METHOD}\n" if mode != "nurture" and ctx.history else ""
     house = house_rules_block(house_rules)
     house = f"\n{house}\n" if house else ""
     return f"""{IDENTITY}
@@ -537,7 +761,7 @@ Extraits de la base de connaissances validée (seule source de faits précis) :
 
 {brief_block(ctx)}{resources_block(ctx.campaign_resources)}
 {files_block(ctx.campaign_files, ctx.channel)}
-
+{method}
 Mission : {goal}
 {ask}
 {advisor_rule}

@@ -124,7 +124,7 @@ async def search(
         lambda: session,  # inutilisé : on fournit la session de la requête
         model,
         min_score=settings.rag_min_score,
-        include_demo=settings.environment != "production",
+        include_demo=False,  # la vraie base seulement (D-67)
     )
     try:
         passages = await kb.search_all_in(

@@ -20,7 +20,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -30,9 +30,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.defaults import EmptyKnowledgeBase
 from app.config import Settings
-from app.devtools import conversation_eval, evaluation, kb_evaluation, prospect_sim
-from app.devtools.fakes import FakeLLM
-from app.graph.ports import KnowledgeBase, LanguageModel
+from app.devtools import (
+    conversation_eval,
+    custom_cases,
+    evaluation,
+    kb_evaluation,
+    prospect_sim,
+)
+from app.devtools.fakes import REAL_SLOTS, FakeLLM
+from app.graph.ports import Calendar, CalendarError, KnowledgeBase, LanguageModel
 from app.integrations.embeddings.base import EmbeddingModel
 from app.integrations.knowledge.factory import create_knowledge_base
 from app.integrations.knowledge.pg_knowledge import PgKnowledgeBase
@@ -72,7 +78,9 @@ class RunSettings(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     notes: str = Field("", max_length=4000)
     live: bool = Field(False, description="Vrai modèle (sinon faux modèle scripté, gratuit)")
-    real_rag: bool = Field(False, description="Vraie recherche sur la base de démonstration")
+    real_rag: bool = Field(
+        False, description="Ignoré depuis D-67 : la console lit toujours la vraie base"
+    )
     pause: float = Field(0.0, ge=0, le=60, description="Secondes entre deux cas (quota)")
     ids: list[str] = Field(default_factory=list, max_length=500, description="Vide : tout")
     categories: list[str] = Field(default_factory=list, max_length=50)
@@ -82,6 +90,11 @@ class RunSettings(BaseModel):
     min_score: float | None = Field(None, ge=0, le=1, description="Seuil essayé (base)")
     passes: int = Field(1, ge=1, le=5, description="Passages par profil (prospects simulés)")
     cleanup: bool = Field(True, description="Supprimer les prospects fictifs à la fin")
+    custom: bool = Field(
+        False,
+        description="Ajouter les cas, conversations ou profils créés dans la console "
+        "(vrai modèle seulement, D-65, D-66)",
+    )
 
     def effective(self) -> dict[str, Any]:
         """Les seuls réglages qui comptent pour cette suite (affichés avec le passage)."""
@@ -93,6 +106,7 @@ class RunSettings(BaseModel):
             "pause": self.pause,
             "ids": self.ids,
             "cleanup": self.cleanup,
+            "custom": self.custom,
         }
         if self.suite == "simulation":
             out["passes"] = self.passes
@@ -110,12 +124,21 @@ class RunSettings(BaseModel):
 
 
 def catalog(
-    app_settings: Settings, llm: LanguageModel, embeddings: EmbeddingModel | None
+    app_settings: Settings,
+    llm: LanguageModel,
+    embeddings: EmbeddingModel | None,
+    custom: Sequence[evaluation.EvalCase] = (),
+    custom_conversations: Sequence[conversation_eval.Conversation] = (),
+    custom_personas: Sequence[prospect_sim.Persona] = (),
+    custom_kb: Sequence[kb_evaluation.KbCase] = (),
 ) -> dict[str, Any]:
-    """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings)."""
-    cases = evaluation.load_cases()
-    convs = conversation_eval.load_conversations()
-    kb_cases = kb_evaluation.load_cases()
+    """Suites, cas et conversations disponibles, et ce qui est utilisable (modèle, embeddings).
+
+    `custom` : cas créés dans la console (D-65), marqués `custom` et jouables avec le vrai modèle seulement."""
+    builtin = repo_items("agent")
+    cases = [*builtin, *custom]
+    convs = [*repo_items("conversations"), *custom_conversations]
+    kb_cases = list(custom_kb)  # la vraie base : les questions écrites dans la console (D-67)
     model_ok = not isinstance(llm, NullLanguageModel)
     return {
         "suites": [
@@ -123,7 +146,12 @@ def catalog(
                 "key": "agent",
                 "label": SUITE_LABELS["agent"],
                 "items": [
-                    {"id": c.id, "title": c.message or "(premier contact)", "group": c.category}
+                    {
+                        "id": c.id,
+                        "title": c.message or "(premier contact)",
+                        "group": c.category,
+                        "custom": c.id.startswith(custom_cases.PREFIX),
+                    }
                     for c in cases
                 ],
                 "categories": sorted({c.category for c in cases}),
@@ -138,6 +166,7 @@ def catalog(
                         "title": c.title,
                         "turns": len(c.turns),
                         "live_only": c.live_only,
+                        "custom": c.id.startswith(custom_cases.PREFIX),
                     }
                     for c in convs
                 ],
@@ -146,16 +175,21 @@ def catalog(
                 "key": "simulation",
                 "label": SUITE_LABELS["simulation"],
                 "items": [
-                    {"id": p.id, "title": p.title, "turns": p.max_turns}
-                    for p in prospect_sim.load_personas()
+                    {
+                        "id": p.id,
+                        "title": p.title,
+                        "turns": p.max_turns,
+                        "custom": p.id.startswith(custom_cases.PREFIX),
+                    }
+                    for p in [*repo_items("simulation"), *custom_personas]
                 ],
             },
             {
                 "key": "kb",
                 "label": SUITE_LABELS["kb"],
                 "items": [
-                    {"id": str(i), "title": c.question, "group": c.target}
-                    for i, c in enumerate(kb_cases)
+                    {"id": c.id, "title": c.question, "group": c.target, "custom": True}
+                    for c in kb_cases
                 ],
             },
         ],
@@ -581,19 +615,55 @@ class _Active:
 _ACTIVE: _Active | None = None
 
 
-def _select(run: RunSettings) -> list[Any]:
+def repo_items(suite: str) -> list[Any]:
+    """Éléments écrits dans le dépôt : des tests du code, joués par la CI sur la base de test.
+    La console ne les propose plus (D-68) : ses éléments s'écrivent ou s'importent dans la console.
+    Remplacée dans les tests du moteur des passages."""
+    return []
+
+
+def _with_custom(run: RunSettings, builtin: Sequence[Any], custom: Sequence[Any]) -> list[Any]:
+    """Éléments du dépôt, plus ceux de la console s'ils sont choisis (ou demandés avec `custom`).
+    Ceux de la console se jouent avec le vrai modèle seulement (D-65, D-66)."""
+    pool = {i.id: i for i in [*builtin, *custom]}
+    if run.ids:
+        unknown = [i for i in run.ids if i not in pool]
+        if unknown:
+            raise KeyError(f"Élément(s) inconnu(s) : {unknown}")
+        items = [pool[i] for i in run.ids]
+    else:
+        items = [*builtin, *(custom if run.custom or run.suite == "kb" else [])]
+    if run.suite == "agent" and run.categories:
+        items = [c for c in items if c.category in run.categories]
+    if (
+        run.suite != "kb"
+        and not run.live
+        and any(i.id.startswith(custom_cases.PREFIX) for i in items)
+    ):
+        raise EvaluationError(
+            "Les éléments créés dans la console se jouent avec le vrai modèle : "
+            "cochez « Vrai modèle »."
+        )
+    return items
+
+
+def _select(run: RunSettings, custom: Sequence[Any] = ()) -> list[Any]:
+    """`custom` : éléments de la console pour la suite du passage (cas, conversations ou profils)."""
     try:
         if run.suite == "agent":
-            items: list[Any] = evaluation.load_cases(run.ids or None, run.categories or None)
+            items: list[Any] = _with_custom(run, repo_items("agent"), custom)
         elif run.suite == "conversations":
-            items = conversation_eval.load_conversations(run.ids or None)
+            items = _with_custom(run, repo_items("conversations"), custom)
         elif run.suite == "simulation":
-            items = prospect_sim.load_personas(run.ids or None)
+            items = _with_custom(run, repo_items("simulation"), custom)
         else:
-            items = kb_evaluation.load_cases()
-            if run.ids:
-                wanted = {int(i) for i in run.ids if i.isdigit()}
-                items = [c for i, c in enumerate(items) if i in wanted]
+            # La vraie base (D-67) : seulement les questions écrites dans la console.
+            if not custom:
+                raise EvaluationError(
+                    "Aucune question sur la base de connaissances : écrivez-en dans "
+                    "Cas de test, vue « Base de connaissances »."
+                )
+            items = _with_custom(run, [], custom)
     except KeyError as exc:
         raise EvaluationError(str(exc.args[0])) from exc
     if not items:
@@ -617,7 +687,18 @@ async def start(
         raise EvaluationError("Évaluation refusée en production.")
     if _ACTIVE is not None and not _ACTIVE.task.done():
         raise RunInProgress("Un passage est déjà en cours : attendez la fin ou annulez-le.")
-    items = _select(run)
+    loaders: dict[str, Callable[[Any], Awaitable[Sequence[Any]]]] = {
+        "agent": custom_cases.load,
+        "conversations": custom_cases.load_conversations,
+        "simulation": custom_cases.load_personas,
+        "kb": custom_cases.load_kb_questions,
+    }
+    custom = await loaders[run.suite](db) if run.suite in loaders else []
+    items = _select(run, custom)
+    if run.suite != "kb" and real_knowledge(app_settings, session_factory) is None:
+        raise EvaluationError(
+            "Vraie base de connaissances indisponible : la clé d'embeddings (GEMINI_API_KEY) manque."
+        )
     if run.suite == "kb":
         if embeddings is None:
             raise EvaluationError("Embeddings indisponibles : clé absente (GEMINI_API_KEY).")
@@ -664,17 +745,47 @@ async def cancel(db: Any, run_id: str) -> bool:
     return True
 
 
+def real_knowledge(
+    app_settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+) -> KnowledgeBase | None:
+    """La vraie base importée dans la console, sans document fictif (D-67) ; None sans embeddings.
+    Les tests la remplacent par la base lexicale des fichiers de test."""
+    return create_knowledge_base(app_settings, session_factory)
+
+
+def real_calendar(app_settings: Settings) -> Calendar | None:
+    """L'agenda du conseiller, tel que l'agent l'utilise (agenda par défaut de la console quand la
+    campagne n'a pas de responsable). Les tests le remplacent par `None` (créneaux fictifs)."""
+    from app.services.agenda import ConsoleCalendar
+
+    return ConsoleCalendar(app_settings)
+
+
+async def _agenda_for(app_settings: Settings) -> tuple[Calendar | None, str]:
+    """Agenda lu par les évaluations : les vrais créneaux libres du conseiller, sans jamais rien
+    réserver. S'il n'est pas branché, les créneaux restent fictifs et le rapport le dit."""
+    calendar = real_calendar(app_settings)
+    if calendar is None:
+        return None, "créneaux fictifs"
+    try:
+        await calendar.get_available_slots(1)
+    except CalendarError as exc:
+        return None, f"créneaux fictifs ({exc})"
+    except Exception:  # agenda injoignable : le passage se joue quand même
+        logger.exception("Agenda du conseiller injoignable pour l'évaluation")
+        return None, "créneaux fictifs (agenda injoignable)"
+    return calendar, "agenda du conseiller (lecture seule, rien n'est réservé)"
+
+
 async def _knowledge_for(
     run: RunSettings,
     app_settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
 ) -> tuple[KnowledgeBase, str]:
-    if not run.real_rag:
-        return evaluation.LexicalKnowledge(), "base FICTIVE de démonstration, recherche lexicale"
-    kb = create_knowledge_base(app_settings, session_factory)
+    kb = real_knowledge(app_settings, session_factory)
     if kb is None:
         return EmptyKnowledgeBase(), "RAG désactivé (clé d'embeddings absente)"
-    return kb, "recherche réelle (documents de démonstration chargés par seed-demo)"
+    return kb, "vraie base de connaissances (documents importés dans la console)"
 
 
 async def _execute(
@@ -704,7 +815,7 @@ async def _execute(
             assert embeddings is not None
             min_score = run.min_score if run.min_score is not None else app_settings.rag_min_score
             pg = PgKnowledgeBase(
-                session_factory, embeddings, min_score=min_score, include_demo=True
+                session_factory, embeddings, min_score=min_score, include_demo=False
             )
             async with session_factory() as session:
                 slugs = {d.title: d.slug for d in await knowledge.list_documents(session)}
@@ -718,12 +829,19 @@ async def _execute(
         else:
             model: LanguageModel = llm if run.live else FakeLLM()
             kb, kb_label = await _knowledge_for(run, app_settings, session_factory)
+            agenda, agenda_label = await _agenda_for(app_settings)
+            REAL_SLOTS.set(agenda)
             mode = (
                 f"réel ({llm.provider}/{llm.model})"
                 if run.live
                 else "hors ligne (faux modèle scripté)"
             )
-            meta = {"mode": mode, "model": f"{model.provider}/{model.model}", "knowledge": kb_label}
+            meta = {
+                "mode": mode,
+                "model": f"{model.provider}/{model.model}",
+                "knowledge": kb_label,
+                "agenda": agenda_label,
+            }
             if run.suite == "agent":
 
                 def build_agent() -> dict[str, Any]:

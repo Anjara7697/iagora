@@ -4,7 +4,13 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.core.http_guard import REQUEST_ID
-from app.services.errors import ConflictError, NotFoundError, ServiceError, ValidationFailure
+from app.services.errors import (
+    ConflictError,
+    ExternalServiceError,
+    NotFoundError,
+    ServiceError,
+    ValidationFailure,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +18,7 @@ _STATUS: dict[type[ServiceError], int] = {
     NotFoundError: status.HTTP_404_NOT_FOUND,
     ConflictError: status.HTTP_409_CONFLICT,
     ValidationFailure: 422,
+    ExternalServiceError: status.HTTP_502_BAD_GATEWAY,
 }
 
 

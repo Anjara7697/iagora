@@ -13,9 +13,16 @@ import pytest
 from app.agents.defaults import RecordingMessenger, UnconfiguredCalendar
 from app.api.dependencies import get_calendar, get_knowledge_base, get_language_model
 from app.config import get_settings
-from app.graph import policy, prompts
+from app.graph import nodes, policy, prompts
 from app.graph.builder import build_workflow
-from app.graph.ports import CalendarError, Deps, LLMConfigError, LLMUnavailableError, Passage
+from app.graph.ports import (
+    CalendarError,
+    Deps,
+    HistoryMessage,
+    LLMConfigError,
+    LLMUnavailableError,
+    Passage,
+)
 from app.graph.state import Qualification
 from app.main import app
 from app.models import Appointment, ConsentEvent, FollowUp, Interaction, Prospect
@@ -269,6 +276,166 @@ async def test_without_a_calendar_the_answer_is_still_sent_without_handoff(clien
     assert conv["messages"][-1]["content"] == env.llm.reply
 
 
+async def _engaged_prospect_with_an_unanswered_question(client, env):
+    """Prospect qui a déjà parlé de lui, puis pose une question absente de la base (D-73)."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Licence 3"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Proposez-vous des bourses d'études ?")
+    near = "Les bourses d'études et le coût du programme eBIHAR : 7000 euros par an."
+    env.kb.passages = [Passage(source="faq-ebihar", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses d'études."
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    return cid
+
+
+async def test_an_engaged_prospect_gets_real_slots_instead_of_a_bare_handoff(client, env):
+    """D-73 : la question attend le conseiller, qui répondra lors d'un vrai rendez-vous."""
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting" and out["handoff_reason"] is None
+    conv = await conversation(client, cid)
+    assert conv["status"] == "open"
+    last = conv["messages"][-1]
+    assert last["content"].startswith("Pour votre question sur les bourses d'études, le mieux")
+    assert "Voici des créneaux disponibles" in last["content"] and "\n1. " in last["content"]
+    assert last["metadata"]["pending_question"] == "Proposez-vous des bourses d'études ?"
+
+
+async def test_without_slots_the_unanswered_question_is_handed_off(client, env):
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    env.calendar = UnconfiguredCalendar()
+    app.dependency_overrides[get_calendar] = lambda: env.calendar
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    conv = await conversation(client, cid)
+    assert conv["status"] == "handed_off"
+    assert conv["messages"][-1]["content"].startswith("Pour votre question sur les bourses")
+
+
+async def test_a_hesitating_prospect_gets_an_answer_then_real_slots(client, env):
+    """D-73 : « je vais réfléchir » -> l'agent répond, puis propose de vrais créneaux."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Merci pour ces précisions, je vais réfléchir.")
+    env.llm.qualification = Qualification(intent="interested")
+    env.llm.reply = "Le master se suit entièrement en ligne. Prenez le temps qu'il vous faut."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+    last = (await conversation(client, cid))["messages"][-1]["content"]
+    assert last.startswith("Le master se suit") and "Pour avancer, voici des créneaux" in last
+    assert "Prenez le temps" not in last  # D-76 : pas de clôture juste avant des créneaux
+
+
+async def test_an_internal_mention_on_the_answer_first_path_never_leaves(client, env):
+    """D-74 : sur le chemin « réponse puis créneaux », une réponse qui cite ses sources internes
+    (phrase réelle d'une évaluation) passe par le même contrôle : elle ne part jamais."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "J'hésite encore : le master est-il ouvert en alternance ?")
+    env.kb.passages = [Passage(source="Master eBIHAR 2026 / Format", text="Cours en ligne.")]
+    env.llm.qualification = Qualification(intent="question")
+    leak = (
+        "Le Master eBIHAR est proposé en ligne, mais les informations disponibles ne précisent "
+        "pas s'il est ouvert en alternance."
+    )
+    env.llm.reply = lambda system, messages: leak if "Extraits de la base" in system else "R."
+    out = (await run(client, cid)).json()
+    assert out["action"] in {"propose_meeting", "human_handoff"}
+    texts = [m["content"] for m in (await conversation(client, cid))["messages"]]
+    assert not any("informations disponibles" in t for t in texts)
+
+
+async def test_only_the_model_preface_is_measured_as_model_text(client, env):
+    """D-74 : dans le message « réponse puis créneaux », `answer_chars` ne couvre que la réponse
+    rédigée par le modèle ; l'amorce et les créneaux sont écrits par le code."""
+    cid = await _engaged_prospect_with_an_unanswered_question(client, env)
+    preface = "Les études eBIHAR coûtent 7000 euros par an, hors aides."
+    env.llm.reply = lambda system, messages: (
+        f"{preface}\n\n[CONSEILLER] : un conseiller reprendra la conversation pour répondre à "
+        "votre question sur les bourses d'études."
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+    last = (await conversation(client, cid))["messages"][-1]
+    assert last["metadata"]["answer_chars"] == len(preface)
+    assert last["content"].startswith(preface)
+
+
+async def test_an_objection_after_one_answer_gets_slots(client, env):
+    """D-75 : « octobre 2027, c'est trop loin » après la première réponse de l'agent : réponse
+    à l'objection, puis de vrais créneaux, sans attendre un deuxième message de l'agent."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Licence 3"})
+    await say(client, cid, "La rentrée a lieu en octobre.", role="agent")
+    await say(client, cid, "Octobre 2027 ? C'est beaucoup trop loin, je ne peux pas attendre.")
+    env.llm.qualification = Qualification(intent="question", sentiment="negative")
+    env.llm.reply = "Je comprends que ce délai vous paraisse long."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting"
+
+
+async def test_a_meeting_request_is_answered_before_the_slots(client, env):
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Est-il possible de prendre rendez-vous pour discuter ?")
+    env.llm.qualification = Qualification(intent="meeting_request")
+    out = (await run(client, cid)).json()
+    assert out["reply"].startswith("Avec plaisir, faisons le point sur votre situation.")
+    assert "Voici des créneaux disponibles" in out["reply"]
+
+
+async def test_a_prospect_refusing_a_call_is_promised_a_written_answer(client, env):
+    pid, mid, cid = await lead(client, "Bonjour")
+    await say(client, cid, "Voici des créneaux…", role="agent")
+    await say(client, cid, "Pas d'appel : envoyez-moi plutôt une réponse par mail.")
+    env.llm.qualification = Qualification(intent="needs_advisor")
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "demande_conseiller"
+    assert "vous répondra par écrit" in out["reply"]
+
+
+async def test_a_name_absent_from_the_passages_is_flagged_to_the_model(client, env):
+    pid, mid, cid = await lead(client, "Bonjour")
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, "Est-ce qu'il existe un parcours avec eMIAGE ?")
+    near = "Le parcours d'accès direct en Master 2 est ouvert aux titulaires d'un M1 MIAGE."
+    env.kb.passages = [Passage(source="x / Accès direct en Master 2", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    seen: list[str] = []
+
+    def reply(system, messages):
+        seen.append(system)
+        return "Résumé."
+
+    env.llm.reply = reply
+    await run(client, cid)
+    assert any("« eMIAGE », absent des extraits" in s for s in seen)
+
+
+async def test_an_engaged_prospect_needing_an_advisor_gets_slots(client, env):
+    """D-76 : un prospect engagé qui demande des preuves (cas qui exige un conseiller) reçoit
+    une réponse puis de vrais créneaux ; s'il refuse l'appel, il est transféré (D-75)."""
+    pid, mid, cid = await lead(client, "Bonjour", profile={"study_level": "Master 1"})
+    await say(client, cid, "Le master est doublement certifié.", role="agent")
+    await say(client, cid, "Avez-vous des preuves de l'employabilité de vos anciens élèves ?")
+    env.llm.qualification = Qualification(intent="question", needs_human=True)
+    env.llm.reply = "Le master délivre des crédits ECTS de l'ESTIA."
+    out = (await run(client, cid)).json()
+    assert out["action"] == "propose_meeting" and out["handoff_reason"] is None
+
+
+def test_hesitation_is_recognized():
+    assert policy.hesitates("Merci, je vais y réfléchir.")
+    assert policy.hesitates("J'hésite encore entre deux écoles")
+    assert not policy.hesitates("Je ne suis pas intéressé.")
+
+
 async def test_asking_whether_it_is_a_robot_is_answered_not_handed_off(client, env):
     pid, mid, cid = await lead(client, "Je parle à un robot ou à une vraie personne ?")
     env.llm.qualification = Qualification(intent="needs_advisor")
@@ -356,6 +523,143 @@ async def test_a_question_the_documents_do_not_answer_is_really_handed_off(clien
     assert conv["status"] == "handed_off" and conv["handoff"]["pending_question"] == question
     assert not any("CONSEILLER" in m["content"] for m in conv["messages"])
     assert conv["messages"][-1]["metadata"]["mode"] == "handoff"
+
+
+async def test_the_handoff_names_the_topic_and_the_advisor_gets_a_real_summary(client, env):
+    """Retour de la campagne 2026 : le message de transfert nomme le sujet de la question ; un
+    « résumé » qui répond au lieu de résumer (« Veuillez me transmettre… ») est remplacé par le
+    résumé déterministe."""
+    question = "Proposez-vous des bourses d'études ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    near = "Les bourses d'études et le coût du programme eBIHAR : 7000 euros par an."
+    env.kb.passages = [Passage(source="faq-ebihar", text=near)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses d'études. Qu'est-ce qui vous attire ?"
+        if "Extraits de la base" in system
+        else "Veuillez me transmettre le contenu de la conversation."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    conv = await conversation(client, cid)
+    sent = conv["messages"][-1]["content"]
+    assert sent.startswith("Pour votre question sur les bourses d'études, je transmets")
+    summary = conv["handoff"]["summary"]
+    assert "Veuillez" not in summary and question in summary
+    summarized = [m for s, m in env.llm.generate_calls if s == nodes.SUMMARY_SYSTEM]
+    assert summarized and summarized[0][0].role == "user"
+    assert "Prospect : " + question in summarized[0][0].content
+
+
+def test_the_handoff_topic_is_short_and_carries_no_figure_or_link():
+    marker = "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question"
+    assert prompts.advisor_topic(f"{marker} sur le CPF.") == "sur le CPF"
+    assert prompts.advisor_topic(f"{marker} sur les 3 bourses.") is None
+    assert prompts.advisor_topic(f"{marker} sur www.exemple.com.") is None
+    assert prompts.advisor_topic("Votre question sur le CPF.") is None  # sans signal
+    assert nodes.handoff_message(None) == nodes.HANDOFF_MESSAGE
+
+
+async def test_the_answered_part_goes_before_the_handoff(client, env):
+    """D-71 : le modèle répond aux examens et transfère le reste : la réponse sourcée part devant
+    le message de transfert ; la question de relance et le hors-sujet ne partent pas."""
+    question = "Je vis au Maroc : comment se passent les examens, et avez-vous des bourses ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    source = "Les examens se passent en ligne sur Moodle, surveillés par ProctorExam."
+    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre question "
+        "sur les bourses.\n\nLes examens se passent en ligne sur Moodle, surveillés par "
+        "ProctorExam. Le programme vise le métier de data scientist.\n\nPlutôt quelle rentrée ?"
+        if "Extraits de la base" in system
+        else "Résumé."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] == "question_hors_base"
+    sent = (await conversation(client, cid))["messages"][-1]["content"]
+    assert sent.startswith("Les examens se passent en ligne sur Moodle, surveillés par")
+    assert "Pour votre question sur les bourses, je transmets" in sent
+    assert "data scientist" not in sent and "?" not in sent
+
+
+async def test_the_reply_drops_a_copied_ai_notice_and_a_second_greeting(client, env):
+    """D-71 : la mention IA est ajoutée par l'application ; en pleine conversation, pas de
+    « Bonjour Camille » en tête."""
+    question = "Les cours sont-ils en ligne ?"
+    pid, mid, cid = await lead(client, question)
+    await say(client, cid, "Bonjour, que puis-je pour vous ?", role="agent")
+    await say(client, cid, question)
+    source = "Les cours du Master eBIHAR sont entièrement en ligne."
+    env.kb.passages = [Passage(source="faq-ebihar", text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        "Bonjour Camille,\n\nLes cours du Master eBIHAR sont entièrement en ligne.\n\n"
+        "*Je suis une intelligence artificielle. Un conseiller relit nos échanges.*"
+    )
+    await run(client, cid)
+    sent = (await conversation(client, cid))["messages"][-1]["content"]
+    assert sent.startswith("Les cours du Master eBIHAR sont entièrement en ligne.")
+    assert "Je suis une intelligence artificielle" not in sent
+    assert "Bonjour" not in sent
+
+
+def test_a_reply_citing_its_sources_is_a_handoff_in_words():
+    assert policy.defers_to_advisor_in_words(
+        "Les extraits à notre disposition ne mentionnent pas Erasmus Mundus."
+    )
+    assert policy.defers_to_advisor_in_words(
+        "Les informations transmises dans les documents officiels ne précisent pas ce point."
+    )
+    assert not policy.defers_to_advisor_in_words("Les documents à fournir sont listés en ligne.")
+    frank = "Oui, je suis une intelligence artificielle ; un conseiller relit nos échanges."
+    assert policy.strip_ai_notice(frank) == frank
+    assert policy.strip_greeting("Bonjour") == "Bonjour"
+
+
+async def test_an_overcautious_signal_is_retried_when_the_passages_cover_the_topic(client, env):
+    """D-72/D-74 : le signal arrive alors qu'une section des extraits porte sur les
+    certifications (titre de section) : un second essai, qui répond avec eux."""
+    question = "Quelles certifications je peux obtenir avec ce master ?"
+    pid, mid, cid = await lead(client, question)
+    source = "Double certification : certification académique ESTIA et certifications Oracle."
+    heading = "Master eBIHAR 2026 — certifications et diplôme / Double certification"
+    env.kb.passages = [Passage(source=heading, text=source)]
+    env.llm.qualification = Qualification(intent="question")
+    env.llm.reply = lambda system, messages: (
+        source
+        if prompts.COVERED_RETRY_NOTE in system
+        else "[CONSEILLER] : un conseiller reprendra la conversation pour répondre à votre "
+        "question sur les certifications."
+    )
+    out = (await run(client, cid)).json()
+    assert out["handoff_reason"] is None
+    assert (await conversation(client, cid))["messages"][-1]["content"].startswith("Double")
+
+
+def test_the_preface_never_carries_internal_sources_and_repeats_are_dropped():
+    reply = (
+        "Bonjour Camille,\n\nLes extraits à notre disposition ne mentionnent pas le programme "
+        "Erasmus Mundus.\n\n[CONSEILLER] : un conseiller reprendra la conversation pour "
+        "répondre à votre question sur Erasmus."
+    )
+    assert prompts.advisor_preface(reply, "Le master fait partie d'Erasmus Mundus ?") == ""
+    assert not prompts.passages_cover(
+        "Proposez-vous des bourses d'études ?",
+        [Passage(source="s", text="Le coût du master est de 7000 euros par an.")],
+    )
+    history = [
+        HistoryMessage(role="agent", content="Le tarif est réduit. Quel est votre niveau ?"),
+        HistoryMessage(role="prospect", content="Un tarif pour moi ?"),
+    ]
+    again = "Le tarif est réduit à 4500 euros. Quel est votre niveau ?"
+    assert policy.drop_repeated_question(again, history) == "Le tarif est réduit à 4500 euros."
+    assert nodes.handoff_message(None, question=True).startswith("Pour cette question")
 
 
 async def test_the_advisor_signal_after_a_rejected_draft_hands_off_as_out_of_base(client, env):

@@ -158,10 +158,14 @@ un écran connu de la console, jamais une adresse externe).
     Mon compte, état et contrôle de l'agent (arrêt d'urgence ou reprise après confirmation ; un point de
     couleur sur l'avatar rappelle l'état), thème clair / sombre / système (`ToggleButtonGroup`, choix gardé
     dans le navigateur, appliqué avant l'affichage par `lib/theme.ts`), Déconnexion.
-18. **Menu** : intitulés en français identiques aux titres des pages (`shell/navigation.ts`). Chaque écran a son
-    entrée, que le menu surligne quand on y est ; le Simulateur a la sienne, sous « Paramètres », visible seulement
-    s'il est activé et permis au rôle (`canUseSimulator`, NAV-02) ; l'Évaluation la suit, pour les administrateurs
-    seulement, avec le même interrupteur (`canUseEvaluation`, D-35). Sur bureau, menu
+18. **Menu** : intitulés en français identiques aux titres des pages (`shell/navigation.ts`). Six groupes, du
+    quotidien au réglage (D-62) : **Travail** (Aujourd’hui, À traiter, Conversations, Rendez-vous), **Prospection**
+    (Prospects, Campagnes), **Agent** (Agent, Base de connaissances), **Pilotage** (Tableau de bord, Analyses),
+    **Administration** (Équipe, Intégrations, Paramètres ; « Réglages » hors administrateur), puis **Outils de test**,
+    à part pour ne pas les confondre avec le travail réel. Un groupe sans entrée pour ce rôle n'apparaît pas. Chaque
+    écran a son entrée, que le menu surligne quand on y est ; le Simulateur a la sienne, visible seulement s'il est
+    activé et permis au rôle (`canUseSimulator`, NAV-02) ; l'Évaluation la suit, pour les administrateurs seulement,
+    avec le même interrupteur (`canUseEvaluation`, D-35). Sur bureau, menu
     réductible à ses icônes, intitulé en `Tooltip` et nom accessible conservé, choix mémorisé dans le
     navigateur. Sur mobile et tablette, `Drawer` HeroUI (focus gardé, Échap, bouton Fermer).
 19. **Rien de natif** : pas de `window.confirm` ni d'`alert` ; une confirmation passe par `ConfirmDialog`.
@@ -211,7 +215,13 @@ un écran connu de la console, jamais une adresse externe).
     par jour, lue comme un agenda, plutôt qu'un tableau. Toute la ligne ouvre la fiche du prospect (clic ; au
     clavier, le nom du prospect est le lien). Barre : période, conseiller, statut et prospects fictifs à gauche,
     « Réinitialiser » quand un filtre est actif, compteur « N rendez-vous » (ou « N sur M ») à droite ;
-    pagination `TablePagination`.
+    pagination `TablePagination`. Actions du suivi (`appointments/AppointmentActions.tsx`, D-60) à droite de la
+    ligne, sous le lien de visio : **Déplacer** (D-61, `ConfirmDialog` avec les créneaux libres lus à l'ouverture
+    dans un `SelectBox`, une note facultative, et un message clair si l'agenda est injoignable ou sans créneau) et
+    **Annuler** pour un rendez-vous à venir (`ConfirmDialog` avec motif obligatoire, qui dit l'effet), **Réalisé** et **Absent** une fois commencé (« Absent » en `ConfirmDialog`, avec « Écrire au
+    prospect » coché par défaut). Agir dans ces boutons ou leurs fenêtres n'ouvre pas la fiche. Un observateur ne
+    voit aucune action ; le motif et son auteur s'affichent sous le statut. Les mêmes boutons clôturent un
+    rendez-vous terminé dans « À traiter ».
 27. **Aujourd'hui** (page d'orientation) : la date sous la salutation ; la prochaine action dans une carte,
     avec la répartition de la file en une ligne de liens vers la file filtrée (le nombre total n'est que dans la
     barre du haut) ; puis, en sections sans carte (`Section`), « Prochains rendez-vous » (les siens pour un
@@ -243,7 +253,8 @@ un écran connu de la console, jamais une adresse externe).
 **Administration** (`app/settings`)
 
 31. **Paramètres** (écarts aux règles 3 et 21, décidés pour cet écran) : les catégories sont un menu vertical avec
-    une aide sous chaque intitulé (une liste sur mobile), la catégorie ouverte dans l'adresse (`?section=`) ; une
+    une aide sous chaque intitulé (une liste sur mobile) ; « Réponses et relances », « Alertes » et « Seuils et
+    garde-fous » sont trois catégories distinctes (D-64), la catégorie ouverte dans l'adresse (`?section=`) ; une
     seule barre « Enregistrer les paramètres », commune aux catégories, posée dans le flux sous la catégorie
     ouverte : elle ne recouvre ni un champ, ni une note, ni la notification (UX-15, A11Y-04). Les nombres se
     saisissent dans `NumberInput` (bornes du serveur) : une valeur vide ou hors bornes est signalée sous son
@@ -276,7 +287,14 @@ un écran connu de la console, jamais une adresse externe).
     protégé (`useDiscardGuard`). Pendant que l'agent rédige, une bulle « L’agent écrit » avec les trois points et
     l'étape en cours apparaît dans le fil, côté agent (`agent/AgentTyping.tsx`, D-57), dans les deux vues.
     **Évaluation** (`app/evaluation`, `components/evaluation/`), l'autre outil de test : onglets dans l'adresse,
-    historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), évolution d'un indicateur en
+    historique en `DataTable` avec `ListToolbar` (lignes à deux niveaux en mobile), onglet « Cas de test » (D-65,
+    D-66, `evaluation/CaseLibrary.tsx` et `ConsoleItems.tsx`, avec un `Segmented` Cas un par un, Conversations,
+    Prospects simulés dans l'adresse ; un seul ordre des suites dans toute la page, des filtres au lancement :
+    Cas un par un, Conversations, Prospects simulés, Base de connaissances ; chaque vue a la même forme :
+    explication, éléments de la console avec « Nouveau… », puis ceux fournis avec l'application en lecture
+    seule dans un `Collapse`) : cas de la console en liste avec leurs attentes en puces, création et modification
+    en panneau latéral (`CaseEditor.tsx`, garde de saisie), suppression par `ConfirmDialog`, cas du dépôt en lecture
+    seule dans un `Collapse` ; évolution d'un indicateur en
     `DataTable` dont la ligne ouvre le passage, avancement d'un passage en `ProgressBar` HeroUI ; import et
     modification en panneau latéral, annulation et suppression par `ConfirmDialog`. Une seule action principale :
     « Lancer une évaluation » dans l'en-tête, sauf dans l'onglet Lancer où c'est le bouton du formulaire. Les
@@ -294,11 +312,18 @@ un écran connu de la console, jamais une adresse externe).
     relit l'état toutes les 3 s : « L’agent rédige les premiers contacts · 12 / 40 préparés » avec une `ProgressBar`,
     puis « 40 premiers contacts prêts dans « À traiter » » et « Les relire » (D-57).
 
-**Réglages de campagne** (`components/campaign/CampaignSettings.tsx` et les blocs qu'il affiche)
+**Onglets Agent et Réglages de campagne** (`components/campaign/CampaignAgentSetup.tsx`, `CampaignSettings.tsx`,
+`CampaignReadiness.tsx`)
 
-36. **Un enregistrement par bloc** : responsable, programmes, « Pour l’agent » et « Documents à joindre »
-    s'enregistrent chacun de leur côté, avec un bouton secondaire, pour qu’il reste au plus une action principale à l’écran (celle de
-    l’en-tête de la fiche). Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
+36. **Un enregistrement par bloc** : la fiche d'une campagne a cinq onglets, Vue d’ensemble, Prospects, Sources,
+    **Agent** et **Réglages** (D-63). « Agent » réunit ce que l'agent utilise pour répondre : fiche de la campagne,
+    autonomie, objet et liens validés (« Pour l’agent »), documents à joindre. « Réglages » garde le responsable et les
+    programmes. Chaque bloc s'enregistre de son côté, avec un bouton secondaire et un Toast qui nomme ce qui a été
+    enregistré, pour qu’il reste au plus une action principale à l’écran (celle de l’en-tête de la fiche). En tête de
+    la vue d’ensemble, la carte **« Prête pour l’agent »** liste programmes, responsable, sources, fiche et liens
+    (« N sur 5 », ou « Complète »), plus les documents, facultatifs, sur deux colonnes en grand écran ; chaque point
+    manquant a « Compléter », qui ouvre l'onglet où le renseigner. Complète, la carte tient en une ligne pour laisser
+    les chiffres de la campagne visibles. Après la création d'une campagne, on arrive sur cette carte. Les liens et le fichier à corriger le disent sous leur champ (règle 12) ; la liste des
     documents se charge par `useApi` (`Skeleton`, puis « Réessayer » en cas d'échec) ; retirer un document passe
     par un `ConfirmDialog`, puis un Toast (audit strict dans `tests/campaigns.spec.ts`).
 

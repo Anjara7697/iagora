@@ -24,13 +24,13 @@ export default function AppNav({
 }) {
   return (
     <ScrollShadow size={SCROLL_SHADOW_SIZE} hideScrollBar className="-mx-1 min-h-0 flex-1 px-1">
-      <nav aria-label="Navigation principale" className="flex flex-col gap-4">
+      <nav aria-label="Navigation principale" className="flex flex-col gap-3">
         {groups.map((group, index) => (
           <div key={group.name} role="group" aria-label={group.name} className="flex flex-col gap-0.5">
             {collapsed ? (
               index > 0 && <span className="mx-2 mb-1 border-t border-separator" aria-hidden="true" />
             ) : (
-              <p className="px-2 pb-1 type-caption tracking-[0.06em] text-muted uppercase">{group.name}</p>
+              <p className="px-2 pb-0.5 type-caption tracking-[0.06em] text-muted uppercase">{group.name}</p>
             )}
             {group.items.map((item) => {
               if (!item.href) return null;

@@ -66,7 +66,7 @@ Vue technique : [architecture.md](architecture.md).
 | Sujet | Raison ou prochaine action |
 |---|---|
 | Connecteur LinkedIn | Accès API non obtenu ; le socle générique d'ingestion existe |
-| Gestion des rendez-vous | Liste de consultation et rappel de la veille disponibles ; modification, annulation et synchronisation des changements faits dans Google (une annulation dans Google n'apparaît pas dans IAGORA) restent à développer |
+| Gestion des rendez-vous | Consultation, rappel de la veille, annulation, déplacement et clôture (réalisé, absent) depuis la console disponibles (D-60, D-61). Reste à développer : la synchronisation continue des changements faits dans Google (une annulation dans Google n'est reprise qu'avant le rappel, D-59) |
 | Sélection multiple dans les tableaux | Reportée : l'API n'offre aucune action groupée à brancher dessus |
 | Connexion Gmail / Microsoft 365 par OAuth | Mot de passe d'application en attendant |
 
@@ -80,7 +80,7 @@ Les décisions de la feuille de route d'audit ont été prises le 12 novembre 20
 Meta, sous-traitance du modèle) y sont des propositions à faire valider avant un pilote réel. Restent hors
 décision : les documents officiels de la base de connaissances (fournis par DATUM) et la double
 authentification (reportée). Les lots de la feuille de route sont tous livrés, le lot 10 (sessions et accès)
-compris. Les décisions suivantes (D-29 à D-58, jusqu'au coût du modèle du 1er décembre) sont dans le même
+compris. Les décisions suivantes (D-29 à D-77, jusqu'aux réponses à côté de la question après la septième évaluation de la campagne 2026, du 4 décembre) sont dans le même
 fichier.
 
 ## 2bis. Depuis le 12 novembre
@@ -137,13 +137,13 @@ vérification du `deploy/.env` (§2 et suivants).
 
 ### Limites connues à garder en tête
 
-- **Test des relances concurrentes** : `tests/test_auto_agent.py::test_a_follow_up_is_executed_only_once_even_with_concurrent_workers`
-  échoue sur `dev` hors de la CI (constaté dans un conteneur sans PostgreSQL), sans lien avec les changements
-  récents. La CI, qui tourne sur un vrai PostgreSQL, reste verte. À regarder avant de s'appuyer sur un `pytest`
-  local tout vert.
+- **Tests réservés à PostgreSQL** : sans `TEST_DATABASE_URL`, les tests de verrous et de traitements concurrents
+  (dont `test_a_follow_up_is_executed_only_once_even_with_concurrent_workers`) sont ignorés en local ; la CI les
+  lance sur un vrai PostgreSQL.
 - **Sélection multiple** dans les tableaux : reportée, faute d'action groupée dans l'API.
-- **Annulations Google non synchronisées** : un rendez-vous annulé ou déplacé dans Google reste tel quel dans
-  IAGORA, et son rappel de la veille peut donc partir quand même ([calendar.md](calendar.md)).
+- **Annulations Google synchronisées seulement avant le rappel** : un rendez-vous annulé ou déplacé dans Google
+  n'est mis à jour dans IAGORA qu'à la relecture qui précède le rappel de la veille (D-59). Un rendez-vous avancé
+  dans la fenêtre des 24 h depuis une date plus lointaine n'est pas repéré ([calendar.md](calendar.md)).
 - **Anciens doublons non détectés** : les doublons créés avant la migration 0017 ne sont repérés que si un
   nouveau lead relie les deux fiches ([doublons.md](doublons.md)).
 

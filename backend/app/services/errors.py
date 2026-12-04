@@ -17,3 +17,7 @@ class ConflictError(ServiceError):
 
 class ValidationFailure(ServiceError):
     pass
+
+
+class ExternalServiceError(ServiceError):
+    """Un service externe (agenda, visioconférence) a refusé ou n'a pas répondu."""

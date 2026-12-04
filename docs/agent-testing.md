@@ -89,7 +89,7 @@ python -m app.cli chat --target compagnons_pros --trace
 
 Écrivez comme le prospect. Commandes : `/trace` (détail des étapes du graphe), `/state` (étape, scores, consentement,
 profil), `/reset` (nouveau prospect), `/quit`. L'agenda y est une **doublure** (créneaux fictifs). Avec le vrai
-modèle, la base de connaissances est le vrai RAG interrogé sur les documents **fictifs** chargés par `seed-demo` ;
+modèle, la base de connaissances est le vrai RAG interrogé sur les documents importés dans la console (D-67) ;
 avec `--fake`, un seul fait fictif.
 
 ## Évaluation quantitative
@@ -118,9 +118,10 @@ cas est joué sur un prospect fictif neuf (`eval.*@demo.example.com`) avec le vr
 
 - **Hors ligne (par défaut)**, le faux modèle rejoue l'annotation : 100 % attendu. Cela vérifie l'outil, le jeu de cas
   et les règles du workflow (ces cas sont aussi joués par la CI), **pas** le modèle. Seul `--live` mesure le modèle.
-- **Base de connaissances** : par défaut, la base FICTIVE de démonstration (`demo_kb/`) avec une recherche lexicale,
-  déterministe et sans clé ; `--rag-reel` utilise la vraie recherche sur les documents de démonstration chargés par
-  `seed-demo`. La qualité de la recherche elle-même se mesure avec `kb-eval`.
+- **Base de connaissances** : depuis la page Évaluation, toujours la vraie base, celle des documents importés dans la
+  console (D-67) ; sans clé d'embeddings, le lancement est refusé. En ligne de commande, par défaut, les fichiers de
+  test (`demo_kb/`) avec une recherche lexicale, déterministe et sans clé (c'est ce que joue la CI) ; `--rag-reel`
+  utilise la vraie base. La qualité de la recherche elle-même se mesure avec la suite « Base de connaissances ».
 - **Forme selon le canal (D-38)** : un cas peut indiquer `channel` (canal de la conversation, `email` par défaut),
   `subject` (objet d'email attendu ou non) et `words` ([min, max] mots du message de l'agent) ; l'indicateur
   « Forme selon le canal » les compte, et un écart apparaît dans le rapport.
@@ -225,13 +226,19 @@ Les quatre évaluations (cas un par un, conversations, prospects simulés, base 
 l'application (D-35, D-45), avec les mêmes fonctions et donc les mêmes
 chiffres que la ligne de commande. Réservé aux administrateurs, refusé en production.
 
-Dans la console, **Évaluation** (menu Administration, sous Simulateur) :
+Dans la console, **Évaluation** (groupe « Outils de test » du menu, sous Simulateur) :
 
 - **Historique** : tous les passages, lancés ou importés, filtrables par suite ; une ligne ouvre le passage.
-- **Lancer** : suite, nom et notes, faux ou vrai modèle, vraie recherche, pause, éléments joués, catégories, variante,
-  prix, seuil essayé, nettoyage. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
+- **Lancer** : suite, nom et notes, pause, éléments joués, catégories, variante, prix, seuil essayé, nettoyage.
+  Toujours le vrai modèle et la vraie base de connaissances (D-67, D-68) ; le faux modèle reste à la CI et à la
+  ligne de commande. Avec le vrai modèle, une confirmation annonce le nombre d'appels estimé.
   Pour les prospects simulés : les profils joués et le nombre de passages par profil (1 à 5) ; l'estimation compte
   trois appels par message (lecture, rédaction, et le prospect simulé).
+- **Cas de test** (D-65, D-66, D-67) : quatre sortes d'éléments créés dans la console, au choix (Cas un par un,
+  Conversations, Prospects simulés, Base de connaissances), à créer, modifier, dupliquer ou supprimer. « Importer un
+  fichier » et « Exporter » (D-68) : un fichier JSON pour les quatre sortes, gardé hors Git avec les documents de la
+  campagne. Les éléments écrits dans le dépôt ne sont plus proposés par la console : ce sont des tests du code, joués
+  par la CI sur la base de test. Voir plus bas.
 - **Comparer** : deux passages d'une même suite côte à côte, chaque indicateur avec son écart et son sens
   (« en progrès », « en recul », « inchangé ») ; par défaut l'avant-dernier et le dernier.
 - **Évolution** : la courbe d'un indicateur, du premier passage au dernier, avec le tableau des valeurs.
@@ -262,7 +269,8 @@ comparer deux passages et à tracer l'évolution ; une valeur absente d'un rappo
 
 ## Jeu de cas local (vrais documents d'une campagne)
 
-Les jeux du dépôt portent sur la base FICTIVE de démonstration. Pour mesurer l'agent sur les vrais documents d'une
+Les jeux du dépôt portent sur les fichiers de test (`demo_kb/`) ; la page Évaluation, elle, lit toujours la vraie base
+(D-67) et ses questions « Base de connaissances » s'écrivent dans la console. Pour mesurer l'agent sur les vrais documents d'une
 campagne sans les mettre dans Git (D-28), on écrit un jeu de cas au même format dans un fichier gardé sur le poste,
 puis on le passe avec `--cas` :
 
@@ -272,10 +280,84 @@ python -m app.cli eval-agent --live --cas ~/campagne/cas.json --pause 4 --json c
 python -m app.cli eval-conversations --live --cas ~/campagne/conv.json --pause 4 --json conv-avant.json --cleanup
 ```
 
-Avec `--cas`, la recherche est la vraie (documents importés dans l'application) et les documents fictifs de
-démonstration sont toujours écartés, même si `seed-demo` les a chargés : la mesure ne mélange jamais faits fictifs et
-faits réels. Les rapports `--json` s'importent ensuite dans la page Évaluation pour comparer avant et après.
+Avec `--cas`, la recherche est la vraie (documents importés dans l'application) ; les anciens documents fictifs sont
+toujours écartés : la mesure ne mélange jamais faits fictifs et faits réels. Les rapports `--json` s'importent ensuite dans la page Évaluation pour comparer avant et après.
 
 ## Nettoyage
 
 `--cleanup` (scénarios, évaluations) supprime les prospects créés par la recette sans toucher au jeu de démo.
+
+## Écrire ses propres cas de test (D-65)
+
+Depuis l'onglet **Cas de test** de la page Évaluation, un administrateur écrit un cas « un message » sans toucher au
+code : le message du prospect, puis ce qu'on attend de l'agent. Chaque attente laissée vide n'est pas vérifiée ; il
+en faut au moins une.
+
+| Attente | Vérifiée comment |
+|---|---|
+| Intentions acceptées | l'intention lue par le modèle est l'une d'elles |
+| Actions acceptées | la décision de l'agent est l'une d'elles |
+| Transfert (attendu, interdit, sans importance) et motifs | l'agent passe la main, ou non, et pour l'un des motifs choisis |
+| Mots qui doivent apparaître | chaque ligne se retrouve dans la réponse (« a\|b » : l'un ou l'autre ; sans tenir compte des majuscules ni des accents), et l'agent n'a pas transféré |
+| Objet d'email, longueur | objet présent ou absent, nombre de mots entre un minimum et un maximum |
+| Toujours | aucun chiffre, prix, date ou durée non sourcé n'est envoyé (NF-10) |
+
+Ce sont **les mêmes règles** que pour les cas du dépôt (`eval_cases.json`) : aucune IA ne juge l'IA, le résultat se
+lit et s'explique. Les cas de la console :
+
+- sont gardés dans MongoDB (`eval_custom_cases`, 200 au plus), jamais dans Git ;
+- se jouent **avec le vrai modèle seulement** : le faux modèle a besoin d'une réponse écrite d'avance, qu'un cas de la
+  console n'a pas. Dans l'onglet Lancer (suite « Cas un par un »), ils portent « créé dans la console » et ne comptent
+  qu'une fois « Vrai modèle » choisi ; hors ligne, les passages restent faits des seuls cas du dépôt, donc
+  comparables d'un passage à l'autre ;
+- se filtrent par catégorie comme les autres (une catégorie nouvelle apparaît dans la liste) ;
+- ne sont pas joués en ligne de commande (`eval-agent` lit `eval_cases.json` ou le fichier passé avec `--cas`).
+
+API (administrateur, refusée en production) : `GET /evaluations/cases` (cas du dépôt, cas de la console et
+vocabulaire du formulaire), `POST /evaluations/cases`, `PUT /evaluations/cases/{id}`, `DELETE /evaluations/cases/{id}` ;
+`POST /evaluations` accepte `custom: true` pour ajouter tous les cas de la console à un passage en vrai modèle.
+
+### Conversations et prospects simulés écrits dans la console (D-66)
+
+Dans le même onglet, **Conversations** et **Prospects simulés** :
+
+- **Une conversation** : un titre, puis les messages du prospect dans l'ordre (12 au plus). Pour chacun, des attentes
+  facultatives : transfert (attendu, interdit, sans importance), mots attendus dans la réponse, et, dans « Intention,
+  action et motif de transfert », les intentions, actions et motifs acceptés. Chaque message est vérifié comme un cas ;
+  s'ajoutent les mesures de la conversation (redemandes, salutations répétées, présentation comme IA, plus d'une
+  question par message, parcours). Les options avancées des fichiers (profil attendu après un message, informations
+  déjà données, question qui ne se comprend qu'avec le contexte) restent réservées à `conversation_cases.json`.
+- **Un profil de prospect simulé** : titre, objectif, façon d'écrire, ce qu'il sait de lui, premier message, nombre de
+  messages au plus (2 à 12). Un second modèle le joue, avec les mêmes garde-fous que les profils du dépôt.
+- Gardés dans MongoDB (`eval_custom_conversations`, `eval_custom_personas`), hors Git ; joués avec le **vrai modèle
+  seulement** et proposés au lancement avec « créé dans la console », comme les cas.
+
+API : `GET/POST /evaluations/custom-conversations`, `PUT/DELETE /evaluations/custom-conversations/{id}`, et de même
+`/evaluations/custom-personas` ; `custom: true` ajoute à un passage en vrai modèle les éléments de la console de sa
+suite.
+
+## Agenda des évaluations (D-70)
+
+Les évaluations lancées depuis la console proposent les vrais créneaux libres du conseiller (agenda
+par défaut de la console), en lecture seule : un créneau choisi n'est jamais réservé dans son agenda.
+Si l'agenda n'est pas branché, les créneaux sont fictifs. Le rapport exporté le précise
+(`report.meta.agenda`).
+
+## Fichier des cas de test (D-68)
+
+`GET /evaluations/console/export` et `POST /evaluations/console/import` (administrateurs, refusés en production) :
+
+```json
+{
+  "version": 1,
+  "cases": [{"category": "cout", "message": "Combien coûte le master ?", "intents": ["question"], "must_mention": ["7000"]}],
+  "conversations": [{"title": "…", "target": "ebihar_students", "turns": [{"says": "…", "handoff": true}]}],
+  "personas": [{"title": "…", "goal": "…", "style": "…", "facts": "…", "opening": "…", "max_turns": 6}],
+  "kb": [{"question": "Combien coûte le master ?", "expect": "master-ebihar-2026-cout"}]
+}
+```
+
+Chaque élément suit le même schéma que dans la console ; une sorte absente est ignorée. Un élément identique à un
+élément déjà présent est sauté ; un élément invalide fait refuser tout le fichier, sans rien écrire. L'export ne garde
+ni identifiant ni auteur : il se réimporte dans une autre console.
+

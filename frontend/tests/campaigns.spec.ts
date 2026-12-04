@@ -700,14 +700,18 @@ test("désactiver une campagne demande confirmation", async ({ page }) => {
     .toBe(true);
 });
 
-test("menu en quatre groupes, écrans à venir regroupés et recherche globale", async ({
+test("menu en six groupes, écrans à venir regroupés et recherche globale", async ({
   page,
 }) => {
   await mockApi(page);
   await login(page, "/campaigns");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  for (const group of ["Travail", "Pilotage", "Intelligence", "Administration"])
-    await expect(nav.getByText(group, { exact: true })).toBeVisible();
+  // Du quotidien au réglage (D-62) : Campagnes est rangée avec Prospects, les outils de test à part.
+  for (const group of ["Travail", "Prospection", "Agent", "Pilotage", "Administration"])
+    await expect(nav.getByRole("group", { name: group, exact: true })).toBeVisible();
+  await expect(
+    nav.getByRole("group", { name: "Prospection", exact: true }).getByRole("link", { name: "Campagnes" }),
+  ).toBeVisible();
   await expect(nav.getByRole("link", { name: "Campagnes" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -819,9 +823,9 @@ test("fiche : un onglet s'ouvre par lien direct, une valeur inconnue revient à 
   await expect(page.getByRole("main").getByRole("link", { name: "Campagnes", exact: true })).toHaveAttribute("href", "/campaigns");
 });
 
-test("réglages : objet du premier email et liens validés pour l'agent", async ({ page }) => {
+test("agent : objet du premier email et liens validés pour l'agent", async ({ page }) => {
   const calls = await mockApi(page);
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   const panel = page.getByRole("region", { name: "Pour l’agent" });
   await panel.getByLabel("Objet du premier email").fill("{prénom}, votre projet et le Master eBIHAR");
   await panel.getByRole("button", { name: "Ajouter un lien" }).click();
@@ -850,9 +854,9 @@ test("réglages : objet du premier email et liens validés pour l'agent", async 
     });
 });
 
-test("réglages : fiche de la campagne pour l'agent (D-52)", { tag: ["@mobile"] }, async ({ page }) => {
+test("agent : fiche de la campagne pour l'agent (D-52)", { tag: ["@mobile"] }, async ({ page }) => {
   const calls = await mockApi(page);
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   const panel = page.getByRole("region", { name: "Fiche de la campagne" });
   const save = panel.getByRole("button", { name: "Enregistrer la fiche" });
   await expect(save).toBeDisabled();
@@ -871,11 +875,56 @@ test("réglages : fiche de la campagne pour l'agent (D-52)", { tag: ["@mobile"] 
         avoid: "Ne pas parler de la rentrée de septembre.",
       },
     });
+  // Le Toast nomme ce qui a été enregistré (et non « Programmes enregistrés »).
+  await expect(page.getByText("Fiche de la campagne enregistrée", { exact: true })).toBeVisible();
 });
 
-test("réglages : autonomie de l'agent par type de message (D-51)", async ({ page }) => {
+test("vue d'ensemble : « Prête pour l'agent » dit ce qui manque et ouvre l'onglet où le compléter (D-63)", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await login(page, "/campaigns/1");
+  const card = page.getByRole("region", { name: "Prête pour l’agent" });
+  await expect(card).toBeVisible();
+  // Campagne de test : programmes et sources renseignés ; ni responsable, ni fiche, ni lien pour l'agent.
+  await expect(card.getByText("2 sur 5", { exact: true })).toBeVisible();
+  await expect(card.getByText("Aucun responsable : les prospects n’ont pas de conseiller")).toBeVisible();
+  await expect(card.getByText("Vide : l’agent ne connaît ni l’offre ni les dates")).toBeVisible();
+  await expect(card.getByText("Aucun document (facultatif)")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Compléter : Sources" })).toHaveCount(0);
+  await auditA11y(page, "vue d'ensemble : prête pour l'agent", [], { strict: true });
+  await card.getByRole("button", { name: "Compléter : Fiche de la campagne" }).click();
+  await expect(page).toHaveURL(/tab=agent/);
+  await expect(page.getByRole("tab", { name: "Agent" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "Fiche de la campagne" })).toBeVisible();
+});
+
+test("vue d'ensemble : une campagne complète tient en une ligne (D-63)", async ({ page }) => {
+  await mockApi(page);
+  await page.route("**/api/v1/campaigns/1", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: campaign({
+            responsible_advisor_id: 1,
+            responsible_advisor_name: "nadia.cisse",
+            brief: { offer: "Rentrée de janvier", key_dates: "", conditions: "", avoid: "" },
+            resources: [{ label: "Programme", url: "https://datum.example/ebihar", when: "" }],
+          }),
+        })
+      : route.fallback(),
+  );
+  await login(page, "/campaigns/1");
+  const card = page.getByRole("region", { name: "Prête pour l’agent" });
+  await expect(card.getByText("Complète", { exact: true })).toBeVisible();
+  await expect(card.getByText(/Programmes, responsable, sources, fiche et liens sont renseignés\./)).toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Entonnoir" })).toBeVisible();
+  await auditA11y(page, "vue d'ensemble : campagne prête", [], { strict: true });
+});
+
+test("agent : autonomie de l'agent par type de message (D-51)", async ({ page }) => {
   const calls = await mockApi(page);
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   const panel = page.getByRole("region", { name: "Autonomie de l’agent" });
   await expect(panel.getByText("Appliqué : Validation requise")).toHaveCount(3);
   const save = panel.getByRole("button", { name: "Enregistrer l’autonomie" });
@@ -901,9 +950,9 @@ test("réglages : autonomie de l'agent par type de message (D-51)", async ({ pag
   await auditA11y(page, "réglages : autonomie de l'agent", [], { strict: true });
 });
 
-test("réglages : le mode automatique n'est pas proposé en production", async ({ page }) => {
+test("agent : le mode automatique n'est pas proposé en production", async ({ page }) => {
   await mockApi(page, { autoAllowed: false });
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   const panel = page.getByRole("region", { name: "Autonomie de l’agent" });
   await expect(panel.getByText(/pas disponible en production/)).toBeVisible();
   await panel.getByRole("button", { name: /Relances : autonomie de l’agent/ }).click();
@@ -911,21 +960,30 @@ test("réglages : le mode automatique n'est pas proposé en production", async (
   await expect(page.getByRole("option", { name: "Automatique, sans validation" })).toHaveCount(0);
 });
 
-test("réglages : un seul bouton principal et audit strict de l'onglet", async ({ page }) => {
+test("agent et réglages : un seul bouton principal et audit strict des onglets (D-63)", async ({ page }) => {
   await mockApi(page);
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   await expect(page.getByRole("region", { name: "Pour l’agent" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Documents à joindre" }).getByText("Aucun document.")).toBeVisible();
+  // Ce que l'agent utilise est dans « Agent » ; le responsable et les programmes restent dans « Réglages ».
+  await expect(page.getByRole("button", { name: "Enregistrer les programmes" })).toHaveCount(0);
   // Chaque bloc s'enregistre seul : ses boutons sont secondaires, le bouton principal reste celui de l'en-tête.
-  for (const name of ["Enregistrer la fiche", "Enregistrer les programmes", "Enregistrer l’autonomie", "Enregistrer pour l’agent", "Ajouter le document", "Enregistrer le responsable"])
+  for (const name of ["Enregistrer la fiche", "Enregistrer l’autonomie", "Enregistrer pour l’agent", "Ajouter le document"])
+    await expect(page.getByRole("button", { name })).not.toHaveClass(/button--primary/);
+  expect(await page.locator(".button--primary:visible").count()).toBeLessThanOrEqual(1);
+  await auditA11y(page, "fiche : onglet Agent", [], { strict: true });
+  await page.getByRole("tab", { name: "Réglages" }).click();
+  await expect(page).toHaveURL(/tab=settings/);
+  await expect(page.getByRole("region", { name: "Fiche de la campagne" })).toHaveCount(0);
+  for (const name of ["Enregistrer les programmes", "Enregistrer le responsable"])
     await expect(page.getByRole("button", { name })).not.toHaveClass(/button--primary/);
   expect(await page.locator(".button--primary:visible").count()).toBeLessThanOrEqual(1);
   await auditA11y(page, "fiche : onglet Réglages", [], { strict: true });
 });
 
-test("réglages : documents que l'agent peut joindre, ajoutés puis retirés", async ({ page }) => {
+test("agent : documents que l'agent peut joindre, ajoutés puis retirés", async ({ page }) => {
   const calls = await mockApi(page);
-  await login(page, "/campaigns/1?tab=settings");
+  await login(page, "/campaigns/1?tab=agent");
   const panel = page.getByRole("region", { name: "Documents à joindre" });
   await expect(panel.getByText("Aucun document.")).toBeVisible();
   await panel.getByLabel("Fichier").setInputFiles({ name: "image.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
@@ -1042,7 +1100,7 @@ test("accessibilité : fiche, onglets, panneau, confirmations, création et éta
   await page.goto("/campaigns/1");
   await expect(page.getByRole("heading", { name: "Recrutement eBIHAR 2026" })).toBeVisible();
   await auditA11y(page, "fiche : vue d'ensemble");
-  for (const tab of ["Prospects", "Sources", "Réglages"]) {
+  for (const tab of ["Prospects", "Sources", "Agent", "Réglages"]) {
     await page.getByRole("tab", { name: tab }).click();
     await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
     await auditA11y(page, `fiche : onglet ${tab}`);

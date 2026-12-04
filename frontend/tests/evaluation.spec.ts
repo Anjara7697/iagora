@@ -115,10 +115,35 @@ const DETAIL = {
   },
 };
 
-type Calls = { posts: { path: string; body: unknown }[] };
+type Calls = { posts: { path: string; body: unknown }[]; cases: { method: string; path: string; body: unknown }[] };
 
-async function mockApi(page: Page, opts: { role?: string } = {}) {
-  const calls: Calls = { posts: [] };
+/** Cas du dépôt et vocabulaire servis par `GET /evaluations/cases` (D-65). */
+const BUILTIN_CASE = {
+  id: "kb_duree_ebihar",
+  category: "question_couverte",
+  message: "Combien de temps dure le Master 2 eBIHAR ?",
+  target: "ebihar_students",
+  channel: "email",
+  intents: ["question"],
+  actions: ["continue_conversation"],
+  handoff: false,
+  handoff_reasons: [],
+  must_mention: ["10 mois|dix mois"],
+  subject: null,
+  words: [],
+  custom: false,
+};
+const VOCABULARY = {
+  intents: ["question", "interested", "opt_out", "other"],
+  actions: ["continue_conversation", "propose_meeting", "human_handoff", "nurture"],
+  handoff_reasons: ["question_hors_base", "situation_sensible"],
+  channels: ["email", "facebook", "instagram"],
+};
+
+async function mockApi(page: Page, opts: { role?: string; custom?: Record<string, unknown>[] } = {}) {
+  const calls: Calls = { posts: [], cases: [] };
+  let custom: Record<string, unknown>[] = opts.custom ?? [];
+  const stores: Record<string, Record<string, unknown>[]> = {};
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
@@ -129,8 +154,53 @@ async function mockApi(page: Page, opts: { role?: string } = {}) {
     else if (path === "/auth/me") body = { id: 1, username: "admin", role: opts.role ?? "ADMIN", email: "a@example.com" };
     else if (path === "/todo") body = { items: [], total: 0, limit: 1, offset: 0, counts: {} };
     else if (path === "/agent/mode") body = { mode: "assisted" };
+    else if (path === "/knowledge/documents") body = [{ slug: "master-ebihar", title: "Master eBIHAR", chunks: 3 }];
     else if (path === "/evaluations" && method === "GET") body = RUNS;
-    else if (path === "/evaluations/catalog") body = CATALOG;
+    else if (path === "/evaluations/catalog") {
+      const agent = CATALOG.suites[0];
+      const items = [...agent.items, ...custom.map((c) => ({ id: c.id, title: c.message, group: c.category, custom: true }))];
+      body = { ...CATALOG, suites: [{ ...agent, items }, ...CATALOG.suites.slice(1)] };
+    } else if (path === "/evaluations/console/export") {
+      body = { version: 1, cases: custom, conversations: [], personas: [], kb: [] };
+    } else if (path === "/evaluations/console/import") {
+      calls.cases.push({ method, path, body: request.postDataJSON() });
+      body = { cases: { added: 1, skipped: 0 }, conversations: { added: 0, skipped: 0 }, personas: { added: 0, skipped: 0 }, kb: { added: 2, skipped: 1 } };
+    } else if (path.startsWith("/evaluations/custom-")) {
+      const kind = path.split("/")[2];
+      const store = (stores[kind] ??= []);
+      const id = path.split("/")[3];
+      const sent = method === "GET" || method === "DELETE" ? null : (request.postDataJSON() as Record<string, unknown>);
+      if (method !== "GET") calls.cases.push({ method, path, body: sent });
+      if (method === "GET") body = store;
+      else if (method === "POST") {
+        code = 201;
+        body = { ...sent, id: `perso_${kind}_${store.length + 1}` };
+        store.push(body as Record<string, unknown>);
+      } else if (method === "PUT") body = { ...sent, id };
+      else {
+        stores[kind] = store.filter((c) => c.id !== id);
+        await route.fulfill({ status: 204, body: "" });
+        return;
+      }
+    } else if (path === "/evaluations/cases" && method === "GET") body = { builtin: [BUILTIN_CASE], custom, vocabulary: VOCABULARY };
+    else if (path.startsWith("/evaluations/cases")) {
+      const sent = method === "DELETE" ? null : (request.postDataJSON() as Record<string, unknown>);
+      calls.cases.push({ method, path, body: sent });
+      const id = path.split("/")[3];
+      if (method === "POST") {
+        code = 201;
+        body = { ...sent, id: `perso_${custom.length + 1}`, custom: true };
+        custom = [...custom, body as Record<string, unknown>];
+      } else if (method === "PUT") {
+        body = { ...sent, id, custom: true };
+        custom = custom.map((c) => (c.id === id ? (body as Record<string, unknown>) : c));
+      } else {
+        code = 204;
+        custom = custom.filter((c) => c.id !== id);
+        await route.fulfill({ status: 204, body: "" });
+        return;
+      }
+    }
     else if (path === "/evaluations" && method === "POST") {
       calls.posts.push({ path, body: request.postDataJSON() });
       code = 202;
@@ -184,7 +254,6 @@ test("lancer avec le vrai modèle demande une confirmation qui annonce les appel
   const calls = await mockApi(page);
   await open(page, "/evaluation?tab=launch");
   await page.getByLabel("Nom du passage").fill("Mesure D-34");
-  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
   await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("2 éléments, environ 14 appels à gemini/gemini-3.1-flash-lite");
@@ -202,7 +271,6 @@ test("prospects simulés : passages par profil et appels annoncés (un de plus p
   await page.getByRole("tab", { name: "Prospects simulés" }).click();
   await page.getByLabel("Nom du passage").fill("Simulation D-44");
   await page.getByLabel("Passages par profil").fill("2");
-  await page.getByRole("tab", { name: /Vrai modèle/ }).click();
   await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
   // (6 + 5) messages au plus × 2 passages × 3 appels (le prospect simulé en ajoute un).
   await expect(page.getByRole("alertdialog")).toContainText("2 éléments, environ 66 appels");
@@ -247,10 +315,12 @@ test("réservée aux administrateurs", async ({ page }) => {
 });
 
 test("normalisation : un seul bouton primaire, titres hiérarchisés, audit strict sur chaque écran", async ({ page }) => {
+  // Six écrans et six audits stricts : le serveur de développement compile chaque écran au premier accès.
+  test.setTimeout(90_000);
   await mockApi(page);
   const primaries = () => page.getByRole("main").locator(".button--primary").filter({ visible: true });
   await open(page);
-  for (const [tab, name] of [["history", "Historique"], ["launch", "Lancer"], ["compare", "Comparer"], ["evolution", "Évolution"]] as const) {
+  for (const [tab, name] of [["history", "Historique"], ["launch", "Lancer"], ["cases", "Cas de test"], ["compare", "Comparer"], ["evolution", "Évolution"]] as const) {
     await page.goto(tab === "history" ? "/evaluation" : `/evaluation?tab=${tab}`);
     await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
     await page.waitForLoadState("networkidle");
@@ -272,4 +342,192 @@ test("normalisation : un seul bouton primaire, titres hiérarchisés, audit stri
   await page.goto(`/evaluation/${"e".repeat(32)}`);
   await expect(page.getByRole("heading", { level: 1, name: "Passage introuvable" })).toBeVisible();
   await auditA11y(page, "évaluation : passage introuvable", [], { strict: true });
+});
+
+const MY_CASE = {
+  ...BUILTIN_CASE,
+  id: "perso_1",
+  category: "prix_sans_source",
+  message: "Combien coûte le master ?",
+  intents: ["question"],
+  actions: [],
+  handoff: true,
+  handoff_reasons: ["question_hors_base"],
+  must_mention: [],
+  notes: "Question fréquente au salon",
+  custom: true,
+};
+
+test("cas de test : créer un cas dans la console, avec ses attentes (D-65)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases");
+  await expect(page.getByRole("heading", { name: "Aucun cas créé dans la console" })).toBeVisible();
+  await auditA11y(page, "évaluation : cas de test vides", [], { strict: true });
+  await page.getByRole("button", { name: "Nouveau cas" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouveau cas" });
+  const create = panel.getByRole("button", { name: "Créer le cas" });
+  await expect(create).toBeDisabled();
+  await panel.getByLabel("Message du prospect").fill("Est-ce que le master se suit à distance ?");
+  await panel.getByLabel("Catégorie").fill("question_couverte");
+  await expect(panel.getByText("Indiquez au moins une attente")).toBeVisible();
+  await panel.getByRole("checkbox", { name: "Question" }).press("Space");
+  await panel.getByRole("tab", { name: "Interdit" }).click();
+  await panel.getByLabel("Mots qui doivent apparaître dans la réponse").fill("en ligne|à distance\n");
+  await auditA11y(page, "évaluation : nouveau cas", [], { strict: true });
+  await create.click();
+
+  await expect(page.getByText("Cas de test créé", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({
+    method: "POST",
+    path: "/evaluations/cases",
+    body: {
+      category: "question_couverte",
+      message: "Est-ce que le master se suit à distance ?",
+      intents: ["question"],
+      handoff: false,
+      handoff_reasons: [],
+      must_mention: ["en ligne|à distance"],
+      words: [],
+    },
+  });
+  const mine = page.getByRole("region", { name: "Cas créés dans la console" });
+  await expect(mine.getByText("« Est-ce que le master se suit à distance ? »")).toBeVisible();
+  await expect(mine.getByText("Mentionne « en ligne » ou « à distance »")).toBeVisible();
+  await expect(mine.getByText("Pas de transfert")).toBeVisible();
+});
+
+test("cas de test : modifier, importer et exporter le fichier, supprimer après confirmation", async ({ page }) => {
+  const calls = await mockApi(page, { custom: [MY_CASE] });
+  await open(page, "/evaluation?tab=cases");
+  const mine = page.getByRole("region", { name: "Cas créés dans la console" });
+  await expect(mine.getByText("Transfert : question_hors_base").or(mine.getByText(/Transfert : Question hors base/))).toBeVisible();
+  await auditA11y(page, "évaluation : cas de test", [], { strict: true });
+
+  await mine.getByRole("button", { name: "Modifier le cas perso_1" }).click();
+  const panel = page.getByRole("dialog", { name: "Modifier le cas" });
+  await expect(panel.getByLabel("Message du prospect")).toHaveValue("Combien coûte le master ?");
+  await panel.getByLabel("Message du prospect").fill("Combien coûte le master eBIHAR ?");
+  await panel.getByRole("button", { name: "Enregistrer le cas" }).click();
+  await expect(page.getByText("Cas de test enregistré", { exact: true })).toBeVisible();
+  expect(calls.cases.at(-1)).toMatchObject({ method: "PUT", path: "/evaluations/cases/perso_1" });
+
+  // D-68 : plus de cas du dépôt dans la console ; le contenu d'une campagne passe par un fichier.
+  await expect(page.getByText(/Cas fournis avec l’application/)).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^cas-de-test-\d{4}-\d{2}-\d{2}\.json$/);
+  const pack = { version: 1, cases: [MY_CASE], kb: [{ question: "Combien coûte le master ?", expect: "master-ebihar-2026-cout" }] };
+  await page.getByLabel("Fichier de cas de test à importer").setInputFiles({ name: "campagne.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pack)) });
+  await expect(page.getByText("1 cas un par un, 2 questions sur la base ; 1 déjà présent")).toBeVisible();
+  expect(calls.cases.at(-1)).toMatchObject({ method: "POST", path: "/evaluations/console/import", body: pack });
+
+  await mine.getByRole("button", { name: "Supprimer le cas perso_1" }).click();
+  await page.getByRole("alertdialog", { name: "Supprimer ce cas de test ?" }).getByRole("button", { name: "Supprimer le cas" }).click();
+  await expect(page.getByText("Cas de test supprimé", { exact: true })).toBeVisible();
+  expect(calls.cases.at(-1)).toMatchObject({ method: "DELETE", path: "/evaluations/cases/perso_1" });
+  await expect(page.getByRole("heading", { name: "Aucun cas créé dans la console" })).toBeVisible();
+});
+
+test("un seul ordre des suites partout : filtres, lancement, cas de test", async ({ page }) => {
+  await mockApi(page);
+  await open(page, "/evaluation?tab=launch");
+  const order = ["Cas un par un", "Conversations", "Prospects simulés", "Base de connaissances"];
+  await expect(page.getByRole("tablist", { name: "Suite à jouer" }).getByRole("tab")).toHaveText(order);
+  await page.getByRole("tab", { name: "Cas de test" }).click();
+  await expect(page.getByRole("tablist", { name: "Sorte d’élément" }).getByRole("tab")).toHaveText(order);
+});
+
+test("lancer : la console ne joue que ses éléments, avec le vrai modèle (D-68)", async ({ page }) => {
+  const calls = await mockApi(page, { custom: [MY_CASE] });
+  await open(page, "/evaluation?tab=launch");
+  await page.getByRole("tab", { name: "Cas un par un" }).click();
+  await expect(page.getByRole("tablist", { name: "Modèle" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Éléments joués : 2 sur 2/ })).toBeVisible();
+  await page.getByRole("button", { name: "Lancer l’évaluation" }).click();
+  const confirm = page.getByRole("alertdialog");
+  if (await confirm.isVisible()) await confirm.getByRole("button", { name: /Lancer/ }).click();
+  await expect.poll(() => calls.posts.length).toBe(1);
+  expect(calls.posts[0].body).toMatchObject({ suite: "agent", live: true, custom: true, ids: [] });
+});
+
+test("conversations écrites dans la console : messages et attentes, puis lancement en vrai modèle (D-66)", async ({ page }) => {
+  test.setTimeout(90_000);
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases&suite=conversations");
+  await expect(page.getByRole("heading", { name: "Aucune conversation créée dans la console" })).toBeVisible();
+  await expect(page.getByText(/Une conversation enchaîne les messages d’un prospect/)).toBeVisible();
+  await auditA11y(page, "évaluation : conversations de la console vides", [], { strict: true });
+  await page.getByRole("button", { name: "Nouvelle conversation" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouvelle conversation" });
+  await panel.getByLabel("Titre de la conversation").fill("Question puis conseiller");
+  await panel.getByLabel("Ce que dit le prospect (message 1)").fill("Le master se suit-il en ligne ?");
+  await panel.getByLabel("Mots attendus dans la réponse au message 1").fill("en ligne");
+  await panel.getByRole("button", { name: "Ajouter un message" }).click();
+  await panel.getByLabel("Ce que dit le prospect (message 2)").fill("Je voudrais parler à un conseiller.");
+  await panel.getByRole("tablist", { name: "Transfert attendu au message 2" }).getByRole("tab", { name: "Attendu" }).click();
+  await auditA11y(page, "évaluation : nouvelle conversation", [], { strict: true });
+  await panel.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(page.getByText("Conversation créée", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({
+    method: "POST",
+    path: "/evaluations/custom-conversations",
+    body: {
+      title: "Question puis conseiller",
+      turns: [
+        { says: "Le master se suit-il en ligne ?", must_mention: ["en ligne"], handoff: null },
+        { says: "Je voudrais parler à un conseiller.", handoff: true },
+      ],
+    },
+  });
+  const mine = page.getByRole("region", { name: "Conversations créées dans la console" });
+  await expect(mine.getByText("2 messages")).toBeVisible();
+  await expect(mine.getByText("Transfert attendu")).toBeVisible();
+});
+
+test("profils de prospects simulés écrits dans la console (D-66)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases");
+  await page.getByRole("tab", { name: "Prospects simulés" }).click();
+  await expect(page).toHaveURL(/suite=simulation/);
+  await page.getByRole("button", { name: "Nouveau profil" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouveau profil" });
+  const create = panel.getByRole("button", { name: "Créer", exact: true });
+  await panel.getByLabel("Titre du profil").fill("Parent qui se renseigne");
+  await expect(create).toBeDisabled();
+  await panel.getByLabel("Son objectif").fill("Savoir si le master convient à son fils.");
+  await panel.getByLabel("Sa façon d’écrire").fill("Courtois, phrases longues.");
+  await panel.getByLabel("Ce qu’il sait de lui").fill("Son fils termine une licence informatique.");
+  await panel.getByLabel("Son premier message").fill("Bonjour, je me renseigne pour mon fils.");
+  await auditA11y(page, "évaluation : nouveau profil", [], { strict: true });
+  await create.click();
+  await expect(page.getByText("Profil créé", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({ method: "POST", path: "/evaluations/custom-personas", body: { max_turns: 6 } });
+  const mine = page.getByRole("region", { name: "Profils créés dans la console" });
+  await mine.getByRole("button", { name: "Supprimer : Parent qui se renseigne" }).click();
+  await page.getByRole("alertdialog", { name: "Supprimer ce profil ?" }).getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Profil supprimé", { exact: true })).toBeVisible();
+});
+
+test("questions sur la vraie base de connaissances écrites dans la console (D-67)", async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, "/evaluation?tab=cases");
+  await page.getByRole("tab", { name: "Base de connaissances" }).click();
+  await expect(page).toHaveURL(/suite=kb/);
+  await page.getByRole("button", { name: "Nouvelle question" }).click();
+  const panel = page.getByRole("dialog", { name: "Nouvelle question" });
+  const create = panel.getByRole("button", { name: "Créer", exact: true });
+  await panel.getByLabel("Question du prospect").fill("Combien de temps dure le master ?");
+  await expect(create).toBeDisabled();
+  await panel.getByLabel("Document qui doit répondre").click();
+  await page.getByRole("option", { name: "Master eBIHAR", exact: true }).click();
+  await auditA11y(page, "évaluation : nouvelle question sur la base", [], { strict: true });
+  await create.click();
+  await expect(page.getByText("Question créée", { exact: true })).toBeVisible();
+  expect(calls.cases[0]).toMatchObject({
+    method: "POST",
+    path: "/evaluations/custom-kb",
+    body: { expect: "master-ebihar", same_topic: false },
+  });
+  const mine = page.getByRole("region", { name: "Questions créées dans la console" });
+  await expect(mine.getByText("Attendu : Master eBIHAR")).toBeVisible();
 });

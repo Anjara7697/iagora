@@ -79,11 +79,6 @@ CAMPAIGNS = [
         ["compagnons_pros"],
         [("Facebook", "ads", "meta"), ("Formulaire web", "form", "web")],
     ),
-    (
-        f"{PREFIX} Master eBIHAR — alternance",
-        ["master_candidates", "master_companies"],
-        [("Webinaire", "webinar", "web")],
-    ),
 ]
 
 S = ConversionStage
@@ -248,44 +243,45 @@ DEMOS = [
     Demo(
         "Thomas",
         "Chevalier",
-        2,
         0,
+        1,
         S.QUALIFIED,
         65,
         45,
-        target="master_candidates",
-        profile={"study_level": "Bac+3", "availability": "septembre"},
+        profile={"study_level": "Bac+4", "start_term": "octobre"},
         messages=[
-            (P, "Je cherche une alternance en data pour septembre."),
+            (P, "Je m'intéresse au master en ligne pour la rentrée d'octobre."),
             (A, "Très bien Thomas, quel est votre niveau d'études ?"),
-            (P, "Bac+3, disponible en septembre."),
+            (P, "Bac+4, je voudrais commencer en octobre."),
         ],
     ),
     Demo(
         "Manon",
         "Perrin",
-        2,
         0,
+        1,
         S.CONTACTED,
         8,
-        target="master_candidates",
         messages=[
-            (A, "Bonjour Manon, merci de votre inscription au webinaire. Que recherchez-vous ?")
+            (
+                A,
+                "Bonjour Manon, merci de votre intérêt pour le Master eBIHAR. Que recherchez-vous ?",
+            )
         ],
     ),
     Demo(
         "Karim",
         "Benali",
-        2,
+        1,
         0,
         S.IN_CONVERSATION,
         40,
         35,
-        target="master_companies",
-        profile={"company_need": "deux alternants data analyst"},
+        target="compagnons_pros",
+        profile={"current_situation": "développeur en poste"},
         messages=[
-            (P, "Nous cherchons deux alternants data analyst."),
-            (A, "Merci. Pour quelle date souhaitez-vous les accueillir ?"),
+            (P, "Je suis développeur et je veux me former à l'IA sans quitter mon poste."),
+            (A, "Merci. Pour quelle échéance envisagez-vous cette formation ?"),
         ],
     ),
 ]

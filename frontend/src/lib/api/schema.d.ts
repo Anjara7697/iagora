@@ -190,6 +190,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments/{appointment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Appointment
+         * @description Annule un rendez-vous à venir : événement et réunion supprimés, prospect prévenu.
+         *
+         *     409 s'il n'est plus planifié ou déjà passé ; 502 si l'agenda refuse (rien n'a changé).
+         */
+        post: operations["cancel_appointment_api_v1_appointments__appointment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Appointment
+         * @description Clôture un rendez-vous commencé : réalisé, ou prospect absent (message facultatif).
+         */
+        post: operations["close_appointment_api_v1_appointments__appointment_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reschedule Appointment
+         * @description Déplace un rendez-vous à venir sur un créneau libre : événement, réunion et prospect.
+         *
+         *     409 si le créneau n'est plus libre ou le rendez-vous plus planifié ; 502 si l'agenda refuse.
+         */
+        post: operations["reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appointments/{appointment_id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appointment Slots
+         * @description Créneaux libres de l'agenda du conseiller pour déplacer ce rendez-vous (lus maintenant).
+         */
+        get: operations["appointment_slots_api_v1_appointments__appointment_id__slots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1109,6 +1193,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Cases
+         * @description Cas « un message » du dépôt (lecture seule) et de la console, avec le vocabulaire.
+         */
+        get: operations["list_cases_api_v1_evaluations_cases_get"];
+        put?: never;
+        /** Create Case */
+        post: operations["create_case_api_v1_evaluations_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Case */
+        put: operations["update_case_api_v1_evaluations_cases__case_id__put"];
+        post?: never;
+        /** Delete Case */
+        delete: operations["delete_case_api_v1_evaluations_cases__case_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/catalog": {
         parameters: {
             query?: never;
@@ -1124,6 +1247,154 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/console/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Console Items
+         * @description Fichier des éléments écrits dans la console (D-68) : à garder hors Git, réimportable.
+         */
+        get: operations["export_console_items_api_v1_evaluations_console_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/console/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Console Items
+         * @description Ajoute les éléments d'un fichier ; ceux déjà présents à l'identique sont sautés.
+         */
+        post: operations["import_console_items_api_v1_evaluations_console_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Conversations */
+        get: operations["list__custom_conversations_api_v1_evaluations_custom_conversations_get"];
+        put?: never;
+        /** Create /Custom-Conversations */
+        post: operations["create__custom_conversations_api_v1_evaluations_custom_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-conversations/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Conversations */
+        put: operations["update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Conversations */
+        delete: operations["delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-kb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Kb */
+        get: operations["list__custom_kb_api_v1_evaluations_custom_kb_get"];
+        put?: never;
+        /** Create /Custom-Kb */
+        post: operations["create__custom_kb_api_v1_evaluations_custom_kb_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-kb/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Kb */
+        put: operations["update__custom_kb_api_v1_evaluations_custom_kb__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Kb */
+        delete: operations["delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List /Custom-Personas */
+        get: operations["list__custom_personas_api_v1_evaluations_custom_personas_get"];
+        put?: never;
+        /** Create /Custom-Personas */
+        post: operations["create__custom_personas_api_v1_evaluations_custom_personas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/custom-personas/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update /Custom-Personas */
+        put: operations["update__custom_personas_api_v1_evaluations_custom_personas__item_id__put"];
+        post?: never;
+        /** Delete /Custom-Personas */
+        delete: operations["delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2683,6 +2954,45 @@ export interface components {
              */
             membership_id: number;
         };
+        /** AppointmentAction */
+        AppointmentAction: {
+            appointment: components["schemas"]["AppointmentRead"];
+            /**
+             * Notes
+             * @description Ce qui reste à faire à la main, s'il y a lieu
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Prospect Notified
+             * @description Un message part au prospect sur sa conversation
+             */
+            prospect_notified: boolean;
+        };
+        /** AppointmentCancel */
+        AppointmentCancel: {
+            /**
+             * Reason
+             * @description Motif, gardé dans IAGORA
+             */
+            reason: string;
+        };
+        /** AppointmentClose */
+        AppointmentClose: {
+            /**
+             * Notify Prospect
+             * @description Absent : écrire au prospect pour proposer un autre rendez-vous
+             * @default true
+             */
+            notify_prospect: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "done" | "no_show";
+            /** Reason */
+            reason?: string | null;
+        };
         /** AppointmentProspect */
         AppointmentProspect: {
             /** Email */
@@ -2716,6 +3026,53 @@ export interface components {
              */
             start_at: string;
             status: components["schemas"]["AppointmentStatus"];
+            /** Status Changed At */
+            status_changed_at?: string | null;
+            /** Status Changed By Name */
+            status_changed_by_name?: string | null;
+            /** Status Reason */
+            status_reason?: string | null;
+        };
+        /** AppointmentReschedule */
+        AppointmentReschedule: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /** AppointmentSlot */
+        AppointmentSlot: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /**
+         * AppointmentSlots
+         * @description Créneaux libres de l'agenda du conseiller, pour déplacer un rendez-vous (D-60).
+         */
+        AppointmentSlots: {
+            /** Items */
+            items: components["schemas"]["AppointmentSlot"][];
+            /**
+             * Timezone
+             * @description Fuseau des rendez-vous (Paramètres)
+             */
+            timezone: string;
         };
         /**
          * AppointmentStatus
@@ -2998,7 +3355,7 @@ export interface components {
              * Offer
              * @description Offre et message clé
              * @default
-             * @example Rentrée de janvier en alternance : frais de dossier offerts
+             * @example Rentrée d'octobre : inscriptions ouvertes toute l'année
              */
             offer: string;
         };
@@ -3291,6 +3648,26 @@ export interface components {
          * @enum {string}
          */
         ConsentStatus: "unknown" | "granted" | "opted_out";
+        /**
+         * ConsolePack
+         * @description Fichier de cas de test : cas un par un, conversations, profils simulés, questions sur la base.
+         *     Chaque élément est validé comme s'il était écrit dans la console ; une sorte absente est ignorée.
+         */
+        ConsolePack: {
+            /** Cases */
+            cases?: components["schemas"]["CustomCaseIn"][];
+            /** Conversations */
+            conversations?: components["schemas"]["CustomConversationIn"][];
+            /** Kb */
+            kb?: components["schemas"]["CustomKbQuestionIn"][];
+            /** Personas */
+            personas?: components["schemas"]["CustomPersonaIn"][];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+        };
         /** ConversationCreate */
         ConversationCreate: {
             /**
@@ -3437,6 +3814,158 @@ export interface components {
              * @description Questions de prospects lues par l'agent
              */
             questions: number;
+        };
+        /**
+         * CustomCaseIn
+         * @description Ce qu'on attend de l'agent pour un message. Une attente laissée vide n'est pas vérifiée.
+         */
+        CustomCaseIn: {
+            /** Actions */
+            actions?: string[];
+            /**
+             * Category
+             * @description ex. question_couverte
+             */
+            category: string;
+            /**
+             * Channel
+             * @default email
+             * @enum {string}
+             */
+            channel: "email" | "facebook" | "instagram";
+            /**
+             * Handoff
+             * @description Transfert attendu ; None : les deux conviennent
+             */
+            handoff?: boolean | null;
+            /** Handoff Reasons */
+            handoff_reasons?: string[];
+            /** Intents */
+            intents?: string[];
+            /**
+             * Message
+             * @description Ce que dit le prospect
+             */
+            message: string;
+            /**
+             * Must Mention
+             * @description « a|b » : l'un ou l'autre
+             */
+            must_mention?: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Subject
+             * @description Objet d'email attendu (oui, non, sans importance)
+             */
+            subject?: boolean | null;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /**
+             * Words
+             * @description [min, max] mots, ou vide
+             */
+            words?: number[];
+        };
+        /**
+         * CustomConversationIn
+         * @description Conversation écrite d'avance : chaque tour est vérifié comme un cas, plus les mesures de la
+         *     conversation (redemandes, salutations répétées, présentation comme IA, parcours).
+         */
+        CustomConversationIn: {
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /** Title */
+            title: string;
+            /** Turns */
+            turns: components["schemas"]["TurnIn"][];
+        };
+        /**
+         * CustomKbQuestionIn
+         * @description Question type sur la vraie base de connaissances (D-67) : le document qui doit répondre,
+         *     ou aucun (hors sujet : rien ne doit être retenu), ou « même sujet, sans réponse ».
+         */
+        CustomKbQuestionIn: {
+            /**
+             * Expect
+             * @description Document attendu (identifiant)
+             */
+            expect?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Question */
+            question: string;
+            /**
+             * Same Topic
+             * @description Même sujet, sans réponse : mesurée, jamais en échec
+             * @default false
+             */
+            same_topic: boolean;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+        };
+        /**
+         * CustomPersonaIn
+         * @description Profil de prospect simulé : un second modèle joue ce prospect, message après message.
+         */
+        CustomPersonaIn: {
+            /**
+             * Facts
+             * @description Ce qu'il sait de lui
+             */
+            facts: string;
+            /**
+             * Goal
+             * @description Ce que le prospect veut obtenir
+             */
+            goal: string;
+            /**
+             * Max Turns
+             * @default 6
+             */
+            max_turns: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Opening
+             * @description Son premier message
+             */
+            opening: string;
+            /**
+             * Style
+             * @description Sa façon d'écrire
+             */
+            style: string;
+            /**
+             * Target
+             * @default ebihar_students
+             */
+            target: string;
+            /** Title */
+            title: string;
         };
         /**
          * DashboardOverview
@@ -5256,6 +5785,12 @@ export interface components {
              */
             cleanup: boolean;
             /**
+             * Custom
+             * @description Ajouter les cas, conversations ou profils créés dans la console (vrai modèle seulement, D-65, D-66)
+             * @default false
+             */
+            custom: boolean;
+            /**
              * Ids
              * @description Vide : tout
              */
@@ -5302,7 +5837,7 @@ export interface components {
             price_out?: number | null;
             /**
              * Real Rag
-             * @description Vraie recherche sur la base de démonstration
+             * @description Ignoré depuis D-67 : la console lit toujours la vraie base
              * @default false
              */
             real_rag: boolean;
@@ -6007,6 +6542,26 @@ export interface components {
             temporary_password: string;
         };
         /**
+         * TodoAppointment
+         * @description Rendez-vous passé que le conseiller n'a pas encore clôturé (D-60).
+         */
+        TodoAppointment: {
+            /**
+             * End At
+             * Format: date-time
+             */
+            end_at: string;
+            /** Id */
+            id: number;
+            /** Meeting Url */
+            meeting_url?: string | null;
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+        };
+        /**
          * TodoAttachment
          * @description Document de campagne joint par l'agent (D-42), visible avant validation.
          */
@@ -6062,6 +6617,7 @@ export interface components {
         };
         /** TodoItem */
         TodoItem: {
+            appointment?: components["schemas"]["TodoAppointment"] | null;
             /** Channel */
             channel: string;
             /** Conversation Id */
@@ -6081,7 +6637,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "validation" | "first_contact" | "escalation" | "kb_gap" | "incident" | "application" | "enrollment" | "opt_out_check";
+            kind: "validation" | "first_contact" | "escalation" | "kb_gap" | "incident" | "application" | "enrollment" | "opt_out_check" | "appointment";
             /**
              * Priority
              * @enum {string}
@@ -6216,6 +6772,24 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * TurnIn
+         * @description Un message du prospect et ce qu'on attend de l'agent à ce moment (attentes facultatives).
+         */
+        TurnIn: {
+            /** Actions */
+            actions?: string[];
+            /** Handoff */
+            handoff?: boolean | null;
+            /** Handoff Reasons */
+            handoff_reasons?: string[];
+            /** Intents */
+            intents?: string[];
+            /** Must Mention */
+            must_mention?: string[];
+            /** Says */
+            says: string;
         };
         /** UserCreate */
         UserCreate: {
@@ -6667,6 +7241,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AppointmentRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_appointment_api_v1_appointments__appointment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_appointment_api_v1_appointments__appointment_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointmentReschedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    appointment_slots_api_v1_appointments__appointment_id__slots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSlots"];
                 };
             };
             /** @description Validation Error */
@@ -8422,6 +9132,129 @@ export interface operations {
             };
         };
     };
+    list_cases_api_v1_evaluations_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    create_case_api_v1_evaluations_cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomCaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_case_api_v1_evaluations_cases__case_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomCaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_case_api_v1_evaluations_cases__case_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     catalog_api_v1_evaluations_catalog_get: {
         parameters: {
             query?: never;
@@ -8440,6 +9273,434 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    export_console_items_api_v1_evaluations_console_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    import_console_items_api_v1_evaluations_console_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsolePack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__custom_conversations_api_v1_evaluations_custom_conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_conversations_api_v1_evaluations_custom_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_conversations_api_v1_evaluations_custom_conversations__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomConversationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_conversations_api_v1_evaluations_custom_conversations__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__custom_kb_api_v1_evaluations_custom_kb_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_kb_api_v1_evaluations_custom_kb_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomKbQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_kb_api_v1_evaluations_custom_kb__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomKbQuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_kb_api_v1_evaluations_custom_kb__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__custom_personas_api_v1_evaluations_custom_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    create__custom_personas_api_v1_evaluations_custom_personas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomPersonaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update__custom_personas_api_v1_evaluations_custom_personas__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomPersonaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete__custom_personas_api_v1_evaluations_custom_personas__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
