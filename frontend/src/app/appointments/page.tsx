@@ -289,7 +289,7 @@ function Appointments() {
             />
           )}
           <p className="type-caption leading-4.5 text-muted">
-            Les statuts affichés sont ceux enregistrés dans IAGORA. Un rendez-vous annulé ou déplacé directement dans
+            Les statuts affichés sont ceux enregistrés dans l’application. Un rendez-vous annulé ou déplacé directement dans
             Google n’est repris ici qu’avant le rappel de la veille : pour annuler, passez plutôt par cette page.
           </p>
         </>

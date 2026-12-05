@@ -243,7 +243,7 @@ function Import() {
           <div className="overflow-hidden rounded-lg border border-separator">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] bg-surface-secondary px-4 py-2 type-caption font-medium text-muted">
               <span>Colonne du fichier</span>
-              <span>Champ IAGORA</span>
+              <span>Champ de l’application</span>
             </div>
             {Object.entries(report.columns).map(([col, field]) => (
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border-t border-separator px-4 py-2.5 type-body-sm" key={col}>

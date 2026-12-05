@@ -260,15 +260,15 @@ const PAGE_TITLES: [string, string][] = [
   ["/evaluation", "Évaluation"],
 ];
 
-/** Titre du document d'un écran : « Prospects · IAGORA ». */
-export const documentTitle = (pathname: string) => `${pageTitle(pathname)} · IAGORA`;
+/** Titre du document d'un écran : « Prospects · DATUM Academy ». */
+export const documentTitle = (pathname: string) => `${pageTitle(pathname)} · DATUM Academy`;
 
 export function pageTitle(pathname: string): string {
   if (pathname === "/") return "Aujourd’hui";
   return (
     PAGE_TITLES.find(
       ([prefix]) => pathname === prefix || pathname.startsWith(prefix),
-    )?.[1] ?? "IAGORA"
+    )?.[1] ?? "DATUM Academy"
   );
 }
 

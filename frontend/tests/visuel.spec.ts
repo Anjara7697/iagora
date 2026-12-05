@@ -13,7 +13,7 @@ import { mockConsole, NOW } from "./fixtures/console";
  */
 
 const SCREENS = [
-  { name: "connexion", path: "/login", heading: "Bienvenue sur IAGORA" },
+  { name: "connexion", path: "/login", heading: "Bienvenue" },
   { name: "aujourdhui", path: "/", heading: "Bonjour Nadia" },
   { name: "a-traiter", path: "/todo?id=draft%3Ac1%3Am1", heading: "À traiter", ready: "Valider la réponse" },
   { name: "conversations", path: "/conversations?id=c1", heading: "Conversations", ready: "dure 18 mois" },

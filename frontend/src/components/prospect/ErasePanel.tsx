@@ -96,7 +96,7 @@ export function ErasureResult({ report }: { report: ErasureReport }) {
     <Screen className="max-w-[960px]">
       <PageHeader
         title="Prospect effacé"
-        subtitle="La fiche n’existe plus dans IAGORA. Il reste deux choses à faire à la main, hors de l’application."
+        subtitle="La fiche n’existe plus dans l’application. Il reste deux choses à faire à la main, ailleurs."
         actions={
           <LinkButton variant="outline" href="/prospects">
             Retour aux prospects
@@ -121,7 +121,7 @@ export function ErasureResult({ report }: { report: ErasureReport }) {
       <SettingsCard
         region="À supprimer à la main"
         label="À supprimer à la main"
-        intro="IAGORA n’efface pas ce qui se trouve hors de l’application."
+        intro="L’application n’efface pas ce qui se trouve ailleurs."
       >
         <ul className="flex list-disc flex-col gap-2 pl-5 type-body text-foreground">
           <li>
